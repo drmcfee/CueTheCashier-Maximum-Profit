@@ -90,6 +90,7 @@ local function Update()
   else
     text = Clock(elapsed) .. "/--:--"
   end
+  if batch.count < 2 then label:SetText(""); return end
   if not T.onBar then text = ("Crafting %d/%d  %s"):format(math.min(batch.done + 1, batch.count), batch.count, text) end
   label:SetText(text)
 end
@@ -118,12 +119,19 @@ function T.Stop(why)
   if frame then frame:Hide() end
 end
 
--- A batch was started. Only batches of 2 or more get a timer.
+-- A batch was started. Only batches of 2 or more get a timer label; a
+-- single craft is still followed so the craft finished alert (0.47.0,
+-- CraftAlert.lua) knows when it is done.
 function T.Start(recipeID, count)
   count = tonumber(count) or 1
-  if not recipeID or count < 2 then T.Stop("single craft"); return end
+  if not recipeID then T.Stop("no recipe"); return end
   if not frame then Build() end
   batch = { recipeID = recipeID, count = count, done = 0, started = GetTime() }
+  if count < 2 then
+    label:SetText("")
+    frame:Show() -- runs Update (notices a stopped cast) with an empty label
+    return
+  end
   Place()
   Update()
   frame:Show()
@@ -133,7 +141,12 @@ end
 function T.SpellDone(spellID)
   if not (batch and spellID == batch.recipeID) then return end
   batch.done = batch.done + 1
-  if batch.done >= batch.count then T.Stop("done") end
+  if batch.done >= batch.count then
+    local b = batch
+    T.Stop("done")
+    -- The whole batch is made: sound and/or screen message (0.47.0).
+    if ns.CraftAlert then ns.Safe("Craft alert", ns.CraftAlert.Finished, b.recipeID, b.count) end
+  end
 end
 
 function T.SpellStopped(spellID)

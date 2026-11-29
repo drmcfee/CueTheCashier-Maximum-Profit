@@ -80,10 +80,12 @@
 -- Minor 13 (0.43.0): sale and region price sources, API.GetSaleStats,
 -- API.SetSaleStats, API.GetRegionStats, API.FormatSourceValue; a price
 -- source can say format = "percent" or "number" (not copper).
+-- Minor 16 (0.47.0): API.GetInheritedOperationValue(itemID, kind, key): a
+-- field left empty in a sub-group's operation, taken from up the group tree.
 -- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 
-local API = { VERSION = 1, MINOR = 15 }
+local API = { VERSION = 1, MINOR = 16 }
 CM.API = API
 CM.API_VERSION = API.VERSION
 

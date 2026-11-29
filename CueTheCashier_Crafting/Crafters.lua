@@ -74,6 +74,11 @@ end
 -- list), and a note when another character stands in.
 function C.WhoCrafts(itemID, settings)
   local typed = settings and settings.crafter
+  -- 0.47.0 (Kim): empty here = the Crafter of the parent group's Crafting
+  -- operation, and so on up to the Base Group (core API minor 16).
+  if (not typed or tostring(typed):match("^%s*$")) and CM.API.GetInheritedOperationValue then
+    typed = CM.API.GetInheritedOperationValue(itemID, "craft", "crafter")
+  end
   if not typed or tostring(typed):match("^%s*$") then return nil end
   local named = C.Find(typed)
   if named and Knows(named.char, itemID) then return named end

@@ -3,6 +3,26 @@
 All notable changes to CueTheCashier: Maximum Profit. Newest first.
 Versions below 1.0 are beta: saved data is kept between versions, but settings and commands can still change.
 
+## 0.47.0
+
+- **Task List in working order** (Kim): the Profession crafts come last, after the places to get reagents
+  (first get everything, then craft). They are grouped by profession, one block each, so going top to bottom
+  opens each profession window once. A reagent you craft yourself is a **Craft first** step right above the
+  craft that uses it, with how many are needed ("Craft first: 2 x Bolt of Linen Cloth (4 needed)"). A
+  profession whose crafts are reagents for another profession's crafts comes first.
+- **Crafting done alert** (Kim): when a craft run you started is finished (the whole batch, not each
+  item), CueTheCashier plays a sound and shows "Crafting done" in the middle of the screen, raid warning
+  style. Settings > Crafting: pick the sound (picking one plays it) or Off, and turn the screen message on
+  or off. A run that stops early gives no alert.
+- **Crafter follows the group tree** (Kim): a sub-group's Crafting operation with an empty Crafter uses the
+  Crafter of its parent group's operation, and so on up to the Base Group. API minor 16:
+  `API.GetInheritedOperationValue(itemID, kind, key)`.
+- Fix: the Overview's "Full scan ready" countdown now ticks while the window is open.
+- Fix: the Ledger's profit for Today, 7 days and All time is now received minus spent, so the line adds up.
+  The per-item Profit column still compares each sale with what you paid for that item.
+- Fix: the empty Task List text fits ("Nothing to do. Click Queue... to add crafts.").
+- `/cmp help` no longer lists the removed `/cmp prof list` and `/cmp prof dock` (they still work).
+
 ## 0.46.1
 
 - Fix (Kim): "Vendor it" counted every expired auction since the last sale for the whole item, so freshly

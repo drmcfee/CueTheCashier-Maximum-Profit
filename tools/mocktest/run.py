@@ -631,6 +631,69 @@ print("0.46 route (main alt knows it):", lua.eval("_R1"))
 print("0.46 route (nobody knows it):", lua.eval("_R2"))
 print("0.46 elsewhere section:", lua.eval("_E"), "| cleared:", lua.eval("_EC"))
 print("0.46 recipe tooltip:", lua.eval("_TT"))
+# 0.47.0: crafter up the group tree, craft order, craft finished alert
+lua.execute("""
+  local ns = _MOCK.addons.CueTheCashier_Crafting.ns
+  local API = CueTheCashier.API
+  API.CreateOperation('craft', 'Cook Main'); API.SetOperationValue('craft', 'Cook Main', 'crafter', 'Altchar')
+  API.CreateOperation('craft', 'Cook Sub')
+  local top = API.CreateGroup('Food')
+  local sub = API.CreateGroup('Food Sub', top)
+  API.AddItemToGroup(sub, 2680)
+  API.SetGroupOperation(top, 'craft', 'Cook Main')
+  API.SetGroupOperation(sub, 'craft', 'Cook Sub')
+  local v, op = API.GetInheritedOperationValue(2680, 'craft', 'crafter')
+  _I1 = tostring(v) .. ' from ' .. tostring(op)
+  CueTheCashierCraftingDB.chars['Altchar - ' .. API.GetServerKey()].known[900] = true
+  local _, settings = API.GetItemOperation(2680, 'craft')
+  local who = ns.Crafters.WhoCrafts(2680, settings)
+  _I2 = tostring(settings.crafter) .. ' -> ' .. (who and who.name or 'nil')
+  API.SetGroupOperation(top, 'craft', false); API.SetGroupOperation(sub, 'craft', false)
+  -- order: two professions, a reagent craft of the second prof used by the first
+  local A = { id = 1, name = 'Bag', skill = 197, count = 1 }
+  local B = { id = 2, name = 'Boots', skill = 165, count = 1 }
+  local R = { id = 3, name = 'Bolt', skill = 197, count = 2, forReagent = true, makes = 77, needed = 4 }
+  local L = { id = 4, name = 'Hide', skill = 165, count = 3, forReagent = true, makes = 78, needed = 3 }
+  R.usedBy = { B }; L.usedBy = { A }
+  local out = {}
+  for _, blk in ipairs(ns.TaskList.CraftOrder({ A, B, R, L })) do
+    local t = {} for _, row in ipairs(blk.rows) do t[#t+1] = row.c.name end
+    out[#out+1] = blk.skill .. ':' .. table.concat(t, ',')
+  end
+  _ORD = table.concat(out, ' | ')
+  -- same profession: reagent right above its user
+  local C = { id = 5, name = 'Cloak', skill = 197, count = 1 }
+  local K = { id = 6, name = 'Thread', skill = 197, count = 1, forReagent = true, makes = 79, needed = 1, usedBy = { C } }
+  out = {}
+  for _, blk in ipairs(ns.TaskList.CraftOrder({ A, C, K })) do
+    for _, row in ipairs(blk.rows) do out[#out+1] = row.c.name end
+  end
+  _ORD2 = table.concat(out, ',')
+  -- alert
+  _SND, _RW = nil, nil
+  PlaySound = function(id) _SND = id end
+  RaidWarningFrame = _MOCK.NewWidget('Frame')
+  RaidNotice_AddMessage = function(_, text) _RW = text end
+  ns.CraftAlert.SetSound('alarm'); local preview = _SND
+  _SND = nil
+  ns.CraftTimer.Start(900, 2)
+  _MOCK.FireEvent('UNIT_SPELLCAST_SUCCEEDED', 'player', 'g', 900)
+  local mid = tostring(_SND) .. '/' .. tostring(_RW)
+  _MOCK.FireEvent('UNIT_SPELLCAST_SUCCEEDED', 'player', 'g', 900)
+  _AL = 'preview ' .. tostring(preview) .. ' | after 1 of 2: ' .. mid .. ' | after 2: ' .. tostring(_SND) .. ' / ' .. tostring(_RW)
+  ns.db.settings.craftDoneSound = 'off'; ns.db.settings.craftDoneVisual = false
+  _SND, _RW = nil, nil
+  ns.CraftTimer.Start(900, 1)
+  _MOCK.FireEvent('UNIT_SPELLCAST_SUCCEEDED', 'player', 'g', 900)
+  _AL2 = tostring(_SND) .. ' / ' .. tostring(_RW)
+  ns.db.settings.craftDoneSound = nil; ns.db.settings.craftDoneVisual = nil
+""")
+print("0.47 inherited crafter (want Altchar from Cook Main):", lua.eval("_I1"), "| WhoCrafts:", lua.eval("_I2"))
+print("0.47 order (want 165:Hide... first? deeper chain first):", lua.eval("_ORD"))
+print("0.47 order same prof (want Bag,Thread,Cloak):", lua.eval("_ORD2"))
+print("0.47 alert:", lua.eval("_AL"))
+print("0.47 alert off (want nil / nil):", lua.eval("_AL2"))
+check(lua, "0.47 crafter tree, order, alert")
 lua.execute("MerchantFrame:Hide(); _PIN = nil")
 slash(lua, "prof shop")
 lua.execute("""

@@ -178,6 +178,20 @@ API.RegisterMainTab("overview", { title = "Overview", order = 10,
   build = function(page)
     page.boxes = {}
     page.header = Header(page)
+    -- 0.47.0: the "Full scan ready" countdown ticks while the Overview is open
+    -- (it only redrew on events before). Redraws once a second while counting
+    -- down, and once more when it reaches "now".
+    local wait, counting = 0, false
+    page:SetScript("OnUpdate", function(self, elapsed)
+      wait = wait + elapsed
+      if wait < 1 then return end
+      wait = 0
+      local left = CM.FullScanCooldown()
+      if left > 0 or counting then
+        counting = left > 0
+        CM.Try("Overview timer", ShowOverview, self)
+      end
+    end)
   end,
   show = ShowOverview,
 })
@@ -388,14 +402,27 @@ local function ShowSettings(page)
   for _, h in ipairs(page.headers) do h:Hide() end
   if not page.profileRow then BuildProfileRow(page) end
   page.profileRow.Update()
-  local y = { TOP - 46, TOP - 46 }
+  -- 0.47.0 (Kim): more settings than fit, so the groups scroll (the
+  -- profile row stays put). Mouse wheel or the scroll bar on the right.
+  local content = page.settingsContent
+  if not content then
+    local scroll = CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate")
+    scroll:SetPoint("TOPLEFT", 0, TOP - 40)
+    scroll:SetPoint("BOTTOMRIGHT", -30, 12)
+    content = CreateFrame("Frame", nil, scroll)
+    content:SetSize(MW.WIDTH - 40, 10)
+    scroll:SetScrollChild(content)
+    page.settingsScroll, page.settingsContent = scroll, content
+  end
+  local START = -6
+  local y = { START, START }
   for gi, g in ipairs(MW.Sorted(MW.settingGroups)) do
     if #g.settings > 0 then
       local col = (y[2] > y[1]) and 2 or 1
       local x = COLUMN_X[col]
       local h = page.headers[gi]
       if not h then
-        h = page:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
+        h = content:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
         page.headers[gi] = h
       end
       h:ClearAllPoints()
@@ -407,7 +434,7 @@ local function ShowSettings(page)
         local w = page.widgets[s]
         if not w then
           local make = (s.type == "number" and MakeNumber) or (s.type == "choice" and MakeChoice) or MakeToggle
-          w = make(page, s)
+          w = make(content, s)
           page.widgets[s] = w
         end
         w:Place(x, y[col])
@@ -417,6 +444,7 @@ local function ShowSettings(page)
       y[col] = y[col] - 10
     end
   end
+  content:SetHeight(math.max(10, -math.min(y[1], y[2]) + 10))
 end
 
 API.RegisterMainTab("settings", { title = "Settings", order = 90,

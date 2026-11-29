@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="media/banner.jpg" alt="CueTheCashier: Maximum Profit" width="720">
+  <img src="https://raw.githubusercontent.com/drmcfee/CueTheCashier-Maximum-Profit/HEAD/media/banner.jpg" alt="CueTheCashier: Maximum Profit" width="720">
 </p>
 
 <h1 align="center">CueTheCashier: Maximum Profit</h1>
@@ -10,13 +10,13 @@
 </p>
 
 <p align="center">
-  <b>Public beta</b> · version 0.46.1 · GPL-3.0 · <code>/cmp</code>
+  <b>Public beta</b> · version 0.47.0 · GPL-3.0 · <code>/cmp</code>
 </p>
 
 ---
 
 > **This is a beta.** Most of it works and is used every day, but some parts have only been tested by
-> a computer, not in the game yet. Please read [Help test the beta](#help-test-the-beta) and tell us
+> a computer, not in the game yet. Please read [Help test the beta](https://github.com/drmcfee/CueTheCashier-Maximum-Profit#help-test-the-beta) and tell us
 > what you find. Your saved data is kept from version to version.
 
 ## What it does
@@ -49,7 +49,7 @@ windows, and you can give it your own look with a skin.
 
 ## Install
 
-1. Download the latest `CueTheCashier-x.y.z.zip` from the [Releases](../../releases) page.
+1. Download the latest `CueTheCashier-x.y.z.zip` from the [Releases](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/releases) page.
 2. Close the game.
 3. Unzip it. You get six folders:
 
@@ -73,7 +73,11 @@ windows, and you can give it your own look with a skin.
 6. Log in and type `/cmp status`. It shows the version and which modules are loaded.
 
 To update, close the game, delete the six old folders and copy in the new ones. Your data is kept: it
-lives in `WTF\Account\<account>\SavedVariables\CueTheCashier*.lua`, not in the AddOns folder.
+lives here, not in the AddOns folder ([ACCOUNT] is your account's folder name):
+
+```
+World of Warcraft\_forever_\WTF\Account\[ACCOUNT]\SavedVariables\CueTheCashier*.lua
+```
 
 You can turn a module off in the AddOns list if you don't want that feature. Only the core is required.
 
@@ -121,13 +125,15 @@ them yourself with a recipe any of your characters knows.
 - **Craft List** button (next to Create All): queues all profitable recipes, only this profession's, your
   restock rules, or everything from chosen groups. The Task List's **Queue...** button does the same
   (click: from groups; right-click: the other choices). **Clear** empties the list.
-- **Task List** (one list since 0.46.0; it was the Shopping List and the Crafting List): first
-  **Profession crafts**. Click one to open its profession, then click it again to craft (the game needs
+- **Task List** (one list since 0.46.0; it was the Shopping List and the Crafting List): what the list
+  needs that you don't have, by where to get it, then the **Profession crafts** at the bottom, one block per
+  profession, with reagents you craft yourself as a **Craft first** step above the craft that needs them.
+  Click a craft to open its profession to open its profession, then click it again to craft (the game needs
   that second click). It only crafts when every reagent is in your bags, otherwise it tells you what is
   missing. Shift-click: one more, right-click: one less. Reagents worth crafting yourself are added and
-  made first. Then **Crafted by other characters** (see Crafter below), a **Vendor flip** list at a
-  merchant where you have a reputation discount, and what the list needs that you don't have, sorted by
-  where to get it. An auction house reagent that a vendor also sells says "vendor item, AH cheaper"
+  made first. Also **Crafted by other characters** (see Crafter below) and a **Vendor flip** list at a
+  merchant where you have a reputation discount. When a craft run is done you hear a sound and see
+  "Crafting done" on screen (Settings > Crafting: pick the sound or Off). An auction house reagent that a vendor also sells says "vendor item, AH cheaper"
   when the auction house is at least 5% cheaper. It pops up at
   the auction house, a merchant, the mailbox or the bank when there is something for you there. At a
   merchant, **Buy Reagents** buys exactly what's missing. Clicking a vendor row puts a map pin on the
@@ -167,7 +173,7 @@ Price fields take formulas. Use price sources (`market`, `min`, `7d`, `30d`, `ve
 max(min(market, 7d) * 90%, vendor * 2)
 ```
 
-Save a formula on the **Prices** tab as a custom price and use it by name. `/cmp sources <item>` shows
+Save a formula on the **Prices** tab as a custom price and use it by name. `/cmp sources [item]` shows
 every source with that item's values.
 
 Forever defaults: posting undercuts by 0 copper (Forever sells same-price auctions newest first, so
@@ -198,7 +204,7 @@ Forever has several server types (Normal, PvP, Roleplay...) in one region. CMP m
 characters saw into **region** prices and numbers. Stackable items (herbs, ore, leather, cloth,
 potions...) seem to share one auction house across server types, so a scan on any of your characters
 counts for all of them. Turn that off under Settings > Auction house if it looks wrong.
-`/cmp region <item>` shows what each server type saw.
+`/cmp region [item]` shows what each server type saw.
 
 ### One-key macro and Destroy list
 
@@ -219,7 +225,7 @@ Settings > Item tooltips.
 ### Skins
 
 Pick a skin under Settings > General > Skin, then `/reload`. To make your own, create a tiny addon with
-one `CueTheCashier.Skins:Register(...)` call. [`CueTheCashier/SKINS.md`](CueTheCashier/SKINS.md) walks
+one `CueTheCashier.Skins:Register(...)` call. [`CueTheCashier/SKINS.md`](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/SKINS.md) walks
 you through it and lists every field; `CueTheCashier/SkinDark.lua` is a full example.
 
 ## Slash commands
@@ -231,22 +237,21 @@ you through it and lists every field; `CueTheCashier/SkinDark.lua` is a full exa
 | `/cmp` | Open or close the main window |
 | `/cmp settings` | Open the settings |
 | `/cmp status` | Version and which modules are loaded |
-| `/cmp price <item>` | Prices for an item (link, ID or name) |
+| `/cmp price [item]` | Prices for an item (link, ID or name) |
 | `/cmp sources [item]` | Every price source, with the item's values |
-| `/cmp region <item>` | What each server type in your region saw |
-| `/cmp vendor <item>` | Vendor buy and sell price |
+| `/cmp region [item]` | What each server type in your region saw |
+| `/cmp vendor [item]` | Vendor buy and sell price |
 | `/cmp fullscan` | Full auction house scan (auction house must be open) |
 | `/cmp ledger` | Open the ledger |
 | `/cmp prof` | Professions report (written to the log) |
-| `/cmp prof list` | Open the Task List |
 | `/cmp prof queue` | Queue crafts from chosen groups |
 | `/cmp prof tasks` | Open the Task List (`auto` turns pop-ups on or off; `/cmp prof shop` still works) |
 | `/cmp prof top` | Your most profitable known recipes |
 | `/cmp prof restock` | Show what your restock rules would do |
-| `/cmp prof max <percent>` | Highest price to pay for reagents, as % of planned (default 120) |
+| `/cmp prof max [percent]` | Highest price to pay for reagents, as % of planned (default 120) |
 | `/cmp prof buy` | Buy missing reagents at the open merchant |
 | `/cmp prof vendors` | Vendors you have visited |
-| `/cmp macro [wheel\|next]` | Make the one-key macro, or see its next step |
+| `/cmp macro [wheel or next]` | Make the one-key macro, or see its next step |
 | `/cmp destroy` | Open the Destroy list |
 | `/cmp dis` | Your disenchant results compared with the expected table |
 | `/cmp mail` | Mailing report |
@@ -263,30 +268,40 @@ you through it and lists every field; `CueTheCashier/SkinDark.lua` is a full exa
 
 Everything below is built, but hasn't been fully checked in the game yet. If you use any of it, we'd love
 to hear whether it works for you, even if the answer is just "fine". Step-by-step test lists are in
-[`CueTheCashier/TESTING.md`](CueTheCashier/TESTING.md).
+[`CueTheCashier/TESTING.md`](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md).
 
 | Feature | Since | What to check |
 |---|---|---|
-| [One Task List, crafters, recipes, flips](CueTheCashier/TESTING.md#one-task-list-crafters-recipes-flips-0460) | 0.46.0 | Crafter per Crafting operation, "Learn on" for recipe items, vendor flip at a merchant with a discount, "Vendor it" after too many expired auctions. |
-| [Task List and Profession crafts](CueTheCashier/TESTING.md#task-list-and-low-data-0450) | 0.45.0 | Click a craft on the Task List: does it open the right profession and start crafting? With a reagent missing, it should only tell you what's missing. |
-| [Low data mark](CueTheCashier/TESTING.md#task-list-and-low-data-0450) | 0.45.0 | Sale rate lines from only a few auctions say "(low data)". |
-| [Shared commodity prices](CueTheCashier/TESTING.md#shared-commodity-prices-0440) | 0.44.0 | Do stackable items really share one auction house across server types? Scan the same item (say Light Leather) on two server types a few minutes apart and compare with `/cmp region`. |
-| [Sale rate and region numbers](CueTheCashier/TESTING.md#sale-rate-and-region-0430) | 0.43.0 | Do sale rate, sold per day and average sale look right next to what you remember selling? |
-| [Base operations and craft queue](CueTheCashier/TESTING.md#defaults-lists-and-craft-queue-0420) | 0.42.0 | The "Not enough on the auction house?" box, the craft timer, the Crafting List remembering its place. |
-| [Queue from groups](CueTheCashier/TESTING.md#queue-from-groups-0422) | 0.42.2 | The **Queue...** button on the Task List. |
-| [Send Mail arrow](CueTheCashier/TESTING.md#send-mail-arrow-0423) | 0.42.3 | The menu next to the To: box, and mail to two-part names (first name and surname). |
-| [Disenchanting](CueTheCashier/TESTING.md#destroying-cuethecashier_destroying) | 0.12.0 | Forever may disenchant differently from the classic table. Disenchant a few items, then run `/cmp dis`. |
+| [Task List order, crafting done alert](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#task-list-order-alert-crafter-tree-0470) | 0.47.0 | Crafts grouped by profession at the bottom, "Craft first" steps, the sound and screen message when a batch is done, Crafter taken from the parent group. |
+| [One Task List, crafters, recipes, flips](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#one-task-list-crafters-recipes-flips-0460) | 0.46.0 | Crafter per Crafting operation, "Learn on" for recipe items, vendor flip at a merchant with a discount, "Vendor it" after too many expired auctions. |
+| [Task List and Profession crafts](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#task-list-and-low-data-0450) | 0.45.0 | Click a craft on the Task List: does it open the right profession and start crafting? With a reagent missing, it should only tell you what's missing. |
+| [Low data mark](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#task-list-and-low-data-0450) | 0.45.0 | Sale rate lines from only a few auctions say "(low data)". |
+| [Shared commodity prices](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#shared-commodity-prices-0440) | 0.44.0 | Do stackable items really share one auction house across server types? Scan the same item (say Light Leather) on two server types a few minutes apart and compare with `/cmp region`. |
+| [Sale rate and region numbers](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#sale-rate-and-region-0430) | 0.43.0 | Do sale rate, sold per day and average sale look right next to what you remember selling? |
+| [Base operations and craft queue](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#defaults-lists-and-craft-queue-0420) | 0.42.0 | The "Not enough on the auction house?" box, the craft timer, the Crafting List remembering its place. |
+| [Queue from groups](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#queue-from-groups-0422) | 0.42.2 | The **Queue...** button on the Task List. |
+| [Send Mail arrow](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#send-mail-arrow-0423) | 0.42.3 | The menu next to the To: box, and mail to two-part names (first name and surname). |
+| [Disenchanting](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#destroying-cuethecashier_destroying) | 0.12.0 | Forever may disenchant differently from the classic table. Disenchant a few items, then run `/cmp dis`. |
 | Neutral auction houses | 0.34.0 | The cut at Booty Bay, Gadgetzan and Everlook is assumed to be 15%. Is it? |
 | PvP, Roleplay and Hardcore servers | 0.37.0 | Does `/cmp realm` name your server type correctly? Most testing so far was on EU Normal, Alliance. |
 | Other addons | 0.40.0 | Do our buttons find a free spot next to your UI addons (ElvUI, profession addons...)? |
 
 Also very welcome: US region players, Horde players, and anyone with several characters and professions.
 
+## Known bugs
+
+- **Queue... can queue more crafts than the auction house has reagents for** (0.47.0). It should ask
+  "How many to queue?" when the auction house doesn't have enough, but sometimes it doesn't. Seen with Cured
+  Light Hide: it queued 20, but only 6 Light Hide were for sale. Until it's fixed, check the Shopping tab
+  before you craft. If it happens to you, please
+  [open a bug report](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/issues/new?template=bug_report.md)
+  and paste the lines starting with "Supply check" from `/cmp log` (they're logged even with debug mode off).
+
 ## Feedback, bugs and ideas
 
-Everything goes through [GitHub Issues](../../issues). You need a free GitHub account.
+Everything goes through [GitHub Issues](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/issues). You need a free GitHub account.
 
-**Found a bug?** [Open a bug report](../../issues/new?template=bug_report.md) and include:
+**Found a bug?** [Open a bug report](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/issues/new?template=bug_report.md) and include:
 
 1. Your CMP version (`/cmp status`).
 2. What you did, what you expected, and what happened instead.
@@ -295,7 +310,7 @@ Everything goes through [GitHub Issues](../../issues). You need a free GitHub ac
    **Select All**, Ctrl+C, and paste it into the issue.
 5. Other addons you use, especially UI replacements.
 
-**Have an idea or a wish?** [Suggest a feature](../../issues/new?template=feature_request.md). Tell us
+**Have an idea or a wish?** [Suggest a feature](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/issues/new?template=feature_request.md). Tell us
 what you are trying to do in the game, not just the button you want; that helps us find the best fix.
 
 **Just want to say it works (or doesn't)?** That's useful too. Open an issue or comment on the beta
@@ -324,21 +339,21 @@ Not yet. Everything comes from your own scans and mail. A desktop companion app 
 
 ## For addon makers
 
-CMP has a public API (`CueTheCashier.API`) for price sources, groups, the shopping list and more, and
+CMP has a public API (`CueTheCashier.API`) for price sources, groups, the Task List and more, and
 you can write your own modules. See the API section in
-[`CueTheCashier/README.md`](CueTheCashier/README.md#for-addon-makers-the-api) and `CueTheCashier/API.lua`.
+[`CueTheCashier/README.md`](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/README.md#for-addon-makers-the-api) and `CueTheCashier/API.lua`.
 
 Pull requests are welcome. Please open an issue first for anything big, so we can talk about it.
 
 ## Changelog
 
-See [CHANGELOG.md](CHANGELOG.md). CueTheCashier was called **CraftMarket** before 0.38.0; the changelog
+See [CHANGELOG.md](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CHANGELOG.md). CueTheCashier was called **CraftMarket** before 0.38.0; the changelog
 explains how to bring old saved data over.
 
 ## License
 
 CueTheCashier: Maximum Profit is free software under the
-[GNU General Public License v3.0](LICENSE) or later. You may use, share and change it; changed versions
+[GNU General Public License v3.0](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/LICENSE) or later. You may use, share and change it; changed versions
 you share must stay open under the same license.
 
 Not made by or affiliated with Blizzard Entertainment. World of Warcraft is a trademark of Blizzard

@@ -7,6 +7,23 @@ Ctrl+C. Chat can't be copied, the log can.
 Before every list: install all six folders, log in, `/cmp status` shows version 0.46.1 and every
 module, and there is no Lua error box.
 
+## Task List order, alert, crafter tree (0.47.0)
+
+1. Queue crafts from two professions, one needing a reagent you craft (say Bolt of Linen Cloth for a bag).
+   Open the Task List: reagents to get first, then **Profession crafts: <profession>** blocks at the bottom.
+   The bolt shows as "Craft first: N x Bolt of Linen Cloth (M needed)" right above the bag. Working top to
+   bottom should open each profession window once.
+2. Settings > Crafting: **Crafting done: sound**. Pick a few; each plays when picked. Craft a batch of 3:
+   nothing after 1 and 2, sound and "Crafting done: 3 x ..." in the middle of the screen after the last.
+   Stop a batch early (move): no alert. Sound Off and the message off: nothing. With the game in the
+   background, the taskbar icon blinks.
+3. Group "Food" with a Crafting operation whose Crafter is an alt; sub-group "Food > Fish" with its own
+   Crafting operation, Crafter empty. Items in Fish should show under "Crafted by other characters" for
+   that alt.
+4. Overview: after a full scan, "Full scan ready" counts down every second and ends at "now".
+5. Ledger: Today/7 days/All time profit = received minus spent on the summary line and the Overview box.
+6. Empty Task List: "Nothing to do. Click Queue... to add crafts." fits on one line.
+
 ## One Task List, crafters, recipes, flips (0.46.0)
 
 One list
@@ -499,6 +516,27 @@ Other characters
 # Known bugs
 
 Found in game, to look at later (Kim decides when).
+
+- LATER BUILD (Kim, 28 Nov, Monday or Tuesday): our own dotted route line to the vendor map pin (feature).
+  The dotted lines in Kim's 28 Nov screenshot came from another addon of Kim's, not CMP.
+- BUILT in 0.47.0, needs testing (Kim, 27 Nov, 0.46.x): Overview tab "Full scan ready" timer doesn't count down; it keeps showing
+  the time from when the window opened. It needs to update while the tab is shown.
+- BUILT in 0.47.0, needs testing (Kim, 27 Nov, Task List): 1) sort the normal queued craft rows (not only Profession crafts) by profession, so going top to
+  bottom opens each profession window once (fewer two-click opens); 2) move the Profession crafts section to the
+  bottom of the Task List; 3) crafts that another queued recipe needs (reagents you craft yourself) get their own
+  "craft first" step, listed above the recipe that uses them in the same profession block, with the amount needed.
+- BUILT in 0.47.0, needs testing (Kim, 27 Nov, feature): Crafter inherits. When the Crafting operation that applies to an item has
+  no Crafter, use the Crafter of the nearest parent group's Crafting operation (then the Base Group's).
+  Kim's case: a general Crafting operation on a parent group, a sub-group "Leatherworking" whose operation
+  names the leatherworker. (Operations themselves have no parents; the group tree gives the order.)
+- BUILT in 0.47.0, needs testing (Kim, 27 Nov): Ledger "Today" line shows profit = received (spent 88s 88c, received 1g 52s 52c,
+  profit 1g 52s 52c). Profit must be received minus spent (here 63s 64c).
+- BUILT in 0.47.0, needs testing (Kim, 28 Nov, feature): craft finished alert. Settings: a sound picked from a list (with a
+  preview button, and Off) and a visual alert (native raid-warning style text), each can be turned off on
+  its own. Fires when the craft run you started (the whole batch) finishes, not per unit (reading to confirm
+  with Kim).
+- BUILT in 0.47.0, needs testing (Kim, 27 Nov, 0.46.0): empty Task List message reads "Not to do. Queue..." (probably cut off in
+  the narrow window); shorten it to fit one line.
 
 - LESSON (25 Nov, 0.40/0.41 rename): Kim's settings, groups, operations and ledger were lost; prices came back
       only from a new scan, history survived. Rules for any future rename or data move: it must be automatic

@@ -149,7 +149,7 @@ function Module:OnEnable()
   -- New prices (a scan, or vendor prices learned at a merchant).
   self:RegisterMessage("CM_PRICES_UPDATED", function() ns.Costs.Changed() end)
 
-  self:RegisterCommand("prof", function(_, rest) ns.Command(rest) end, "/cmp prof [list|queue|tasks [auto]|restock|top|max %|buy|group|vendors|dock|move x y|button x y|top|reset]")
+  self:RegisterCommand("prof", function(_, rest) ns.Command(rest) end, "/cmp prof [tasks [auto]|queue|restock|top|max %|buy|group|vendors|move x y|button x y]")
   ns.AddSettings()
   ns.InventoryTab.Register()
   ns.Cooldowns.Register(self)
@@ -173,6 +173,15 @@ function ns.AddSettings()
       tooltip = "At a merchant that gives you a reputation discount, the Task List lists items you can buy there and post on the auction house for at least this much over what you pay, after the cut and deposit.",
       get = function() return ns.Merchant.FlipMarkup() end,
       set = function(v) S().flipMarkup = v; if ns.TaskList then ns.TaskList.Refresh() end end },
+    { type = "choice", label = "Crafting done: sound",
+      tooltip = "Plays when a craft run you started is finished (the whole batch). Picking one plays it. Off = no sound.",
+      options = function() return ns.CraftAlert.Options() end,
+      get = function() return ns.CraftAlert.Sound() end,
+      set = function(v) ns.CraftAlert.SetSound(v) end },
+    { type = "toggle", label = "Crafting done: message on screen",
+      tooltip = "Shows \"Crafting done\" in the middle of the screen, like a raid warning, when a craft run you started is finished.",
+      get = function() return ns.CraftAlert.Visual() end,
+      set = function(v) S().craftDoneVisual = v end },
   } })
   -- Added to the core's Item tooltips group.
   API.RegisterSettings("tooltip", { settings = {
@@ -190,7 +199,6 @@ end
 -- /cmp prof            what CueTheCashier knows about your professions (log)
 -- /cmp prof top        the most profitable recipes you know (log)
 -- /cmp prof move x y   moves the craft cost box in the profession window
--- /cmp prof list [all|open|restock]   the craft list (rebuilt with all/open/restock)
 -- /cmp prof restock    every restock rule and what it would do (log)
 -- /cmp prof max <percent>  highest auction price the Shopping tab pays (% of list price)
 -- /cmp prof buy        at a merchant: buy the vendor reagents the craft list needs

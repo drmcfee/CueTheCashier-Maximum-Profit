@@ -49,6 +49,7 @@ local function OrderTable()
   o.spot = o.spot or {}
   return o
 end
+L.OrderTable = OrderTable -- the Task List keeps its profession order here too (0.47.0)
 
 -- Where a reagent comes from, in this order: your bags, the mailbox, the
 -- bank, your other characters; what is still missing after that (and
@@ -149,16 +150,17 @@ function L.Summary()
   local crafts, byID, need = {}, {}, {}
   local totalProfit, totalCost = 0, 0
 
-  local function AddCraft(id, count, forReagent)
+  local function AddCraft(id, count, forReagent, makes)
     local res = ns.Costs.Recipe(id)
     if not (res and count > 0) then return end
     local c = byID[id]
     if not c then
       c = { id = id, name = res.recipe.name or ("recipe " .. id), count = 0, each = res.profit,
-        skill = res.recipe.skill, forReagent = forReagent }
+        skill = res.recipe.skill, forReagent = forReagent, parts = res.parts }
       byID[id] = c
       crafts[#crafts + 1] = c
     end
+    c.makes = c.makes or makes
     c.count = c.count + count
     if not forReagent then totalProfit = totalProfit + (res.profit or 0) * count end
     for _, p in ipairs(res.parts) do
@@ -183,7 +185,7 @@ function L.Summary()
         if rid and not (byID[rid] and not byID[rid].forReagent) then
           local n = math.ceil(short / (res.made or 1))
           e.crafted = e.crafted + n * (res.made or 1)
-          AddCraft(rid, n, true)
+          AddCraft(rid, n, true, itemID)
           changed = true
         end
       end
@@ -191,6 +193,21 @@ function L.Summary()
     if not changed then break end
   end
   for _, c in ipairs(crafts) do c.profit = (not c.forReagent and c.each) and c.each * c.count or nil end
+  -- 0.47.0: which crafts on the list use each reagent craft, and how many
+  -- of its item they need (the Task List's "craft first" steps).
+  for _, c in ipairs(crafts) do
+    if c.forReagent and c.makes then
+      c.usedBy, c.needed = {}, 0
+      for _, p in ipairs(crafts) do
+        for _, part in ipairs(p.parts or {}) do
+          if p ~= c and part.id == c.makes then
+            c.usedBy[#c.usedBy + 1] = p
+            c.needed = c.needed + part.qty * p.count
+          end
+        end
+      end
+    end
+  end
   -- Reagent crafts first (they are made first), then each keeps the spot
   -- it got when it came on the list (0.42.0, Kim): one more or one less
   -- doesn't move rows around. New ones go last, most profitable first.
@@ -500,8 +517,23 @@ end
 
 -- A whole list was made (Craft List button): one question for all the
 -- recipes that are short, most profitable first.
+-- What the supply check saw, into the log (0.47.0, Kim's Cured Light Hide
+-- case: 20 queued, 6 Light Hide for sale, no question asked).
+local function LogSupply(summary)
+  for _, e in ipairs(summary.reagents) do
+    if e.buy > 0 and e.each and e.how and e.how:find("^auction") then
+      local top = math.floor(e.each * L.MaxPercent() / 100 + 0.5)
+      local forSale, exact = API.GetAuctionSupply(e.id, top)
+      CM.Log(("Supply check: %s: need to buy %d (need %d, have %d), for sale up to %s: %s%s."):format(
+        ns.Costs.ItemName(e.id), e.buy, e.need or 0, e.have or 0, API.FormatMoney(top),
+        forSale and tostring(forSale) or "no scan data", forSale and not exact and " (estimate)" or ""))
+    end
+  end
+end
+
 function L.CheckSupplyAll()
   local q = Queue()
+  if API.GetAuctionSupply then ns.Safe("Supply log", LogSupply, L.Summary()) end
   if Shortage(L.Summary()) <= 0 then return end
   local full = {}
   for id, n in pairs(q) do full[id] = n end

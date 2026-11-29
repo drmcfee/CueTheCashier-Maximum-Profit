@@ -311,6 +311,37 @@ function O.ForItem(itemID, kind)
   return name, O.Settings(kind, name), gid
 end
 
+-- A field that may be left empty in a sub-group's operation and then comes
+-- from further up the group tree (0.47.0, Kim: a sub-group's Crafting
+-- operation with no Crafter uses its parent group's operation's Crafter,
+-- and so on up to the Base Group). Walks from the group that wins the item
+-- for this kind: each group's own operation of the kind, then the parent's,
+-- then the Base Group's. Empty = nil, false or only spaces.
+-- Returns value, the operation it came from, its groupID; nil when none has it.
+function O.Inherited(itemID, kind, key)
+  DB()
+  local gid = G.Winner(itemID, kind)
+  if gid == nil then return nil end
+  local function Has(name)
+    if not O.Exists(kind, name) then return nil end
+    local v = Kind(kind)[name][key]
+    if v == nil or v == false or (type(v) == "string" and v:match("^%s*$")) then return nil end
+    return v
+  end
+  local g = gid ~= G.BASE_ID and G.Get(gid) or nil
+  while g do
+    local name = g.operations and g.operations[kind]
+    if name == false then return nil end -- "None": stops here, like G.Operation
+    local v = name and Has(name)
+    if v ~= nil then return v, name, g.id end
+    g = G.Get(g.parent)
+  end
+  local base = G.Operation(G.BASE_ID, kind)
+  local v = base and Has(base)
+  if v ~= nil then return v, base, G.BASE_ID end
+  return nil
+end
+
 -- A price field of an operation, worked out for an item.
 function O.Price(kind, name, key, itemID)
   local v = O.Value(kind, name, key)
@@ -346,4 +377,5 @@ API.RenameOperation = O.Rename            -- (kind, name, newName) -> newName | 
 API.DeleteOperation = O.Delete            -- (kind, name)
 API.SetOperationValue = O.Set             -- (kind, name, field, value) -> true | nil, error
 API.GetItemOperation = O.ForItem          -- (itemID, kind) -> name, settings, groupID
+API.GetInheritedOperationValue = O.Inherited -- (itemID, kind, key) -> value, opName, groupID (minor 16)
 API.GetOperationPrice = O.Price           -- (kind, name, field, itemID) -> copper

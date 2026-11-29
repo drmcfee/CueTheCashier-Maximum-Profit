@@ -234,6 +234,12 @@ function Ledger:Summary(since)
     total.profit = total.profit + it.profit
     if it.boughtQty > 0 or it.soldQty > 0 then list[#list + 1] = it end
   end
+  -- 0.47.0 (Kim): the period's profit is what came in minus what went out
+  -- (received - spent), so the summary line adds up. The per-item numbers
+  -- above still compare a sale with the average price paid for that item;
+  -- their sum stays in total.itemProfit.
+  total.itemProfit = total.profit
+  total.profit = total.received - total.spent
   return list, total
 end
 

@@ -39,7 +39,7 @@ Every module has a checklist to run in game in `TESTING.md` (next to this file).
 Use: open the auction house, click **Craft Trade** next to the X, then **Full Scan** (bottom right). Blizzard allows one
 full scan per 15 minutes. Prices show on item tooltips.
 
-Commands: `/cmp` (the CueTheCashier window), `/cmp settings`, `/cmp status`, `/cmp price <item link or id>`, `/cmp vendor <item>` (vendor price sources), `/cmp sources [item]` (every price source, with the item's values), `/cmp ledger`, `/cmp minimap`, `/cmp blocked` (calls Blizzard blocked), `/cmp realm` (server info), `/cmp dis` (your disenchants vs the table), `/cmp destroy [list]` (Destroy list), `/cmp macro [wheel|next]` (one-key macro), `/cmp prof` (professions report), `/cmp prof top` (best crafts), `/cmp prof list` (crafting list), `/cmp prof shop [auto]` (shopping list), `/cmp prof restock` (restock rules), `/cmp prof max <percent>`, `/cmp prof buy`, `/cmp prof dock` (Crafting List back next to the profession window), `/cmp prof move x y`, `/cmp prof button x y`, `/cmp item <id>` (everything the game says about an item), `/cmp test [item]`, `/cmp debug`, `/cmp log`, `/cmp skin [name]`, `/cmp reset`. `/cmp help` lists them all.
+Commands: `/cmp` (the CueTheCashier window), `/cmp settings`, `/cmp status`, `/cmp price <item link or id>`, `/cmp vendor <item>` (vendor price sources), `/cmp sources [item]` (every price source, with the item's values), `/cmp ledger`, `/cmp minimap`, `/cmp blocked` (calls Blizzard blocked), `/cmp realm` (server info), `/cmp dis` (your disenchants vs the table), `/cmp destroy [list]` (Destroy list), `/cmp macro [wheel|next]` (one-key macro), `/cmp prof` (professions report), `/cmp prof top` (best crafts), `/cmp prof tasks [auto]` (Task List), `/cmp prof queue` (queue crafts from groups), `/cmp prof restock` (restock rules), `/cmp prof max <percent>`, `/cmp prof buy`, `/cmp prof move x y`, `/cmp prof button x y`, `/cmp item <id>` (everything the game says about an item), `/cmp test [item]`, `/cmp debug`, `/cmp log`, `/cmp skin [name]`, `/cmp reset`. `/cmp help` lists them all.
 
 Debug test scan: `/cmp test [item]` searches only Light Leather (or the item you give) with a
 normal search, so there is no 15 minute cooldown. The price is saved like a full-scan price.
@@ -113,21 +113,18 @@ recipes are read when you open it, so open every profession window once (on Fore
 Herbalism, Mining and Fishing have recipe windows too: Tanning, Gardening, Smelting, Bait and Tackle).
 The profit number is green for a profit, red for a loss and white for none.
 
-**0.46.0: one list.** The Crafting List window described in this paragraph is gone: its crafts, Queue... and Clear are on the Task List (see CHANGELOG.md 0.46.0 for crafters per operation, recipe routing, vendor flip and "Vendor it"). Crafting List (up to 0.45): the **Craft List** button (left of Create All) offers **All profitable recipes** (every
-profession of this character) or **Only <the open profession>**. The Crafting List window sits next to
-the profession window and opens and closes with it. It shows what to craft, grouped under profession titles
-(one of each; left-click a row for one more, right-click for one less) and the total profit. The **Add to list** button under a recipe's craft cost adds any recipe you know by hand (Shift for 5,
-right-click for less), profitable or not. Click a
-profession title to open that profession; click it again (with its window open) to craft the first
-recipe there you have reagents for. Reagents that are cheaper to craft
-yourself are added as crafts "for reagents" and made first. **Craft** crafts the next recipe on the list
-that the open window can make; finished crafts come off the list. `/cmp prof list` opens it,
-`/cmp prof button x y` moves the button (`top` for the window's top right, `reset` for the default).
+**Craft List** button (left of Create All): queues **All profitable recipes** (every profession of
+this character), **Only <the open profession>**, your restock rules, or everything from chosen groups.
+The **Add to list** button under a recipe's craft cost adds any recipe you know by hand (Shift for 5,
+right-click for less), profitable or not. Reagents that are cheaper to craft yourself are added as crafts
+"for reagents" and made first. Everything queued shows on the Task List (since 0.46.0 there is no separate
+Crafting List window). `/cmp prof button x y` moves the button (`top` for the window's top right, `reset`
+for the default).
 
-Task List (the Shopping List before 0.45.0): first **Profession crafts**, the crafts on the Crafting List in the
-list's own order. Each row says **craft** (green, every reagent is in your bags) or **missing** (red; hover
-for what and how many). Click a **craft** row: the right profession window opens (C_TradeSkillUI.OpenTradeSkill)
-and the craft starts, as many as your bags allow up to the queued count. A **missing** row opens nothing and
+Task List (the Shopping List before 0.45.0, also the Crafting List since 0.46.0): first **Profession crafts**, the queued crafts in the
+list's own order. The **Queue...** button queues more (click: from groups; right-click: the other choices), **Clear** empties it. Shift-click a craft: one more, right-click: one less. Each row says **craft** (green, every reagent is in your bags) or **missing** (red; hover
+for what and how many). Click a **craft** row: the right profession window opens (C_TradeSkillUI.OpenTradeSkill);
+click it again and the craft starts (the game only crafts from a click with the window open), as many as your bags allow up to the queued count. A **missing** row opens nothing and
 says in chat what is missing. Then everything the crafts need that is not in your bags, in sections: **Auction House** and
 **Vendor** (what to buy, cheapest place, cost), **Mailbox** and **Bank** (click to take it out while
 that window is open) and **Alts** (who has it, from their last visit). It opens by itself at the auction
@@ -141,12 +138,12 @@ Restock: under a recipe's craft cost, **Keep in stock** and **Min profit** make 
 Craft List > **Restock items** queues enough crafts to get back up to that number, counting all your
 characters, but only when one item makes at least Min profit.
 
-Shopping: what the craft list still needs to get goes on CueTheCashier's shopping list. At the auction
+Shopping: what the craft list still needs to get goes on the Task List. At the auction
 house, the Craft Trade window's **Shopping** tab searches only the reagents that are cheapest on the
 auction house, for the missing amount, up to a max price per item (120% of the price the craft list
 used; `/cmp prof max <percent>` changes it). Click an item and Buy; every buy asks first. At a merchant
 that sells reagents the list needs, a **Buy Reagents** button buys exactly the missing amounts after
-asking (`/cmp prof buy` does the same). Clicking an Auction House or Vendor row on the Shopping List buys just that one: at the
+asking (`/cmp prof buy` does the same). Clicking an Auction House or Vendor row on the Task List buys just that one: at the
 auction house it opens the Shopping tab and brings up the buy box, at a merchant it asks to buy it there. `/cmp prof restock` writes every rule and
 what it would do to the log.
 Item tooltips show **Craft cost** for items you can craft. `/cmp prof` writes what CueTheCashier knows

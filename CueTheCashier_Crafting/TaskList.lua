@@ -1,6 +1,8 @@
 -- CueTheCashier Crafting: the Task List (called the Shopping List before
 -- 0.45.0; it now holds more than things to buy).
 --
+-- Order since 0.47.0: the places to get reagents first, Profession crafts
+-- last (one block per profession, "Craft first" steps above their user).
 -- Profession crafts  what to craft (0.45.0; the Crafting List window is part
 --                    of this since 0.46.0). Click: opens the right
 --                    profession; with it open, a click crafts (the game
@@ -78,56 +80,164 @@ end
 
 local RED, GREEN = "|cffff4040", "|cff40ff40"
 
--- Profession crafts (0.45.0): one row per queued craft, in
--- the list's own order (rows keep their spots, Kim's rule).
+-- Crafts in the order to make them (0.47.0, Kim): one block per
+-- profession, so working top to bottom opens each profession window once.
+-- Inside a block the crafts keep the list's own order (rows keep their
+-- spots, Kim's rule), and a reagent craft ("craft first") sits right above
+-- the craft that uses it. A block whose crafts are reagents for another
+-- profession's crafts comes before that profession's block.
+-- Returns { { skill, rows = { { c = craft, first = parent or nil, depth }, ... } }, ... }.
+function SL.CraftOrder(crafts)
+  local index = {}
+  for i, c in ipairs(crafts) do index[c] = i end
+  -- level: 0 for crafts you queued, one more for each "craft first" step
+  local level = {}
+  local function Level(c, seen)
+    if level[c] then return level[c] end
+    if not (c.forReagent and c.usedBy and #c.usedBy > 0) then level[c] = 0; return 0 end
+    seen = seen or {}
+    if seen[c] then return 0 end
+    seen[c] = true
+    local l = 0
+    for _, p in ipairs(c.usedBy) do l = math.max(l, Level(p, seen) + 1) end
+    level[c] = l
+    return l
+  end
+  local blocks, byProf = {}, {}
+  for _, c in ipairs(crafts) do
+    local k = c.skill or 0
+    local blk = byProf[k]
+    if not blk then
+      blk = { skill = c.skill, crafts = {}, rank = 0, first = index[c] }
+      byProf[k] = blk
+      blocks[#blocks + 1] = blk
+    end
+    blk.crafts[#blk.crafts + 1] = c
+    blk.rank = math.max(blk.rank, Level(c))
+    if not c.forReagent then blk.first = math.min(blk.first, index[c]) end
+  end
+  -- deeper reagent chains first, then where the profession's first craft is
+  table.sort(blocks, function(x, y)
+    if x.rank ~= y.rank then return x.rank > y.rank end
+    return x.first < y.first
+  end)
+  -- 0.47.0 (Kim): once a profession has its place it keeps it, so crafting
+  -- (which takes reagent crafts off the list) never moves the blocks. New
+  -- professions go after the ones already there; places of professions no
+  -- longer on the list are forgotten.
+  local o = ns.CraftList.OrderTable and ns.CraftList.OrderTable()
+  if o then
+    o.prof = type(o.prof) == "table" and o.prof or {}
+    o.profNext = tonumber(o.profNext) or 0
+    local present = {}
+    for _, blk in ipairs(blocks) do
+      local k = blk.skill or 0
+      present[k] = true
+      if not o.prof[k] then o.profNext = o.profNext + 1; o.prof[k] = o.profNext end
+    end
+    for k in pairs(o.prof) do if not present[k] then o.prof[k] = nil end end
+    if not next(o.prof) then o.profNext = 0 end
+    table.sort(blocks, function(x, y) return o.prof[x.skill or 0] < o.prof[y.skill or 0] end)
+  end
+  for _, blk in ipairs(blocks) do
+    local rows, done, mine = {}, {}, {}
+    for _, c in ipairs(blk.crafts) do mine[c] = true end
+    local function Emit(c, depth, parent)
+      if done[c] then return end
+      done[c] = true
+      -- this craft's own "craft first" steps in the same profession go above it
+      local kids = {}
+      for _, k in ipairs(blk.crafts) do
+        if k.forReagent and k.usedBy then
+          for _, p in ipairs(k.usedBy) do if p == c then kids[#kids + 1] = k; break end end
+        end
+      end
+      table.sort(kids, function(x, y) return index[x] < index[y] end)
+      for _, k in ipairs(kids) do Emit(k, depth + 1, c) end
+      rows[#rows + 1] = { c = c, first = parent, depth = depth }
+    end
+    -- reagents for another profession's crafts come first in the block
+    local outside = {}
+    for _, c in ipairs(blk.crafts) do
+      if c.forReagent and c.usedBy then
+        local inBlock = false
+        for _, p in ipairs(c.usedBy) do if mine[p] then inBlock = true; break end end
+        if not inBlock then outside[#outside + 1] = c end
+      end
+    end
+    table.sort(outside, function(x, y)
+      if Level(x) ~= Level(y) then return Level(x) > Level(y) end
+      return index[x] < index[y]
+    end)
+    for _, c in ipairs(outside) do Emit(c, 0, c.usedBy[1]) end
+    for _, c in ipairs(blk.crafts) do if not c.forReagent then Emit(c, 0) end end
+    for _, c in ipairs(blk.crafts) do Emit(c, 0, c.usedBy and c.usedBy[1]) end -- anything left
+    blk.rows = rows
+  end
+  return blocks
+end
+
+local function CraftRow(c, parent, depth, profs)
+  local missing, can = ns.CraftList.BagCheck(c.id, 1)
+  local prof = profs[c.skill]
+  local right, tip
+  if not missing then
+    right = GRAY .. "open it once|r"
+    tip = { "CueTheCashier hasn't read this recipe's reagents yet. Open its profession window once." }
+  elseif #missing > 0 then
+    right = RED .. "missing|r"
+    tip = { "Missing in your bags (click does nothing else):" }
+    for _, m in ipairs(missing) do
+      tip[#tip + 1] = { ns.Costs.ItemName(m.id), ("%d of %d"):format(m.have, m.need) }
+    end
+  else
+    right = GREEN .. "craft|r"
+    local pname = prof and prof.name or "the profession"
+    if c.skill and c.skill == ns.Professions.OpenProfession() then
+      tip = { ("Click: crafts %d."):format(math.min(c.count, can)) }
+    else
+      tip = { ("Click: opens %s. Click again to craft %d (the game needs a second click)."):format(pname, math.min(c.count, can)) }
+    end
+    if can < c.count then tip[#tip + 1] = ("Your bags have reagents for %d of %d."):format(can, c.count) end
+  end
+  local left
+  if c.forReagent then
+    local item = c.makes and Name(c.makes) or c.name
+    local users = {}
+    for _, p in ipairs(c.usedBy or {}) do users[#users + 1] = p.name end
+    table.insert(tip, 1, ("Craft first: %s needs %d %s."):format(
+      #users > 0 and table.concat(users, ", ") or "another craft on the list", c.needed or 0, item))
+    left = ("%s%sCraft first:|r %d x %s %s(%d needed)|r"):format(("  "):rep(depth), GRAY, c.count, c.name, GRAY, c.needed or 0)
+  else
+    if c.profit then table.insert(tip, 1, { "Profit", ns.ProfitText(c.profit) }) end
+    left = ("%s%d x %s"):format(("  "):rep(depth), c.count, c.name)
+  end
+  tip[#tip + 1] = "Shift-click: one more. Right-click: one less."
+  local id = c.id
+  return {
+    left = left, right = right, tip = tip,
+    onClick = function(button)
+      if button == "RightButton" then
+        ns.CraftList.ChangeCount(id, -1)
+      elseif IsShiftKeyDown and IsShiftKeyDown() then
+        ns.CraftList.ChangeCount(id, 1)
+      else
+        ns.CraftList.CraftFromTask(c)
+      end
+    end }
+end
+
+-- Profession crafts (0.45.0; 0.47.0: at the bottom of the list, one block
+-- per profession, "craft first" steps above the craft that needs them).
 local function CraftLines(lines, Header, crafts)
   if #crafts == 0 then return end
-  local profit = 0
-  for _, c in ipairs(crafts) do if not c.forReagent then profit = profit + (c.profit or 0) end end
-  Header("Profession crafts", ns.ProfitText(profit))
   local profs = ns.Char().profs
-  for _, c in ipairs(crafts) do
-    local missing, can = ns.CraftList.BagCheck(c.id, 1)
-    local prof = profs[c.skill]
-    local right, tip
-    if not missing then
-      right = GRAY .. "open it once|r"
-      tip = { "CueTheCashier hasn't read this recipe's reagents yet. Open its profession window once." }
-    elseif #missing > 0 then
-      right = RED .. "missing|r"
-      tip = { "Missing in your bags (click does nothing else):" }
-      for _, m in ipairs(missing) do
-        tip[#tip + 1] = { ns.Costs.ItemName(m.id), ("%d of %d"):format(m.have, m.need) }
-      end
-    else
-      right = GREEN .. "craft|r"
-      local pname = prof and prof.name or "the profession"
-      if c.skill and c.skill == ns.Professions.OpenProfession() then
-        tip = { ("Click: crafts %d."):format(math.min(c.count, can)) }
-      else
-        tip = { ("Click: opens %s. Click again to craft %d (the game needs a second click)."):format(pname, math.min(c.count, can)) }
-      end
-      if can < c.count then tip[#tip + 1] = ("Your bags have reagents for %d of %d."):format(can, c.count) end
-    end
-    if c.forReagent then
-      table.insert(tip, 1, "A reagent for another craft on the list: make it first.")
-    elseif c.profit then
-      table.insert(tip, 1, { "Profit", ns.ProfitText(c.profit) })
-    end
-    tip[#tip + 1] = "Shift-click: one more. Right-click: one less."
-    local id = c.id
-    lines[#lines + 1] = {
-      left = ("%d x %s%s"):format(c.count, c.name, prof and (GRAY .. " (" .. prof.name .. ")|r") or ""),
-      right = right, tip = tip,
-      onClick = function(button)
-        if button == "RightButton" then
-          ns.CraftList.ChangeCount(id, -1)
-        elseif IsShiftKeyDown and IsShiftKeyDown() then
-          ns.CraftList.ChangeCount(id, 1)
-        else
-          ns.CraftList.CraftFromTask(c)
-        end
-      end }
+  for _, blk in ipairs(SL.CraftOrder(crafts)) do
+    local profit = 0
+    for _, row in ipairs(blk.rows) do if not row.c.forReagent then profit = profit + (row.c.profit or 0) end end
+    local prof = profs[blk.skill]
+    Header(("Profession crafts: %s"):format(prof and prof.name or "other"), profit ~= 0 and ns.ProfitText(profit) or nil)
+    for _, row in ipairs(blk.rows) do lines[#lines + 1] = CraftRow(row.c, row.first, row.depth, profs) end
   end
 end
 
@@ -137,7 +247,6 @@ local function Lines(sec, crafts)
     if #lines > 0 then lines[#lines + 1] = { left = " " } end
     lines[#lines + 1] = { header = text, right = right }
   end
-  CraftLines(lines, Header, crafts or {})
   -- Crafts a Crafting operation gives to another character (0.46.0).
   local others = {}
   for itemID, x in pairs(ns.CraftList.Elsewhere()) do others[#others + 1] = { id = itemID, x = x } end
@@ -240,8 +349,10 @@ local function Lines(sec, crafts)
       end
     end
   end
+  -- Profession crafts last (0.47.0, Kim): first get the reagents, then craft.
+  CraftLines(lines, Header, crafts or {})
   if #lines == 0 then
-    lines[1] = { left = GRAY .. "Nothing to do. Queue... (or the Craft List button in a profession window) adds crafts.|r" }
+    lines[1] = { left = GRAY .. "Nothing to do. Click Queue... to add crafts.|r" }
   end
   return lines
 end
