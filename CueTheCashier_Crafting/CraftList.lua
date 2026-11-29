@@ -49,7 +49,6 @@ local function OrderTable()
   o.spot = o.spot or {}
   return o
 end
-L.OrderTable = OrderTable -- the Task List keeps its profession order here too (0.47.0)
 
 -- Where a reagent comes from, in this order: your bags, the mailbox, the
 -- bank, your other characters; what is still missing after that (and
@@ -517,23 +516,8 @@ end
 
 -- A whole list was made (Craft List button): one question for all the
 -- recipes that are short, most profitable first.
--- What the supply check saw, into the log (0.47.0, Kim's Cured Light Hide
--- case: 20 queued, 6 Light Hide for sale, no question asked).
-local function LogSupply(summary)
-  for _, e in ipairs(summary.reagents) do
-    if e.buy > 0 and e.each and e.how and e.how:find("^auction") then
-      local top = math.floor(e.each * L.MaxPercent() / 100 + 0.5)
-      local forSale, exact = API.GetAuctionSupply(e.id, top)
-      CM.Log(("Supply check: %s: need to buy %d (need %d, have %d), for sale up to %s: %s%s."):format(
-        ns.Costs.ItemName(e.id), e.buy, e.need or 0, e.have or 0, API.FormatMoney(top),
-        forSale and tostring(forSale) or "no scan data", forSale and not exact and " (estimate)" or ""))
-    end
-  end
-end
-
 function L.CheckSupplyAll()
   local q = Queue()
-  if API.GetAuctionSupply then ns.Safe("Supply log", LogSupply, L.Summary()) end
   if Shortage(L.Summary()) <= 0 then return end
   local full = {}
   for id, n in pairs(q) do full[id] = n end

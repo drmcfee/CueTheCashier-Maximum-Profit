@@ -288,15 +288,6 @@ to hear whether it works for you, even if the answer is just "fine". Step-by-ste
 
 Also very welcome: US region players, Horde players, and anyone with several characters and professions.
 
-## Known bugs
-
-- **Queue... can queue more crafts than the auction house has reagents for** (0.47.0). It should ask
-  "How many to queue?" when the auction house doesn't have enough, but sometimes it doesn't. Seen with Cured
-  Light Hide: it queued 20, but only 6 Light Hide were for sale. Until it's fixed, check the Shopping tab
-  before you craft. If it happens to you, please
-  [open a bug report](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/issues/new?template=bug_report.md)
-  and paste the lines starting with "Supply check" from `/cmp log` (they're logged even with debug mode off).
-
 ## Feedback, bugs and ideas
 
 Everything goes through [GitHub Issues](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/issues). You need a free GitHub account.

@@ -517,8 +517,6 @@ Other characters
 
 Found in game, to look at later (Kim decides when).
 
-- LATER BUILD (Kim, 28 Nov, Monday or Tuesday): our own dotted route line to the vendor map pin (feature).
-  The dotted lines in Kim's 28 Nov screenshot came from another addon of Kim's, not CMP.
 - BUILT in 0.47.0, needs testing (Kim, 27 Nov, 0.46.x): Overview tab "Full scan ready" timer doesn't count down; it keeps showing
   the time from when the window opened. It needs to update while the tab is shown.
 - BUILT in 0.47.0, needs testing (Kim, 27 Nov, Task List): 1) sort the normal queued craft rows (not only Profession crafts) by profession, so going top to

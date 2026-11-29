@@ -121,24 +121,6 @@ function SL.CraftOrder(crafts)
     if x.rank ~= y.rank then return x.rank > y.rank end
     return x.first < y.first
   end)
-  -- 0.47.0 (Kim): once a profession has its place it keeps it, so crafting
-  -- (which takes reagent crafts off the list) never moves the blocks. New
-  -- professions go after the ones already there; places of professions no
-  -- longer on the list are forgotten.
-  local o = ns.CraftList.OrderTable and ns.CraftList.OrderTable()
-  if o then
-    o.prof = type(o.prof) == "table" and o.prof or {}
-    o.profNext = tonumber(o.profNext) or 0
-    local present = {}
-    for _, blk in ipairs(blocks) do
-      local k = blk.skill or 0
-      present[k] = true
-      if not o.prof[k] then o.profNext = o.profNext + 1; o.prof[k] = o.profNext end
-    end
-    for k in pairs(o.prof) do if not present[k] then o.prof[k] = nil end end
-    if not next(o.prof) then o.profNext = 0 end
-    table.sort(blocks, function(x, y) return o.prof[x.skill or 0] < o.prof[y.skill or 0] end)
-  end
   for _, blk in ipairs(blocks) do
     local rows, done, mine = {}, {}, {}
     for _, c in ipairs(blk.crafts) do mine[c] = true end
