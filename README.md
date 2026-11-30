@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Public beta</b> · version 0.47.0 · GPL-3.0 · <code>/cmp</code>
+  <b>Public beta</b> · version 0.48.0 · GPL-3.0 · <code>/cmp</code>
 </p>
 
 ---
@@ -138,6 +138,8 @@ them yourself with a recipe any of your characters knows.
   the auction house, a merchant, the mailbox or the bank when there is something for you there. At a
   merchant, **Buy Reagents** buys exactly what's missing. Clicking a vendor row puts a map pin on the
   nearest vendor you have visited that sells it.
+- **Advertise** (profession window, left of Make Group): posts your profession link to Trade chat,
+  "looking for work, your mats, tip 5g". Right-click it to change the text and tip.
 - **Restock**: under a recipe, set **Keep in stock** and **Min profit** to keep that many on hand
   across all your characters.
 - **Craft timer**: when you craft several, the cast bar shows time so far and time for the whole batch.
@@ -245,6 +247,7 @@ you through it and lists every field; `CueTheCashier/SkinDark.lua` is a full exa
 | `/cmp ledger` | Open the ledger |
 | `/cmp prof` | Professions report (written to the log) |
 | `/cmp prof queue` | Queue crafts from chosen groups |
+| `/cmp prof advert [profession]` | Advertise a profession in Trade chat (for a macro or key) |
 | `/cmp prof tasks` | Open the Task List (`auto` turns pop-ups on or off; `/cmp prof shop` still works) |
 | `/cmp prof top` | Your most profitable known recipes |
 | `/cmp prof restock` | Show what your restock rules would do |
@@ -272,6 +275,7 @@ to hear whether it works for you, even if the answer is just "fine". Step-by-ste
 
 | Feature | Since | What to check |
 |---|---|---|
+| [Old data warning, Advertise, region pick, deposit](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#old-data-advertise-region-deposit-0480) | 0.48.0 | The Task List bar after an hour, the Advertise button in Trade chat, Region and Server type in Settings, deposits for 2/8/24 hours. |
 | [Task List order, crafting done alert](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#task-list-order-alert-crafter-tree-0470) | 0.47.0 | Crafts grouped by profession at the bottom, "Craft first" steps, the sound and screen message when a batch is done, Crafter taken from the parent group. |
 | [One Task List, crafters, recipes, flips](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#one-task-list-crafters-recipes-flips-0460) | 0.46.0 | Crafter per Crafting operation, "Learn on" for recipe items, vendor flip at a merchant with a discount, "Vendor it" after too many expired auctions. |
 | [Task List and Profession crafts](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#task-list-and-low-data-0450) | 0.45.0 | Click a craft on the Task List: does it open the right profession and start crafting? With a reagent missing, it should only tell you what's missing. |
@@ -287,6 +291,15 @@ to hear whether it works for you, even if the answer is just "fine". Step-by-ste
 | Other addons | 0.40.0 | Do our buttons find a free spot next to your UI addons (ElvUI, profession addons...)? |
 
 Also very welcome: US region players, Horde players, and anyone with several characters and professions.
+
+## Known bugs
+
+- **Queue... can queue more crafts than the auction house has reagents for** (0.47.0). It should ask
+  "How many to queue?" when the auction house doesn't have enough, but sometimes it doesn't. Seen with Cured
+  Light Hide: it queued 20, but only 6 Light Hide were for sale. Until it's fixed, check the Shopping tab
+  before you craft. If it happens to you, please
+  [open a bug report](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/issues/new?template=bug_report.md)
+  and paste the lines starting with "Supply check" from `/cmp log` (they're logged even with debug mode off).
 
 ## Feedback, bugs and ideas
 

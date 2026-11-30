@@ -523,6 +523,8 @@ lua.execute("MerchantFrame:Hide(); AuctionHouseFrame:Show(); _MOCK.popups = {}")
 lua.execute("""
   local tab = _MOCK.addons.CueTheCashier_Auctioning.ns.ShoppingTab
   tab.state.rows = {}; tab.state.finishedAt = nil; tab.state.buying = false
+  CueTheCashier:GetRealmData().lastScan = time() -- fresh data: no old-data bar (0.48.0)
+  _MOCK.addons.CueTheCashier_Crafting.ns.TaskList.Refresh()
   local row; for _, r in ipairs(CueTheCashierTaskListFrame.rows) do if r:IsShown() and r.line and r.line.itemID == 2318 and r.line.onClick then row = r end end
   row.__scripts.OnClick(row, 'LeftButton')
 """)
@@ -669,6 +671,13 @@ lua.execute("""
     for _, row in ipairs(blk.rows) do out[#out+1] = row.c.name end
   end
   _ORD2 = table.concat(out, ',')
+  -- order stays when a reagent craft is done (Kim, 28 Nov): 165 first because of its chain, then 197
+  ns.CraftList.OrderTable().prof = nil
+  local B2 = { id = 2, name = 'Boots', skill = 165, count = 1 }
+  local R2 = { id = 3, name = 'Bolt', skill = 165, count = 2, forReagent = true, makes = 77, needed = 4, usedBy = { A } }
+  local function Order(list) local t = {} for _, blk in ipairs(ns.TaskList.CraftOrder(list)) do t[#t+1] = blk.skill end return table.concat(t, ',') end
+  _ST1 = Order({ R2, A, B2 })
+  _ST2 = Order({ A, B2 }) -- Bolt crafted: 165 has no chain any more
   -- alert
   _SND, _RW = nil, nil
   PlaySound = function(id) _SND = id end
@@ -691,9 +700,74 @@ lua.execute("""
 print("0.47 inherited crafter (want Altchar from Cook Main):", lua.eval("_I1"), "| WhoCrafts:", lua.eval("_I2"))
 print("0.47 order (want 165:Hide... first? deeper chain first):", lua.eval("_ORD"))
 print("0.47 order same prof (want Bag,Thread,Cloak):", lua.eval("_ORD2"))
+print("0.47 profession order stays (want 165,197 both):", lua.eval("_ST1"), "/", lua.eval("_ST2"))
 print("0.47 alert:", lua.eval("_AL"))
 print("0.47 alert off (want nil / nil):", lua.eval("_AL2"))
 check(lua, "0.47 crafter tree, order, alert")
+# 0.48.0: deposit per duration, default 2 hours, old data bar, server choice, advertise
+lua.execute("""
+  local ns = _MOCK.addons.CueTheCashier_Crafting.ns
+  local CM, API = CueTheCashier, CueTheCashier.API
+  local gv = CM.Data.GetVendorPrice
+  CM.Data.GetVendorPrice = function() return 100 end
+  CM.Settings().lastAHNeutral = false
+  _DEP = API.GetAuctionDeposit(2318, 1, 1) .. ',' .. API.GetAuctionDeposit(2318, 1, 'medium') .. ',' .. API.GetAuctionDeposit(2318, 1, 3) .. ' default ' .. API.GetAuctionDeposit(2318, 1)
+  CM.Settings().lastAHNeutral = true
+  _DEP = _DEP .. ' neutral ' .. API.GetAuctionDeposit(2318, 1, 1) .. ',' .. API.GetAuctionDeposit(2318, 1, 3)
+  CM.Settings().lastAHNeutral = false
+  CM.Data.GetVendorPrice = gv
+  _DUR = tostring(CM.Operations.Value('post', 'Base', 'duration'))
+  -- old data bar
+  local q = ns.Char().queue; wipe(q)
+  for id, r in pairs(ns.db.recipes) do if r.name == 'Test Bag' then q[id] = 1 end end
+  CM:GetRealmData().lastScan = time() - 2 * 3600
+  local sh = CM:GetSharedData(); if sh then sh.lastScan = 0 end
+  ns.TaskList.Show(); ns.TaskList.Refresh()
+  local bar = CueTheCashierTaskListFrame.staleBar
+  _BAR1 = tostring(bar:IsShown()) .. ' scan enabled ' .. tostring(bar.scan:IsEnabled()) .. ' | ' .. bar.text:GetText()
+    .. ' | list: ' .. tostring(CueTheCashierTaskListFrame.rows[1].line.left) .. ' / row2 ' .. tostring(CueTheCashierTaskListFrame.rows[2] and CueTheCashierTaskListFrame.rows[2]:IsShown())
+  bar.ignore.__scripts.OnClick(bar.ignore)
+  _BAR2 = tostring(bar:IsShown()) .. ' rows ' .. (function() local n = 0 for _, r in ipairs(CueTheCashierTaskListFrame.rows) do if r:IsShown() then n = n + 1 end end return n end)()
+  -- Scan now clears the queue
+  CueTheCashierDB.lastFullScan = 0
+  CM:GetRealmData().lastScan = time() - 3 * 3600
+  ns.TaskList.Refresh()
+  _SC = 0
+  local real = CM.SendMessage
+  CM.SendMessage = function(m, ...) if m == 'CM_FULL_SCAN_REQUEST' then _SC = _SC + 1 else return real(m, ...) end end
+  AuctionHouseFrame:Show()
+  bar.scan.__scripts.OnClick(bar.scan)
+  AuctionHouseFrame:Hide()
+  CM.SendMessage = real
+  _BAR2 = _BAR2 .. ' | scan now: requests ' .. _SC .. ', queue empty ' .. tostring(next(q) == nil)
+  for id, r in pairs(ns.db.recipes) do if r.name == 'Test Bag' then q[id] = 1 end end
+  CM:GetRealmData().lastScan = time()
+  ns.TaskList.Refresh()
+  _BAR3 = tostring(bar:IsShown())
+  wipe(q)
+  -- server choice
+  CM.Settings().serverType = 'PvP'
+  _SN = tostring(CM.ServerName()) .. ' | ' .. CM.ServerChoice.Report():gsub('\\n', ' / ')
+  CM.Settings().serverType = nil
+  _SN2 = tostring(CM.ServerName())
+  -- advertise
+  ns.Char().profs[197] = ns.Char().profs[197] or { name = 'Tailoring', rank = 1 }
+  ns.Char().profLinks = { [197] = '|cffffd000|Htrade:x|h[Tailoring]|h|r' }
+  GetChannelList = function() return 1, 'General', false, 2, 'Trade', false end
+  _SENT = nil
+  SendChatMessage = function(text, kind, _, ch) _SENT = kind .. '#' .. ch .. ': ' .. text end
+  if C_ChatInfo then C_ChatInfo.SendChatMessage = nil end
+  ns.Advertise.Send(ns.Advertise.Pick('tail'))
+  local first = _SENT; _SENT = nil
+  ns.Advertise.Send(197)
+  _ADV = tostring(first) .. ' | again at once: ' .. tostring(_SENT)
+""")
+print("0.48 deposit 2h,8h,24h (want 5,20,60 default 5 neutral 25,300):", lua.eval("_DEP"))
+print("0.48 default duration (want short):", lua.eval("_DUR"))
+print("0.48 old data bar:", lua.eval("_BAR1"), "| after Ignore:", lua.eval("_BAR2"), "| after fresh scan:", lua.eval("_BAR3"))
+print("0.48 server pick:", lua.eval("_SN"), "| back to auto:", lua.eval("_SN2"))
+print("0.48 advert:", lua.eval("_ADV"))
+check(lua, "0.48 deposit, duration, old data, server choice, advert")
 lua.execute("MerchantFrame:Hide(); _PIN = nil")
 slash(lua, "prof shop")
 lua.execute("""

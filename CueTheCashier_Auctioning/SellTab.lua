@@ -25,7 +25,7 @@ local tab                    -- the tab frame
 local state = {
   location = nil,            -- ItemLocation of the item to sell
   isCommodity = false,
-  duration = 2,              -- 1, 2 or 3 (Blizzard's three durations)
+  duration = 1,              -- 1, 2 or 3 (Blizzard's three durations); 2 hours since 0.48.0
   buyoutMode = true,         -- true = buyout only, false = starting bid too
   rows = {},
 }

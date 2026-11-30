@@ -3,7 +3,7 @@
 ## Notes: Core of the CueTheCashier suite: auction prices, price sources, saved data and the public API. Features come in the CueTheCashier_* module folders.
 ## IconTexture: Interface\AddOns\CueTheCashier\Media\icon
 ## Author: Kim
-## Version: 0.47.0
+## Version: 0.48.0
 ## X-License: GPL-3.0-or-later
 ## SavedVariables: CueTheCashierDB, CraftMarketDB
 
@@ -35,6 +35,7 @@ OneKey.lua
 Tooltip.lua
 MainWindow.lua
 MainTabs.lua
+ServerChoice.lua
 GoldTab.lua
 GroupsTab.lua
 OperationsTab.lua

@@ -49,7 +49,122 @@ local function Build()
     if button == "RightButton" then ns.CraftList.QueueMenu(self) else ns.GroupPicker.Show() end
   end, "Click: pick groups and queue their profitable recipes.\nRight-click: all profitable recipes, only the open profession, or restock items.")
   queue:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  SL.BuildStaleBar(f)
   return f
+end
+
+-- ------------------------------------------------------------------
+-- Old auction data (0.48.0, Kim): with crafts queued and the last scan
+-- older than an hour, a bar over the list says so, with "Scan now" (a full
+-- scan; only with the auction house open) and "Ignore" (hidden until the
+-- next scan).
+-- ------------------------------------------------------------------
+SL.STALE_AFTER = 3600
+local BAR_HEIGHT = 48
+
+local function AHOpen() return AuctionHouseFrame and AuctionHouseFrame:IsShown() and true or false end
+
+-- Seconds old, or nil when the warning shouldn't show.
+function SL.StaleAge(summary)
+  if not (summary and #summary.crafts > 0) then return nil end
+  local age, t = nil, nil
+  if API.GetAuctionDataAge then age, t = API.GetAuctionDataAge() end
+  if age == nil then return math.huge end -- never scanned
+  if age < SL.STALE_AFTER then return nil end
+  if ns.db.settings.staleIgnoredScan == t then return nil end
+  return age
+end
+
+local function AgeText(age)
+  if age == math.huge then return "never" end
+  local h = math.floor(age / 3600)
+  if h >= 48 then return ("%d days"):format(math.floor(h / 24)) end
+  if h >= 1 then return ("%d h %02d min"):format(h, math.floor(age / 60) % 60) end
+  return ("%d min"):format(math.floor(age / 60))
+end
+
+function SL.BuildStaleBar(f)
+  local skin = CM.Skins:Get()
+  local bar = CreateFrame("Frame", nil, f)
+  bar:SetPoint("TOPLEFT", 12, -(f.listTop + 2))
+  bar:SetPoint("TOPRIGHT", -12, -(f.listTop + 2))
+  bar:SetHeight(BAR_HEIGHT)
+  bar.text = bar:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+  bar.text:SetPoint("TOPLEFT", 2, -2)
+  bar.text:SetPoint("TOPRIGHT", -2, -2)
+  bar.text:SetJustifyH("LEFT")
+  bar.text:SetTextColor(1, 0.5, 0.25)
+  local scan = CreateFrame("Button", nil, bar, skin.buttonTemplate)
+  scan:SetSize(90, 20)
+  scan:SetPoint("BOTTOMLEFT", 0, 2)
+  scan:SetText("Scan now")
+  -- Kim (29 Nov): the list waits for this choice. Scan now clears the queued
+  -- crafts (they were worked out with old prices) and scans; queue again
+  -- afterwards. Ignore shows the queued crafts as they are.
+  scan:SetScript("OnClick", function()
+    if not AHOpen() then return end
+    if CM.FullScanCooldown() > 0 then
+      CM.Print("Full scan ready in " .. CM.FullScanCooldownText() .. ". Your queued crafts are kept until then.")
+      return
+    end
+    ns.CraftList.Clear()
+    CM.Print("Queued crafts cleared. Queue them again when the scan is done, with the new prices.")
+    CM.SendMessage("CM_FULL_SCAN_REQUEST")
+  end)
+  -- A disabled button gets no OnEnter; the motion script on the bar covers it.
+  scan:SetMotionScriptsWhileDisabled(true)
+  scan:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("Scan now", 1, 1, 1)
+    if AHOpen() then
+      GameTooltip:AddLine("Clears the queued crafts and starts a full auction house scan. Queue again after it, with up to date prices and supply. " ..
+        (CM.FullScanCooldown() > 0 and ("Ready in " .. CM.FullScanCooldownText() .. ".") or ""), nil, nil, nil, true)
+    else
+      GameTooltip:AddLine("Open the auction house to scan.", 1, 0.3, 0.3, true)
+    end
+    GameTooltip:Show()
+  end)
+  scan:SetScript("OnLeave", GameTooltip_Hide)
+  local ignore = CreateFrame("Button", nil, bar, skin.buttonTemplate)
+  ignore:SetSize(80, 20)
+  ignore:SetPoint("LEFT", scan, "RIGHT", 6, 0)
+  ignore:SetText("Ignore")
+  ignore:SetScript("OnClick", function()
+    local _, t = API.GetAuctionDataAge()
+    ns.db.settings.staleIgnoredScan = t or 0
+    SL.Refresh()
+  end)
+  ignore:SetScript("OnEnter", function(self)
+    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("Ignore", 1, 1, 1)
+    GameTooltip:AddLine("Keep the queued crafts and use the prices you have. The warning comes back after your next scan gets old.", nil, nil, nil, true)
+    GameTooltip:Show()
+  end)
+  ignore:SetScript("OnLeave", GameTooltip_Hide)
+  bar.scan, bar.ignore = scan, ignore
+  bar:Hide()
+  f.staleBar = bar
+end
+
+local function UpdateStaleBar(summary)
+  local bar = window and window.staleBar
+  if not bar then return false end
+  local age = SL.StaleAge(summary)
+  local scroll = window.scroll
+  scroll:ClearAllPoints()
+  scroll:SetPoint("BOTTOMRIGHT", -30, 56)
+  if age then
+    bar.text:SetText(("Auction data is old (last scan: %s%s). Prices and how much is for sale may have changed.")
+      :format(AgeText(age), age == math.huge and "" or " ago"))
+    bar.scan:SetEnabled(AHOpen())
+    bar:Show()
+    scroll:SetPoint("TOPLEFT", 10, -(window.listTop + 2 + BAR_HEIGHT + 4))
+    return true
+  else
+    bar:Hide()
+    scroll:SetPoint("TOPLEFT", 10, -(window.listTop + 2))
+    return false
+  end
 end
 
 -- What each place has to do. sections = { auction, vendor, noPrice, mail, bank, alts }
@@ -121,6 +236,24 @@ function SL.CraftOrder(crafts)
     if x.rank ~= y.rank then return x.rank > y.rank end
     return x.first < y.first
   end)
+  -- 0.47.0 (Kim): once a profession has its place it keeps it, so crafting
+  -- (which takes reagent crafts off the list) never moves the blocks. New
+  -- professions go after the ones already there; places of professions no
+  -- longer on the list are forgotten.
+  local o = ns.CraftList.OrderTable and ns.CraftList.OrderTable()
+  if o then
+    o.prof = type(o.prof) == "table" and o.prof or {}
+    o.profNext = tonumber(o.profNext) or 0
+    local present = {}
+    for _, blk in ipairs(blocks) do
+      local k = blk.skill or 0
+      present[k] = true
+      if not o.prof[k] then o.profNext = o.profNext + 1; o.prof[k] = o.profNext end
+    end
+    for k in pairs(o.prof) do if not present[k] then o.prof[k] = nil end end
+    if not next(o.prof) then o.profNext = 0 end
+    table.sort(blocks, function(x, y) return o.prof[x.skill or 0] < o.prof[y.skill or 0] end)
+  end
   for _, blk in ipairs(blocks) do
     local rows, done, mine = {}, {}, {}
     for _, c in ipairs(blk.crafts) do mine[c] = true end
@@ -343,6 +476,14 @@ function SL.Refresh(summary)
   if not (window and window:IsShown()) then return end
   summary = summary or ns.CraftList.Summary()
   local sec = SL.Sections(summary)
+  if UpdateStaleBar(summary) then
+    -- The queued crafts wait until you pick Scan now or Ignore (Kim).
+    local n = 0
+    for _, c in ipairs(summary.crafts) do if not c.forReagent then n = n + c.count end end
+    window:SetLines({ { left = GRAY .. ("%d crafts queued. Pick Scan now or Ignore first.|r"):format(n) } })
+    window.totals:SetText("")
+    return
+  end
   window:SetLines(Lines(sec, summary.crafts))
   window.totals:SetText(("Profit: %s     To buy: %s"):format(ns.ProfitText(summary.profit or 0),
     Money(sec.costAH + sec.costVendor)))
@@ -375,6 +516,9 @@ local function Opened(event)
 end
 
 function SL.Register()
+  -- "Scan now" works only with the auction house open (0.48.0).
+  CM.RegisterEvent("TaskListAH", "AUCTION_HOUSE_CLOSED", function() ns.Debounce("Task list AH", 0.3, SL.Refresh) end)
+  CM.RegisterEvent("TaskListAH", "AUCTION_HOUSE_SHOW", function() ns.Debounce("Task list AH", 0.3, SL.Refresh) end)
   for event in pairs(PLACES) do
     CM.RegisterEvent(SL, event, function() ns.Debounce("Task list " .. event, 0.5, function() Opened(event) end) end)
   end

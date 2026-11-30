@@ -82,10 +82,13 @@
 -- source can say format = "percent" or "number" (not copper).
 -- Minor 16 (0.47.0): API.GetInheritedOperationValue(itemID, kind, key): a
 -- field left empty in a sub-group's operation, taken from up the group tree.
+-- Minor 17 (0.48.0): GetAuctionDeposit and GetAuctionDepositRate take a
+-- duration (deposit 5% of vendor sell price per 2 hours); API.GetAuctionDataAge,
+-- API.GetServerChoice / API.SetServerChoice (region and server type by hand).
 -- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 
-local API = { VERSION = 1, MINOR = 16 }
+local API = { VERSION = 1, MINOR = 17 }
 CM.API = API
 CM.API_VERSION = API.VERSION
 
@@ -308,6 +311,19 @@ end
 
 -- Time of the last full scan on this server (0 = never).
 function API.GetLastScanTime() return CM:GetRealmData().lastScan or 0 end
+
+-- Seconds since the newest scan this server's prices come from (its own
+-- full scan, or the region's shared commodity copy), or nil when never
+-- scanned (minor 17).
+function API.GetAuctionDataAge()
+  local t = CM:GetRealmData().lastScan or 0
+  if CM.SharedCommoditiesOn and CM.SharedCommoditiesOn() then
+    local shared = CM:GetSharedData()
+    if shared and (shared.lastScan or 0) > t then t = shared.lastScan end
+  end
+  if t <= 0 then return nil end
+  return math.max(0, time() - t), t
+end
 
 -- Seconds until the account-wide full scan cooldown is over (our timer).
 function API.GetFullScanCooldown() return CM.FullScanCooldown() end

@@ -12,7 +12,7 @@ local ADDON_NAME, CM = ...
 _G.CueTheCashier = CM
 
 CM.ADDON_NAME = ADDON_NAME
-CM.version = "0.47.0"
+CM.version = "0.48.0"
 CM.NAME = "CueTheCashier: Maximum Profit"
 -- Icons (TGA, power of two). Folder names stay CueTheCashier* so saved data keeps working.
 CM.ICON = "Interface\\AddOns\\CueTheCashier\\Media\\icon128"
@@ -106,11 +106,38 @@ local function LearnedName(region, id)
   return e and e.type
 end
 
+-- Region and server type picked by hand (0.48.0, Kim): Settings > General,
+-- "Auto" (the default) = what the game says. Saved account-wide in
+-- settings.serverRegion / settings.serverType. A pick only changes which
+-- saved prices are used (each server type keeps its own); nothing is moved
+-- or deleted, so going back to Auto shows the old prices again.
+CM.REGIONS = { "US", "EU", "KR", "TW", "CN" }
+CM.SERVER_TYPES = { "Normal", "PvP", "Roleplay", "Roleplay PvP", "Hardcore" }
+
+local function Choice(key)
+  local s = CueTheCashierDB and CueTheCashierDB.settings
+  local v = s and s[key]
+  if type(v) == "string" and v ~= "" and v ~= "auto" then return v end
+end
+
+function CM.HasServerChoice()
+  return Choice("serverRegion") ~= nil or Choice("serverType") ~= nil
+end
+
+function CM.DetectedRegion()
+  local r = Call(GetCurrentRegionName)
+  if type(r) == "string" and r ~= "" then return r end
+end
+
+function CM.RegionName()
+  return Choice("serverRegion") or CM.DetectedRegion()
+end
+
 function CM.ServerName()
-  local region = Call(GetCurrentRegionName)
+  local region = CM.RegionName()
   local rules = C_GameRules or {}
   local id = CM.ServerID()
-  local mode = CM.ServerType() or LearnedName(region, id)
+  local mode = Choice("serverType") or CM.ServerType() or LearnedName(CM.DetectedRegion(), id)
   if not mode then
     if Call(rules.IsHardcoreActive) then
       mode = "Hardcore"
@@ -159,6 +186,9 @@ end
 -- Data saved under the old name moves to the new one (prices, gold,
 -- profiles) unless the new name already has some.
 function CM.MoveRenamedServerData()
+  -- Never with a hand-picked region or server type (0.48.0): that would
+  -- move the detected server's data under the picked name.
+  if CM.HasServerChoice() then return end
   local old, new = CM.OldServerName(), CM.ServerName()
   if not (old and new) or old == new or GetRealmName() ~= "" then return end
   local faction = UnitFactionGroup("player") or "Neutral"
@@ -191,6 +221,7 @@ end
 -- Data saved before 0.13.0 under " - <faction>" (empty realm name) moves
 -- to the new key, prices and ledger both, unless the new key has data.
 function CM.MoveEmptyRealmData()
+  if CM.HasServerChoice() then return end -- 0.48.0: only for the detected server
   local faction = UnitFactionGroup("player")
   if not faction then return end
   local old, new = " - " .. faction, CM:GetAuctionKey()
@@ -241,7 +272,7 @@ end
 -- own copy; scans keep filling both, so switching either way loses nothing.
 -- ------------------------------------------------------------------
 function CM.SharedKey()
-  local region = Call(GetCurrentRegionName)
+  local region = CM.RegionName()
   if type(region) ~= "string" or region == "" then return nil end
   return region .. " Commodities (all server types)"
 end
@@ -285,7 +316,7 @@ function CM:GetItemEntryAndKey(itemID)
   -- Newest copy: the shared one, or any server type of the region
   -- (scans from before 0.44.0 only have those).
   local best, bestKey, bestT = entry, key, entry and entry.lastSeen or -1
-  local region = Call(GetCurrentRegionName) or ""
+  local region = CM.RegionName() or ""
   local shared = CM.SharedKey()
   for k, realm in pairs(CueTheCashierDB.realms) do
     if k ~= key and (k == shared or k:sub(1, #region + 1) == region .. " ") then

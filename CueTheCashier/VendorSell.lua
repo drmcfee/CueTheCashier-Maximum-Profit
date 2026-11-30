@@ -106,7 +106,7 @@ end
 -- "Vendor it" after too many reposts (0.46.0, Kim; per unit since 0.46.1)
 -- What the auction house earns over a vendor, per item: the expected sale
 -- after the cut minus the vendor sell price. Each expired auction lost its
--- deposit (about 20% of the vendor price per item). Units that failed so
+-- deposit (5% of the vendor price per 2 hours, 0.48.0). Units that failed so
 -- often that their lost deposits reach that extra are better sold to a
 -- vendor. Failed tries are counted per unit (Lots.lua): only the very
 -- units that came back that often, never fresh crafts, and a sale doesn't

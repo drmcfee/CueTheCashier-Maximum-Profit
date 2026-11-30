@@ -7,6 +7,22 @@ Ctrl+C. Chat can't be copied, the log can.
 Before every list: install all six folders, log in, `/cmp status` shows version 0.46.1 and every
 module, and there is no Lua error box.
 
+## Old data, Advertise, region, deposit (0.48.0)
+
+1. Queue crafts with a scan older than an hour: the Task List shows only the orange bar and "N crafts
+   queued. Pick Scan now or Ignore first." Away from the auction house **Scan now** is grey and its tooltip
+   says to open the auction house; at the auction house it clears the queue and starts a full scan (on
+   cooldown it keeps the queue and says when). **Ignore** shows the queued crafts.
+2. Profession window: **Advertise** (left of Make Group). In a city it posts the profession link to Trade
+   chat. Right-click: change text and tip, see the preview. A second click within a minute only prints a
+   note. Macro `/cmp prof advert tailoring` works with the window closed (after opening it once).
+3. First login on 0.48.0: a window says "We detected that you play in EU on a Normal server". Settings >
+   General: Region and Server type say Auto. Pick another server type: the report window opens (copy with
+   Ctrl+C). /reload: the other server type's prices. Back to Auto + /reload: your prices are back.
+4. Post something for 2, 8 and 24 hours and compare the deposit with 5% / 20% / 60% of its vendor sell
+   price. A neutral auction house should be 5 times that.
+5. New Posting operation and the Sell tab start at 2 hours; an operation set to 24 hours stays 24 hours.
+
 ## Task List order, alert, crafter tree (0.47.0)
 
 1. Queue crafts from two professions, one needing a reagent you craft (say Bolt of Linen Cloth for a bag).
@@ -517,6 +533,8 @@ Other characters
 
 Found in game, to look at later (Kim decides when).
 
+- LATER BUILD (Kim, 28 Nov, Monday or Tuesday): our own dotted route line to the vendor map pin (feature).
+  The dotted lines in Kim's 28 Nov screenshot came from another addon of Kim's, not CMP.
 - BUILT in 0.47.0, needs testing (Kim, 27 Nov, 0.46.x): Overview tab "Full scan ready" timer doesn't count down; it keeps showing
   the time from when the window opened. It needs to update while the tab is shown.
 - BUILT in 0.47.0, needs testing (Kim, 27 Nov, Task List): 1) sort the normal queued craft rows (not only Profession crafts) by profession, so going top to

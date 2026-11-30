@@ -40,6 +40,9 @@ function Module:OnEnable()
   end)
   self:RegisterMessage("CM_SHOPPING_LIST_CHANGED", function() ns.ShoppingTab:ListChanged() end)
   self:RegisterMessage("CM_SHOP_ITEM", function(_, _, itemID) ns.ShoppingTab:BuyItem(itemID) end)
+  -- "Scan now" on the Task List's old-data warning (0.48.0). Sent from that
+  -- button's click, so the scan still starts from a player click.
+  self:RegisterMessage("CM_FULL_SCAN_REQUEST", function() ns.Scanner:Start() end)
   self:RegisterMessage("CM_DEBUG_MODE_CHANGED", function()
     if ns.UpdateDebugButton then ns.UpdateDebugButton() end
   end)

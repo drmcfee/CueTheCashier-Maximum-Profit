@@ -15,8 +15,8 @@
 --                       (gold gone at a merchant with no item), postage
 --                       (each mail you send), the auction house cut (from
 --                       the sale mails), deposits lost on expired and
---                       cancelled auctions (an estimate: 20% of the vendor
---                       price, the mails don't say) and gold traded.
+--                       cancelled auctions (an estimate: 5% of the vendor price per 2 hours of
+--                       the item's Posting duration; the mails don't say) and gold traded.
 -- The ledger never hooks Blizzard's functions: in 0.10.x hooks on the
 -- auction house buy functions came just before stack buys got blocked.
 -- The ledger is shared by all your characters on the same realm and

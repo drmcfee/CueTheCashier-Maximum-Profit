@@ -3,13 +3,39 @@
 All notable changes to CueTheCashier: Maximum Profit. Newest first.
 Versions below 1.0 are beta: saved data is kept between versions, but settings and commands can still change.
 
+## 0.48.0
+
+- **Old auction data warning** (Kim): with crafts on the Task List and your last scan more than an hour
+  old, the Task List shows only a bar first, with **Scan now** and **Ignore**. Scan now clears the queued
+  crafts (they were worked out with old prices) and starts a full scan, so you queue again with fresh
+  prices; it is greyed out until the auction house is open, and its tooltip says so. Ignore keeps the
+  queue and shows the list (the bar comes back once your next scan is an hour old).
+- **Region and server type by hand** (Kim): Settings > General has **Region** and **Server type**, both
+  "Auto" (what the game says). Pick something else only if CueTheCashier got it wrong; it takes effect after
+  /reload. Each server type keeps its own prices, and nothing is moved or deleted, so Auto brings the old
+  ones back. When your pick differs from what the game said, a window shows a ready-made report to copy
+  into a bug report. The first time you log in, a small window says what was detected and where to change it.
+- **Advertise in Trade chat** (Kim): an **Advertise** button in the profession window posts
+  "[Profession] looking for work, your mats, tip 5g" to Trade chat, with the game's clickable profession
+  link. Right-click it to change the text and tip (per profession). For a macro or key binding:
+  `/cmp prof advert <profession>`. Works in cities (Trade chat), at most once a minute per profession.
+- **Deposit fix** (Kim): the deposit is 5% of the vendor sell price per 2 hours (2 hours 5%, 8 hours 20%,
+  24 hours 60%), 5 times that at a neutral auction house, following the item's Posting operation duration.
+  It was a flat 20%. Profit, "Vendor it", vendor flips and the ledger's lost deposits use it.
+- **Default duration 2 hours** (Kim) for Posting operations and the Sell tab (was 8 hours). Durations you
+  set yourself in an operation are kept.
+- Fix (Kim): the craft timer next to the cast bar was hidden under the cast bar. It now draws on top, with an
+  outline.
+- API minor 17: GetAuctionDeposit / GetAuctionDepositRate take a duration, GetAuctionDataAge,
+  GetServerChoice / SetServerChoice.
+
 ## 0.47.0
 
 - **Task List in working order** (Kim): the Profession crafts come last, after the places to get reagents
   (first get everything, then craft). They are grouped by profession, one block each, so going top to bottom
   opens each profession window once. A reagent you craft yourself is a **Craft first** step right above the
   craft that uses it, with how many are needed ("Craft first: 2 x Bolt of Linen Cloth (4 needed)"). A
-  profession whose crafts are reagents for another profession's crafts comes first.
+  profession whose crafts are reagents for another profession's crafts comes first. The order is set when crafts are queued and stays put while you craft.
 - **Crafting done alert** (Kim): when a craft run you started is finished (the whole batch, not each
   item), CueTheCashier plays a sound and shows "Crafting done" in the middle of the screen, raid warning
   style. Settings > Crafting: pick the sound (picking one plays it) or Off, and turn the screen message on
@@ -20,7 +46,10 @@ Versions below 1.0 are beta: saved data is kept between versions, but settings a
 - Fix: the Overview's "Full scan ready" countdown now ticks while the window is open.
 - Fix: the Ledger's profit for Today, 7 days and All time is now received minus spent, so the line adds up.
   The per-item Profit column still compares each sale with what you paid for that item.
+- Fix: the Settings tab scrolls (mouse wheel or the scroll bar); the last settings ran off the window.
 - Fix: the empty Task List text fits ("Nothing to do. Click Queue... to add crafts.").
+- Known bug: Queue... can sometimes queue more crafts than the auction house has reagents for, without
+  asking. The supply check now writes "Supply check" lines to `/cmp log`; please send them in a bug report.
 - `/cmp help` no longer lists the removed `/cmp prof list` and `/cmp prof dock` (they still work).
 
 ## 0.46.1

@@ -119,6 +119,8 @@ function Module:OnEnable()
     -- Blizzard may load its profession window on this same event.
     ns.Debounce("Hook profession window", 0.1, UI.Hook)
     ns.Debounce("Read recipes", 0.5, R.Scan)
+    -- The profession's link for Advertise (0.48.0); read once the window is set up.
+    ns.Debounce("Profession link", 0.6, function() ns.Safe("Profession link", ns.Advertise.SaveLink) end)
   end)
   self:RegisterEvent("TRADE_SKILL_CLOSE", function() ns.CraftList.WindowClosed() end)
   -- Names the lists showed as "item 1234" have arrived: draw them again.
@@ -149,7 +151,7 @@ function Module:OnEnable()
   -- New prices (a scan, or vendor prices learned at a merchant).
   self:RegisterMessage("CM_PRICES_UPDATED", function() ns.Costs.Changed() end)
 
-  self:RegisterCommand("prof", function(_, rest) ns.Command(rest) end, "/cmp prof [tasks [auto]|queue|restock|top|max %|buy|group|vendors|move x y|button x y]")
+  self:RegisterCommand("prof", function(_, rest) ns.Command(rest) end, "/cmp prof [tasks [auto]|queue|advert [profession]|restock|top|max %|buy|group|vendors|move x y|button x y]")
   ns.AddSettings()
   ns.InventoryTab.Register()
   ns.Cooldowns.Register(self)
@@ -231,6 +233,10 @@ function ns.Command(rest)
     ns.GroupPicker.Show()
   elseif cmd == "dock" then
     ns.CraftList.ForgetDock()
+  elseif cmd == "advert" or cmd == "advertise" then
+    -- For a macro or key binding: /cmp prof advert [profession] (0.48.0).
+    ns.Advertise.Send(ns.Advertise.Pick(a))
+    return
   elseif cmd == "vendors" then
     ns.Vendors.Report()
     CM.ShowDebugWindow()

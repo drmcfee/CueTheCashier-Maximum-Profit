@@ -544,7 +544,7 @@ end
 local REGION_MAX_AGE = 30 * DAY
 
 function Data.RegionName()
-  local r = GetCurrentRegionName and GetCurrentRegionName()
+  local r = CM.RegionName and CM.RegionName()
   if type(r) == "string" and r ~= "" then return r end
   local key = CM:GetAuctionKey()
   return key:match("^(%S+) ") or ""

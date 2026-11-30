@@ -97,10 +97,16 @@ end
 
 local function Build()
   frame = CreateFrame("Frame", "CueTheCashierCraftTimer", UIParent)
-  frame:SetFrameStrata("HIGH")
+  -- 0.48.0 (Kim): HIGH drew under some cast bars (other addons draw their
+  -- own, often at HIGH with a higher level), so the label was hidden. It
+  -- draws above them now, with an outline so it reads on any bar.
+  frame:SetFrameStrata("DIALOG")
+  frame:SetFrameLevel(50)
   frame:SetSize(1, 1)
   frame:SetPoint("CENTER")
   label = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  local font, size = label:GetFont()
+  if font then label:SetFont(font, size or 10, "OUTLINE") end
   T.label = label
   local tick, placed = 0, 0
   frame:SetScript("OnUpdate", function(_, dt)

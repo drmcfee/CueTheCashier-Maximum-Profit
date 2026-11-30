@@ -43,7 +43,9 @@ O.FIELDS = {
     { key = "keep", type = "number", label = "Keep in bags", default = 0, min = 0, max = 5000,
       tooltip = "Never post these last ones." },
     -- Forever's auction durations are 2, 8 and 24 hours (Kim, 25 Nov).
-    { key = "duration", type = "choice", label = "Duration", default = "medium",
+    -- Default 2 hours since 0.48.0 (Kim): the deposit grows with the hours.
+    { key = "duration", type = "choice", label = "Duration", default = "short",
+      tooltip = "Longer auctions cost more deposit: 5% of the vendor sell price per 2 hours (2 hours 5%, 8 hours 20%, 24 hours 60%; 5 times that at a neutral auction house).",
       options = { { "short", "2 hours" }, { "medium", "8 hours" }, { "long", "24 hours" } } },
     { key = "cancelUndercut", type = "toggle", label = "Cancel when undercut", default = true,
       tooltip = "A cancel scan takes back your auctions that someone posted under, to post them again." },

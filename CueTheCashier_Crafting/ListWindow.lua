@@ -90,6 +90,7 @@ function W.New(name, title, width, height, bottom)
   content:SetSize(width - 40, 10)
   scroll:SetScrollChild(content)
   f.content, f.rows = content, {}
+  f.scroll, f.listTop = scroll, top -- the Task List's warning bar moves the list down (0.48.0)
   f.totals = f:CreateFontString(nil, "OVERLAY", skin.fontSmall)
   f.totals:SetPoint("BOTTOMLEFT", 14, 38)
   f.totals:SetJustifyH("LEFT")
