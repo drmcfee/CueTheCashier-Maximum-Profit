@@ -1,8 +1,9 @@
--- CueTheCashier Crafting: vendors you have visited, and map pins to them.
+-- CueTheCashier Travel: vendors you have visited, and map pins to them.
+-- (Moved here from CueTheCashier_Crafting in 0.49.0.)
 --
 -- Every time a merchant window opens, the vendor is remembered: its name,
 -- NPC ID, where you stood (map and position, close enough for a pin) and
--- what it sells. Shared by all your characters (CueTheCashierCraftingDB.vendors).
+-- what it sells. Shared by all your characters (CueTheCashierTravelDB.vendors).
 -- The Task List then pins the nearest known vendor that sells a reagent,
 -- with Blizzard's own map pin (C_Map.SetUserWaypoint + super tracking).
 -- GUESS: Forever has retail's map pin API (Kim sees map pins in game).
@@ -16,8 +17,7 @@ local V = {}
 ns.Vendors = V
 
 local function DB()
-  ns.db.vendors = ns.db.vendors or {}
-  return ns.db.vendors
+  return ns.DB().vendors
 end
 
 local function NpcID(guid)
@@ -97,7 +97,7 @@ end
 
 -- Puts Blizzard's map pin on the nearest vendor selling itemID.
 function V.Pin(itemID)
-  local name = ns.Costs.ItemName(itemID)
+  local name = (C_Item and C_Item.GetItemInfo and C_Item.GetItemInfo(itemID)) or ("item " .. tostring(itemID))
   local v = V.Nearest(itemID)
   if not v then
     CM.Print(("No vendor selling %s is known yet. Open a merchant that sells it once and CueTheCashier remembers it."):format(name))
@@ -130,3 +130,20 @@ function V.Report()
   end
   CM.Log(("%d vendors known."):format(n))
 end
+
+function V.ShowReport()
+  V.Report()
+  CM.ShowDebugWindow()
+  CM.Print("Known vendors written to the log (/cmp log).")
+end
+
+-- For the other parts of CueTheCashier (they never call this module
+-- directly; the core passes the calls on).
+CM.API.RegisterTravel({
+  NearestVendorText = function(itemID)
+    local v = V.Nearest(itemID)
+    return v and V.Describe(v) or nil
+  end,
+  PinVendor = V.Pin,
+  ReportVendors = V.ShowReport,
+})

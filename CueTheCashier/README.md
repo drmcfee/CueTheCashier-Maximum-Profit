@@ -12,8 +12,8 @@ CueTheCashier is free software under the GNU General Public License, version 3 o
 any later version. See `LICENSE`. You may use, share and change it, and changed versions must stay
 open under the same license.
 
-Install: copy all six folders, `CueTheCashier`, `CueTheCashier_Auctioning`, `CueTheCashier_Accounting`,
-`CueTheCashier_Crafting`, `CueTheCashier_Destroying` and `CueTheCashier_History`, to
+Install: copy all seven folders, `CueTheCashier`, `CueTheCashier_Auctioning`, `CueTheCashier_Accounting`,
+`CueTheCashier_Crafting`, `CueTheCashier_Destroying`, `CueTheCashier_History` and `CueTheCashier_Travel`, to
 `World of Warcraft\_forever_\Interface\AddOns\` and restart the game. Files left over from older
 versions in the `CueTheCashier` folder do no harm (the game only loads what the .toc lists), but you
 can delete the folder first to keep it tidy.
@@ -25,11 +25,12 @@ CueTheCashier is split into a core and modules, so the game only loads what you 
 | Folder | What it does | When it loads |
 |---|---|---|
 | `CueTheCashier` (core) | Prices, price sources, saved data, tooltip lines, vendor and disenchant values, debug log, skins, minimap button, the main window, `/cmp`, the public API | At login |
-| `CueTheCashier_Auctioning` | Full scan, the Craft Trade window (Buy, Sell, Auctions, Post, Vendor, Snipe, Disenchant, Shopping) and buying | When the auction house opens, or `/cmp fullscan`, `/cmp test`, `/cmp button` |
+| `CueTheCashier_Auctioning` | Full scan, the Craft Trade window (Buy, Sell, Auctions, Post, Vendor, Snipe, Disenchant, Shopping) and buying | When the auction house opens, or `/cmp fullscan`, `/cmp button` |
 | `CueTheCashier_Accounting` | The ledger (bought, sold, profit): the Ledger tab and Overview boxes of the main window | At a mailbox, merchant or the auction house, when the main window opens, on minimap hover, or `/cmp ledger` |
 | `CueTheCashier_Crafting` | Finds your professions, reads their recipes, shows craft cost and profit in Blizzard's profession window, `/cmp prof` | At login |
 | `CueTheCashier_Destroying` | Records your disenchants for `/cmp dis` | At login |
 | `CueTheCashier_History` | 30 days of daily prices (data only) | When a scan or a longer average needs it |
+| `CueTheCashier_Travel` | Vendors you have visited and map pins to them (0.49.0; was part of Crafting) | At the first merchant, when the Task List looks for a vendor, or `/cmp vendors` |
 
 Turning a module off in the AddOns list removes just that feature. `/cmp status` lists the modules
 and whether they are loaded.
@@ -39,14 +40,10 @@ Every module has a checklist to run in game in `TESTING.md` (next to this file).
 Use: open the auction house, click **Craft Trade** next to the X, then **Full Scan** (bottom right). Blizzard allows one
 full scan per 15 minutes. Prices show on item tooltips.
 
-Commands: `/cmp` (the CueTheCashier window), `/cmp settings`, `/cmp status`, `/cmp price <item link or id>`, `/cmp vendor <item>` (vendor price sources), `/cmp sources [item]` (every price source, with the item's values), `/cmp ledger`, `/cmp minimap`, `/cmp blocked` (calls Blizzard blocked), `/cmp realm` (server info), `/cmp dis` (your disenchants vs the table), `/cmp destroy [list]` (Destroy list), `/cmp macro [wheel|next]` (one-key macro), `/cmp prof` (professions report), `/cmp prof top` (best crafts), `/cmp prof tasks [auto]` (Task List), `/cmp prof queue` (queue crafts from groups), `/cmp prof restock` (restock rules), `/cmp prof max <percent>`, `/cmp prof buy`, `/cmp prof move x y`, `/cmp prof button x y`, `/cmp item <id>` (everything the game says about an item), `/cmp test [item]`, `/cmp debug`, `/cmp log`, `/cmp skin [name]`, `/cmp reset`. `/cmp help` lists them all.
+Commands: `/cmp` (the CueTheCashier window), `/cmp settings`, `/cmp status`, `/cmp price <item link or id>`, `/cmp vendor <item>` (vendor price sources), `/cmp sources [item]` (every price source, with the item's values), `/cmp ledger`, `/cmp minimap`, `/cmp blocked` (calls Blizzard blocked), `/cmp realm` (server info), `/cmp dis` (your disenchants vs the table), `/cmp destroy [list]` (Destroy list), `/cmp macro [wheel|next]` (one-key macro), `/cmp prof` (professions report), `/cmp prof top` (best crafts), `/cmp prof tasks [auto]` (Task List), `/cmp prof queue` (queue crafts from groups), `/cmp prof restock` (restock rules), `/cmp prof max <percent>`, `/cmp prof buy`, `/cmp prof move x y`, `/cmp prof button x y`, `/cmp item <id>` (everything the game says about an item), `/cmp debug`, `/cmp log`, `/cmp skin [name]`, `/cmp reset`. `/cmp help` lists them all.
 
-Debug test scan: `/cmp test [item]` searches only Light Leather (or the item you give) with a
-normal search, so there is no 15 minute cooldown. The price is saved like a full-scan price.
 Turning debug mode on opens the **debug log** window (`/cmp log`), which records every auction
 house event and raw API reply. Click Select All, then Ctrl+C to copy it.
-`/cmp fullscan force` (debug mode only) skips the addon's own 15 minute timer. The
-server still has its own limit, so a forced scan may get no answer.
 
 Saved data is split in two files so the game doesn't load everything at login:
 - `CueTheCashier.lua` (loaded at login): per item the latest scan (min buyout, market value, median,
@@ -68,7 +65,7 @@ auction window with Buy, Sell, Auctions, Post, Vendor, Snipe, Disenchant and Sho
 **Sell to Vendor** (merchant window): sells what you bought on the Vendor tab or with Vendor Snipe (only that many, never your own copies); Shift-click also sells items whose Vendoring operation says to; up to 12 stacks per click.
 **0.37:** **Skins** are easy to make: a tiny addon with one `Skins:Register` call (see `SKINS.md`); pick one in Settings > General > Skin. A built-in **Dark** skin shows how. The **server type** now comes from the server's rules (Normal, PvP, Roleplay, Roleplay PvP, Hardcore), and the server's number is saved with it (`/cmp realm` lists them); data saved under an old "Preset N" name moves over by itself. **Sale rate** is worked out from your own auction mails: of your auctions that sold or expired, the share that sold (2 or more needed; cancelled ones don't count). It shows on the tooltip with how many auctions it is based on. **0.45:** sale rate and sold per day lines that rest on fewer than 10 sold + expired auctions say **(low data)** in orange (Settings > Item tooltips: "Low data mark" on/off, "Low data below" for the number).
 **Main window, 0.36:** a **Gold** tab (gold per day for all characters or one, 30 days / 90 days / a year, as bars; saved once a day per character) and an **Inventory** tab (bags, bank, mail and auctions of every character on this server, per item, with market value; pick one character or all, search, click a header to sort). The **Ledger** tab's Profit view shows average buy and sell price and resale profit per item, and a new **Other** view lists repairs, postage, the auction house cut, deposits lost on expired and cancelled auctions (estimated) and gold traded. The Overview shows **Craft cooldowns** for every character (seen when you open the profession), and a chat line at login lists the ready ones.
-**One-key macro** (0.35): `/cmp macro` makes a character macro "CueTheCashier" (`/click CueTheCashierOneKeyButton`); bind it to a key. Each press does the next step: accepts an open CueTheCashier confirm box, posts or cancels the Post tab's next line, buys the selected item on a deal tab, or disenchants the Destroy list's top item. **Settings > Auction house > One-key scroll wheel** (Off, Ctrl, Alt, Shift): hold that key and scroll to press it, one step per scroll; `/cmp macro next` says what the next press does.
+**One-key macro** (0.35): `/cmp macro` makes a character macro "CueTheCashier" (`/click CueTheCashierOneKeyButton`); bind it to a key. Each press does the next step: accepts an open CueTheCashier confirm box, posts or cancels the Post tab's next line, buys the selected item on a deal tab, or disenchants the Destroy list's top item. **Settings > Advanced > One-key scroll wheel** (Off, Ctrl, Alt, Shift): hold that key and scroll to press it, one step per scroll (0.49: **One-key: your own key** on the same tab puts it on any key); `/cmp macro next` says what the next press does.
 **Destroy list** (0.35, `/cmp destroy`): uncommon and rare gear in your bags you can disenchant, best first, with disenchant and market value. The button (or the one-key macro) disenchants the top item, one item per press. Right-click a row to ignore an item; Shift+right-click the Item header to list ignored items again.
 **Bank Moves** (0.35, bank window): To Bank / To Bags for items with a **Warehousing** operation (Keep in bags, Take to bags), or a whole group either way.
 **Tooltip** (0.35): what an item disenchants into, with each material's chance; the disenchant value only on items that bind when equipped, or on everything if you know Enchanting. Both lines can be turned off in Settings.

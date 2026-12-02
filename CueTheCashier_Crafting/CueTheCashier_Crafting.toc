@@ -3,7 +3,7 @@
 ## Notes: CueTheCashier's profession module: finds your professions, reads their recipes and shows craft cost and profit in Blizzard's profession window.
 ## IconTexture: Interface\AddOns\CueTheCashier\Media\icon
 ## Author: Kim
-## Version: 0.48.0
+## Version: 0.49.0
 ## X-License: GPL-3.0-or-later
 ## Dependencies: CueTheCashier
 ## SavedVariables: CueTheCashierCraftingDB, CraftMarketCraftingDB
@@ -21,7 +21,6 @@ ListWindow.lua
 CraftList.lua
 GroupPicker.lua
 TaskList.lua
-Vendors.lua
 Merchant.lua
 InventoryTab.lua
 Cooldowns.lua

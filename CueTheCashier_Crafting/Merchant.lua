@@ -209,7 +209,6 @@ end
 function M.Register(module)
   module:RegisterEvent("MERCHANT_SHOW", function()
     ns.Debounce("Merchant button", 0.3, Update)
-    ns.Debounce("Record vendor", 0.5, ns.Vendors.Record)
     ns.Debounce("Task list flips", 0.5, function() if ns.TaskList then ns.TaskList.Refresh() end end)
   end)
   module:RegisterEvent("MERCHANT_UPDATE", function()

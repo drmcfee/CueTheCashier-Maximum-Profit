@@ -368,8 +368,14 @@ lua.execute("""
   _CHB = {}
   if f then for _, b in ipairs(f.buttons) do if b:IsShown() then _CHB[#_CHB+1] = b:GetText() end end end
   _CHT = f and f.text:GetText() or ''
+  _PAUSE = tostring(q[ids[1]]) .. ' wait ' .. ns.CraftList.WaitingCount()
   if f then f.buttons[2].__scripts.OnClick(f.buttons[2]) end
   _QA = tostring(q[ids[1]])
+  -- 0.49.0: the reagent is gone when the Shopping tab looks: the craft comes off.
+  _LIM = tostring(ns.Char().queueLimited[ids[1]]) .. ' wait ' .. ns.CraftList.WaitingCount()
+  local rg = ns.db.recipes[ids[1]].reagents[1].id
+  ns.CraftList.SupplySeen(rg, 0)
+  _GONE = tostring(q[ids[1]])
   API.GetAuctionSupply = real
   -- timer
   UnitCastingInfo = function() return 'x', nil, nil, _MOCK.now * 1000, _MOCK.now * 1000 + 3000, nil, nil, nil, 77 end
@@ -416,6 +422,7 @@ print("0.42.2 queue window: enabled before", lua.eval("_GP1"), "| after tick", l
 print("0.42 order:", lua.eval("_O1"), "| after one less:", lua.eval("_O2"), "| after more:", lua.eval("_O3"))
 print("0.42 supply ask:", lua.eval("_CH"), lua.eval("table.concat(_CHB, ' / ')"), "| queued after 'Only':", lua.eval("_QA"))
 print("  text:", lua.eval("_CHT").replace("\n", " // "))
+print("0.49 held back before answer (queued, waiting):", lua.eval("_PAUSE"), "| limited after 'Only':", lua.eval("_LIM"), "| after reagent gone:", lua.eval("_GONE"))
 print("0.42 timer label:", lua.eval("_T1"), "| shown after done:", lua.eval("_T2"))
 check(lua, "0.42 crafting list order, supply, timer")
 # Restock + where to get materials (alt and mail)
@@ -511,8 +518,11 @@ lua.execute("""
   UiMapPoint = { CreateFromCoordinates = function(m, x, y) return { uiMapID = m, position = { x = x, y = y } } end }
   C_SuperTrack = { SetSuperTrackedUserWaypoint = function(v) _SUPER = v end }
 """)
+lua.execute("CueTheCashierCraftingDB.vendors = { [999] = { name = 'Old Vendor', map = 1, x = 0.1, y = 0.1, items = {}, seen = 1 } }")
+print("0.49 travel loaded before merchant:", lua.eval("_MOCK.addons.CueTheCashier_Travel.loaded and true or false"))
 M.FireEvent("MERCHANT_SHOW"); M.RunTimers(2)
-print("vendor saved:", lua.eval("(function() local v = CueTheCashierCraftingDB.vendors[3366]; return v and (v.name .. ' map ' .. v.map .. ' sells thread ' .. tostring(v.items[2320])) end)()"))
+print("vendor saved:", lua.eval("(function() local v = CueTheCashierTravelDB.vendors[3366]; return v and (v.name .. ' map ' .. v.map .. ' sells thread ' .. tostring(v.items[2320])) end)()"))
+print("0.49 old Crafting vendor adopted:", lua.eval("CueTheCashierTravelDB.vendors[999] and CueTheCashierTravelDB.vendors[999].name"), "| old list kept:", lua.eval("CueTheCashierCraftingDB.vendors[999] ~= nil"))
 slash(lua, "prof buy")
 print("merchant popup:", lua.eval("_MOCK.popups[#_MOCK.popups].text"))
 lua.execute("_MOCK.popups[#_MOCK.popups].data.accept()")
@@ -772,10 +782,10 @@ lua.execute("MerchantFrame:Hide(); _PIN = nil")
 slash(lua, "prof shop")
 lua.execute("""
   for _, r in ipairs(CueTheCashierTaskListFrame.rows) do if r:IsShown() and r.line and r.line.itemID == 2320 then _VR = r end end
-  if _VR then _VR.__scripts.OnClick(_VR, 'LeftButton') else _MOCK.addons.CueTheCashier_Crafting.ns.Vendors.Pin(2320) end
+  if _VR then _VR.__scripts.OnClick(_VR, 'LeftButton') else CueTheCashier.API.PinVendor(2320) end
 """)
 print("vendor row pin:", lua.eval("_PIN"), "| super:", lua.eval("_SUPER"), "| row found:", lua.eval("_VR ~= nil"))
-lua.execute("_MOCK.addons.CueTheCashier_Crafting.ns.Vendors.Pin(9998)")
+lua.execute("CueTheCashier.API.PinVendor(9998)")
 slash(lua, "prof vendors")
 print("vendors log:", lua.eval("CueTheCashierDebugFrame.edit:GetText()").split("\n")[-3:])
 lua.execute("""

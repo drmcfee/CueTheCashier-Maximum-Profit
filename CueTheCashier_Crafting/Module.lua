@@ -150,6 +150,9 @@ function Module:OnEnable()
 
   -- New prices (a scan, or vendor prices learned at a merchant).
   self:RegisterMessage("CM_PRICES_UPDATED", function() ns.Costs.Changed() end)
+  self:RegisterMessage("CM_SHOP_SUPPLY_SEEN", function(_, _, itemID, forSale)
+    ns.Safe("Supply seen", function() ns.CraftList.SupplySeen(itemID, forSale) end)
+  end)
 
   self:RegisterCommand("prof", function(_, rest) ns.Command(rest) end, "/cmp prof [tasks [auto]|queue|advert [profession]|restock|top|max %|buy|group|vendors|move x y|button x y]")
   ns.AddSettings()
@@ -238,9 +241,7 @@ function ns.Command(rest)
     ns.Advertise.Send(ns.Advertise.Pick(a))
     return
   elseif cmd == "vendors" then
-    ns.Vendors.Report()
-    CM.ShowDebugWindow()
-    CM.Print("Known vendors written to the log (/cmp log).")
+    CM.API.ReportVendors() -- CueTheCashier_Travel since 0.49.0 (also /cmp vendors)
     return
   elseif cmd == "buy" then
     ns.Merchant.BuyAll()

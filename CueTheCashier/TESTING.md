@@ -4,8 +4,37 @@ One list per module. Run a module's list when it is new or changed, tick each li
 anything odd together with the debug log: `/cmp debug` first, then `/cmp log`, Pause, Select All,
 Ctrl+C. Chat can't be copied, the log can.
 
-Before every list: install all six folders, log in, `/cmp status` shows version 0.46.1 and every
+Before every list: install all seven folders, log in, `/cmp status` shows version 0.49.0 and every
 module, and there is no Lua error box.
+
+## Advanced tab, log, held-back crafts, Travel (0.49.0)
+
+1. Delete the old `CueTheCashier_Crafting` folder before copying, so the old Vendors.lua is gone, and
+   copy the new `CueTheCashier_Travel` folder too. `/cmp status` lists CueTheCashier_Travel (loads when needed).
+2. Settings tab: two tabs, **Settings** and **Advanced**. Advanced has Debug mode, Verbose debug log,
+   Region, Server type, Share commodity prices, One-key scroll wheel and **One-key: your own key**.
+   Settings has the rest. Switching tabs leaves no widgets behind.
+3. One-key: your own key: click, press Ctrl+F (or any free key): the button shows it and chat confirms.
+   With a Post tab line ready, the key posts it. Right-click the button: cleared, the key works as before.
+   Also after /reload.
+4. Tooltip question: once per account (also if you saw the welcome window before). Short = only lowest
+   price and market value (plus groups). Normal adds 30-day average, sale numbers and disenchant value.
+   Full = everything. Settings > Item tooltips shows the matching ticks.
+5. Log: debug mode off, do a scan and buy something: `/cmp log` has "Full scan requested", "Scan done:
+   N auctions", the buy line. /reload: the lines are still there after a "--- Login" line. It never holds
+   more than 250 lines. With debug on at the auction house, repeated events show as one line "... xN".
+6. Queue something the auction house lacks reagents for (Cured Light Hide with little Light Hide):
+   the question opens and the crafts are NOT on the Task List yet. Close it with Escape: the Task List says
+   "N crafts wait for your answer"; click that line: the question comes back. "What's for sale" queues
+   what is there.
+7. Then let someone buy the reagents (or buy them on another character) and click Search on the Shopping
+   tab: the craft gets smaller or comes off the Task List, and chat says why.
+8. Deal tab (Vendor): try buying something that costs more than you have: "Not bought: you don't have
+   enough gold (costs X, you have Y)". Same for a stack.
+9. Equip a Light Leather Reagent Bag as reagent bag, queue 5: the Task List plans 5, not 4.
+10. Open a merchant: the vendor is remembered (`/cmp vendors`), and your vendors from before 0.49.0
+    are all there. Task List vendor reagent: right-click puts the map pin on the nearest vendor.
+11. `/cmp test` is gone ("unknown command"), `/cmp fullscan force` scans like `/cmp fullscan`.
 
 ## Old data, Advertise, region, deposit (0.48.0)
 
@@ -533,6 +562,11 @@ Other characters
 
 Found in game, to look at later (Kim decides when).
 
+- BUILT in 0.49.0, needs testing (Kim, 1 Dec, bug): an equipped bag (Light Leather Reagent Bag in the reagent bag slot) counted as stock, so "craft 5" queued 4. The game's item count includes worn items and equipped bags; all stock counts now go through CM.ItemCount (Core.lua), which takes those off. Test: equip the bag as reagent bag, restock/queue 5, expect 5; one in your bags still counts.
+- BUILT in 0.49.0, needs testing (Kim, 1 Dec, bug): Vendor search (any deal tab), buying an auction you can't afford says
+  "Not bought: that auction is no longer a good price." Cause: DealPage.lua Buy checks price and GetMoney() in
+  one condition. Fix: separate message "Not bought: you don't have enough gold (costs X, you have Y)."; the
+  stack (commodity) path returns silently when cost > GetMoney(), give it the same message.
 - LATER BUILD (Kim, 28 Nov, Monday or Tuesday): our own dotted route line to the vendor map pin (feature).
   The dotted lines in Kim's 28 Nov screenshot came from another addon of Kim's, not CMP.
 - BUILT in 0.47.0, needs testing (Kim, 27 Nov, 0.46.x): Overview tab "Full scan ready" timer doesn't count down; it keeps showing

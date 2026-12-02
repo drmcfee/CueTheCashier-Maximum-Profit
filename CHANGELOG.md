@@ -3,6 +3,34 @@
 All notable changes to CueTheCashier: Maximum Profit. Newest first.
 Versions below 1.0 are beta: saved data is kept between versions, but settings and commands can still change.
 
+## 0.49.0
+
+Clean-up and bug fixes.
+
+- **Settings has two tabs** (Kim): **Settings** for everyday choices and **Advanced** for debug mode,
+  Region and Server type, shared commodity prices and the one-key keys.
+- **One-key: your own key** (Advanced): click it and press any key (with Ctrl, Alt or Shift if you
+  like). That key then does the next one-key step, like the macro or the scroll wheel. Right-click clears it.
+- **Tooltip question** in the first-run setup: Short, Normal or Full item tooltips. Players who already
+  saw the welcome window get it once too. Single lines can still be changed in Settings > Item tooltips.
+- **The log is always on and saved** (Kim): `/cmp log` now keeps every CueTheCashier chat message
+  (scan started, scan done with how many items, bought, crafts queued ...) even with debug mode off,
+  keeps the last 250 lines, and keeps them after `/reload`. The same line many times in a row is
+  written once with a count, like "... x312".
+- **Crafts wait for your answer** (Kim): when the auction house doesn't have enough reagents for what
+  you queue, those crafts are not on the Task List until you choose None, What's for sale or All. If
+  you close the question, the Task List shows a line to answer it.
+- **Gone before you buy** (Kim): crafts you queued with "What's for sale" (or "Only N") get smaller or
+  come off the Task List when the Shopping tab finds the reagents are gone, with a chat line saying so.
+- **New folder CueTheCashier_Travel**: the vendors you have visited and the map pins to them moved
+  out of Crafting into their own folder, which loads only when needed. Install all seven folders. Your
+  saved vendors are copied over by themselves. `/cmp vendors` lists them.
+- **Removed**: the debug test scan (`/cmp test`) and `/cmp fullscan force`. They were for development.
+- **Fix** (Kim): a bag you have equipped (for example a Light Leather Reagent Bag in the reagent bag slot)
+  no longer counts as one you own, so crafting 5 makes 5, not 4. Only bags and bank count as stock.
+- **Fix** (Kim): the deal tabs said "no longer a good price" when you didn't have enough gold. They now
+  say "you don't have enough gold (costs X, you have Y)", also when buying a stack.
+
 ## 0.48.0
 
 - **Old auction data warning** (Kim): with crafts on the Task List and your last scan more than an hour

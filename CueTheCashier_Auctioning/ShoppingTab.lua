@@ -36,7 +36,7 @@ function ns.ShoppingGroupItems()
           if maxPrice and maxPrice > 0 then
             local need
             local upTo = tonumber(settings and settings.buyUpTo) or 0
-            if upTo > 0 then need = upTo - (C_Item.GetItemCount(itemID, true) or 0) end
+            if upTo > 0 then need = upTo - CM.ItemCount(itemID, true) end
             if not need or need > 0 then
               local path
               for _, gg in ipairs(API.GetGroups()) do if gg.id == groupID then path = gg.path end end
@@ -103,6 +103,12 @@ ns.ShoppingTab = ns.DealPage.New({
     return "The shopping list is empty. Make a Craft List in a profession window first."
   end,
   boughtText = "Bought for the craft list.",
+  -- 0.49.0 (Kim): less for sale than the list needs (someone bought it
+  -- first)? Crafts queued with "What's for sale" shrink or come off.
+  OnLoaded = function(page, r)
+    if page.state.mode ~= "shop" or not r.need or (r.qty or 0) >= r.need then return end
+    CM.SendMessage("CM_SHOP_SUPPLY_SEEN", r.itemID, r.qty or 0)
+  end,
   Evaluate = function() return nil end, -- no browse search on this tab
   InfoText = function(s)
     if s.mode == "groups" then

@@ -41,7 +41,7 @@ end
 local function ItemName(id) return (C_Item.GetItemInfo(id)) or ("item " .. id) end
 
 local function BagsAndBank(id)
-  local ok, n = pcall(C_Item.GetItemCount, id, true)
+  local ok, n = true, CM.ItemCount(id, true)
   return ok and n or 0
 end
 
@@ -82,7 +82,7 @@ function V.List()
   V.Clamp()
   local c, out = Char(), {}
   for id, e in pairs(c.items) do
-    local bags = C_Item.GetItemCount(id, false) or 0
+    local bags = CM.ItemCount(id, false)
     out[#out + 1] = { itemID = id, n = e.n, inBags = math.min(e.n, bags), inMail = math.max(0, e.n - bags) }
   end
   table.sort(out, function(a, b) return ItemName(a.itemID) < ItemName(b.itemID) end)
@@ -275,7 +275,7 @@ local atMerchant, before = false, nil
 
 local function Snapshot()
   local t = {}
-  for id in pairs(Char().items) do t[id] = C_Item.GetItemCount(id, false) or 0 end
+  for id in pairs(Char().items) do t[id] = CM.ItemCount(id, false) end
   return t
 end
 
@@ -283,7 +283,7 @@ local function BagsChanged()
   if not (atMerchant and before) then return end
   local c, changed = Char(), false
   for id, was in pairs(before) do
-    local now = C_Item.GetItemCount(id, false) or 0
+    local now = CM.ItemCount(id, false)
     local e = c.items[id]
     if e and now < was then
       e.n = e.n - (was - now)

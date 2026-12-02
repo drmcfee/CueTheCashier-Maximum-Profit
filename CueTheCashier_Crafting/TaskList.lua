@@ -412,16 +412,16 @@ local function Lines(sec, crafts)
   if #sec.vendor > 0 then
     Header("Vendor", Money(sec.costVendor))
     for _, e in ipairs(sec.vendor) do
-      local v = ns.Vendors.Nearest(e.id)
+      local where = API.GetNearestVendor and API.GetNearestVendor(e.id)
       lines[#lines + 1] = { left = ("%d x %s"):format(e.buy, Name(e.id)), right = Money(e.cost), itemID = e.id,
         tip = { { "To buy", e.buy }, { "Price each", Money(e.each) },
-          { "Nearest vendor", v and ns.Vendors.Describe(v) or "none seen yet" },
+          { "Nearest vendor", where or "none seen yet" },
           "Click: map pin on the nearest vendor that sells it. At that merchant, click buys it. Right-click: always the map pin." },
         onClick = function(button)
           if button == "LeftButton" and MerchantFrame and MerchantFrame:IsShown() then
             ns.CraftList.BuyReagent(e)
           else
-            ns.Vendors.Pin(e.id)
+            if API.PinVendor then API.PinVendor(e.id) end
           end
         end }
     end
@@ -484,7 +484,17 @@ function SL.Refresh(summary)
     window.totals:SetText("")
     return
   end
-  window:SetLines(Lines(sec, summary.crafts))
+  local lines = Lines(sec, summary.crafts)
+  -- Crafts held back by the "not enough on the auction house" question
+  -- (0.49.0, Kim): not queued until you answer it.
+  local held = ns.CraftList.WaitingCount and ns.CraftList.WaitingCount() or 0
+  if held > 0 then
+    if #lines == 1 and not lines[1].onClick and not lines[1].itemID then table.remove(lines, 1) end
+    table.insert(lines, 1, { left = ("|cffff8040%d crafts wait for your answer (not enough on the auction house). Click to answer.|r"):format(held),
+      tip = { "These crafts are not on the list until you choose how many to queue." },
+      onClick = function() ns.CraftList.AskAgain() end })
+  end
+  window:SetLines(lines)
   window.totals:SetText(("Profit: %s     To buy: %s"):format(ns.ProfitText(summary.profit or 0),
     Money(sec.costAH + sec.costVendor)))
 end

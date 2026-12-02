@@ -83,7 +83,7 @@ end
 -- Units you have of the item (bags and bank). Returned units that are gone
 -- (vendored, used, mailed) leave "back", most tries first.
 local function Clamp(e, id)
-  local ok, have = pcall(C_Item.GetItemCount, id, true)
+  local ok, have = true, CM.ItemCount(id, true)
   if not ok or type(have) ~= "number" then return end
   local over = Sum(e.back) - have
   if over > 0 then Take(e.back, over, true) end
@@ -94,7 +94,7 @@ function Lots.Posted(id, qty)
   if not (id and qty and qty > 0) then return end
   local e = Item(id, true)
   Tidy(e)
-  local ok, have = pcall(C_Item.GetItemCount, id, true)
+  local ok, have = true, CM.ItemCount(id, true)
   have = ok and type(have) == "number" and have or qty
   local fresh = math.max(0, have - Sum(e.back))
   local lot = { t = time(), n = qty, tries = {} }

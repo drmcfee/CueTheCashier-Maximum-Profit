@@ -32,7 +32,7 @@ function ns.BuildScanBar(parent)
   ui.button = button
 
   -- The Test Scan button (debug, one item) is gone since 0.42.0: full
-  -- scans work. /cmp test [item] still runs it from chat.
+  -- scans work. /cmp test went too in 0.49.0.
   local function LeftAnchor() return button end
 
   local bar = CreateFrame("StatusBar", nil, ui)

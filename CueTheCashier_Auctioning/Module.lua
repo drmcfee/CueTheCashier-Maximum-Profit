@@ -1,5 +1,5 @@
 -- CueTheCashier Auctioning: the module object. Everything on the auction
--- house: full scan, test scan, the Craft Trade window and its Buy, Sell,
+-- house: full scan, the Craft Trade window and its Buy, Sell,
 -- Auctions, Post, Vendor, Snipe, Disenchant and Shopping tabs, and buying.
 -- Loaded by the core when the auction house opens (see the .toc).
 -- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
@@ -47,14 +47,9 @@ function Module:OnEnable()
     if ns.UpdateDebugButton then ns.UpdateDebugButton() end
   end)
 
-  self:RegisterCommand("fullscan", function(_, rest)
-    -- "/cmp fullscan force" skips our 15 minute timer (debug mode only).
-    ns.Scanner:Start(rest == "force")
-  end, "/cmp fullscan [force]")
-  self:RegisterCommand("test", function(_, rest)
-    -- Works without debug mode too. Optional item link or id, default Light Leather.
-    ns.DebugScan:Start(CM.ParseItemID(rest))
-  end, "/cmp test [item]")
+  -- The debug test scan (/cmp test) and /cmp fullscan force were removed
+  -- in 0.49.0 (Kim): no longer needed.
+  self:RegisterCommand("fullscan", function() ns.Scanner:Start() end, "/cmp fullscan")
   self:RegisterCommand("button", function(_, rest)
     -- /cmp button width|height|raise <number>, or /cmp button reset.
     -- Adjusts the Craft Trade / Auction House button live and remembers it.

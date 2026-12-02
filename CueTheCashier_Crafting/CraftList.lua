@@ -263,7 +263,7 @@ local function CanMake(id, info)
   if not (r and r.reagents and #r.reagents > 0) then return 0, "no reagents saved" end
   local n = math.huge
   for _, g in ipairs(r.reagents) do
-    local have = C_Item.GetItemCount(g.id, false) or 0
+    local have = CM.ItemCount(g.id, false)
     n = math.min(n, math.floor(have / math.max(1, g.qty or 1)))
   end
   return n, "bags"
@@ -321,7 +321,7 @@ function L.BagCheck(id, count)
   local missing, can = {}, math.huge
   for _, g in ipairs(r.reagents) do
     local qty = math.max(1, g.qty or 1)
-    local have = C_Item.GetItemCount(g.id, false) or 0
+    local have = CM.ItemCount(g.id, false)
     can = math.min(can, math.floor(have / qty))
     if have < qty * count then missing[#missing + 1] = { id = g.id, need = qty * count, have = have } end
   end
@@ -441,12 +441,15 @@ end
 -- ------------------------------------------------------------------
 
 -- Reagents short on the auction house: total missing, { { id, buy, forSale } }.
+-- liveSupply[itemID]: what the Shopping tab just found for sale under the
+-- top price (0.49.0); it wins over the last full scan's count.
+local liveSupply = {}
 local function Shortage(summary)
   local total, list = 0, {}
   if not API.GetAuctionSupply then return 0, list end
   for _, e in ipairs(summary.reagents) do
     if e.buy > 0 and e.each and e.how and e.how:find("^auction") then
-      local forSale = API.GetAuctionSupply(e.id, math.floor(e.each * L.MaxPercent() / 100 + 0.5))
+      local forSale = liveSupply[e.id] or API.GetAuctionSupply(e.id, math.floor(e.each * L.MaxPercent() / 100 + 0.5))
       if forSale and forSale < e.buy then
         total = total + (e.buy - forSale)
         list[#list + 1] = { id = e.id, buy = e.buy, forSale = forSale }
@@ -498,6 +501,37 @@ local function Set(id, n)
   Queue()[id] = n > 0 and n or nil
 end
 
+-- Recipes queued with "Only N" / "What's for sale" (0.49.0, Kim): if the
+-- reagents are gone when you buy, they come off the list (L.SupplySeen).
+local function Limited()
+  local c = ns.Char()
+  c.queueLimited = type(c.queueLimited) == "table" and c.queueLimited or {}
+  return c.queueLimited
+end
+
+-- 0.49.0 (Kim): while the "not enough on the auction house" question is
+-- open, the short recipes are NOT on the list (nothing gets bought or
+-- crafted for them). L.waiting = { ask = function, ids = { [id] = n } }
+-- until you answer; the Task List shows a line to ask again.
+L.waiting = nil
+local function Wait(ids, ask)
+  L.waiting = { ids = ids, ask = ask }
+end
+local function Answered()
+  L.waiting = nil
+end
+
+-- Crafts waiting for that answer, or 0.
+function L.WaitingCount()
+  local n = 0
+  for _, c in pairs(L.waiting and L.waiting.ids or {}) do n = n + c end
+  return n
+end
+
+function L.AskAgain()
+  if L.waiting and L.waiting.ask then L.waiting.ask() end
+end
+
 -- One recipe went from `before` to its count now (Add to list, +1 clicks).
 local accepted = {} -- [recipeID] = count you said "All" to (no asking again up to it)
 function L.CheckSupply(id, before)
@@ -507,12 +541,24 @@ function L.CheckSupply(id, before)
   if can >= want then return end
   local _, list = Shortage(L.Summary())
   before = before or 0
-  local answers = {}
-  answers[#answers + 1] = { before == 0 and "None" or ("Keep " .. before), function() Set(id, before); L.Refresh() end }
-  if can ~= before then answers[#answers + 1] = { "Only " .. can, function() Set(id, can); L.Refresh() end } end
-  answers[#answers + 1] = { "All " .. want, function() accepted[id] = want; L.Refresh() end }
-  CM.Choose(("%d x %s: the auction house only has reagents for %d under your top price (%d%% of the list price).\n\n%s\n\nHow many to queue?")
-    :format(want, RecipeName(id), can, L.MaxPercent(), ShortText(list)), answers)
+  local text = ("%d x %s: the auction house only has reagents for %d under your top price (%d%% of the list price).\n\n%s\n\nHow many to queue?")
+    :format(want, RecipeName(id), can, L.MaxPercent(), ShortText(list))
+  -- Not queued until you answer (0.49.0).
+  Set(id, before)
+  local function Ask()
+    local answers = {}
+    answers[#answers + 1] = { before == 0 and "None" or ("Keep " .. before), function()
+      Answered(); Set(id, before); L.Refresh() end }
+    if can ~= before then answers[#answers + 1] = { "Only " .. can, function()
+      Answered(); Set(id, can); Limited()[id] = true; L.Refresh() end } end
+    answers[#answers + 1] = { "All " .. want, function()
+      Answered(); Set(id, want); accepted[id] = want; Limited()[id] = nil; L.Refresh() end }
+    CM.Choose(text, answers)
+  end
+  Wait({ [id] = want - before }, Ask)
+  CM.Log(("Supply check: %s held back (%d wanted, reagents for %d) until you answer."):format(RecipeName(id), want, can))
+  L.Refresh()
+  Ask()
 end
 
 -- A whole list was made (Craft List button): one question for all the
@@ -563,12 +609,65 @@ function L.CheckSupplyAll()
     if i > 6 then lines[#lines + 1] = "..." break end
     lines[#lines + 1] = ("%s: %d of %d"):format(RecipeName(id), plan[id], full[id])
   end
-  CM.Choose(("%d recipes on the list need more reagents than the auction house has under your top price (%d%% of the list price):\n\n%s\n\n%s\n\nQueue them?")
-    :format(#short, L.MaxPercent(), table.concat(lines, "\n"), ShortText(list)), {
-      { "None of them", function() for _, id in ipairs(short) do Set(id, 0) end L.Refresh() end },
-      { "What's for sale", function() for _, id in ipairs(short) do Set(id, plan[id]) end L.Refresh() end },
-      { "All", function() for _, id in ipairs(short) do accepted[id] = full[id] end end },
+  local text = ("%d recipes on the list need more reagents than the auction house has under your top price (%d%% of the list price):\n\n%s\n\n%s\n\nQueue them?")
+    :format(#short, L.MaxPercent(), table.concat(lines, "\n"), ShortText(list))
+  -- Not queued until you answer (0.49.0, Kim).
+  local held = {}
+  for _, id in ipairs(short) do Set(id, 0); held[id] = full[id] end
+  local function Ask()
+    CM.Choose(text, {
+      { "None of them", function() Answered(); for _, id in ipairs(short) do Set(id, 0) end L.Refresh() end },
+      { "What's for sale", function()
+        Answered()
+        for _, id in ipairs(short) do Set(id, plan[id]); if plan[id] > 0 then Limited()[id] = true end end
+        L.Refresh()
+      end },
+      { "All", function()
+        Answered()
+        for _, id in ipairs(short) do Set(id, full[id]); accepted[id] = full[id]; Limited()[id] = nil end
+        L.Refresh()
+      end },
     })
+  end
+  Wait(held, Ask)
+  CM.Log(("Supply check: %d recipes held back until you answer."):format(#short))
+  L.Refresh()
+  Ask()
+end
+
+-- The Shopping tab looked an item up (0.49.0, Kim): forSale under the top
+-- price. Recipes queued with "What's for sale" / "Only N" that now lack it
+-- (someone bought it first) are made smaller or taken off, with a chat line.
+function L.SupplySeen(itemID, forSale)
+  if not itemID or not forSale then return end
+  local lim = Limited()
+  if not next(lim) then return end
+  liveSupply[itemID] = forSale
+  local q = Queue()
+  local ok, err = pcall(function()
+    for id in pairs(lim) do
+      local want = q[id]
+      if not want then
+        lim[id] = nil
+      elseif Shortage(L.Summary()) > 0 then
+        local can = Affordable(id, want)
+        if can < want then
+          Set(id, can)
+          if can == 0 then
+            lim[id] = nil
+            CM.Print(("Task List: %s removed: the %s for it is gone from the auction house (%d left under your top price).")
+              :format(RecipeName(id), ns.Costs.ItemName(itemID), forSale))
+          else
+            CM.Print(("Task List: %s down to %d: the %s for the rest is gone from the auction house (%d left under your top price).")
+              :format(RecipeName(id), can, ns.Costs.ItemName(itemID), forSale))
+          end
+        end
+      end
+    end
+  end)
+  liveSupply[itemID] = nil
+  if not ok then error(err) end
+  L.Refresh()
 end
 
 -- ------------------------------------------------------------------
@@ -617,6 +716,8 @@ function L.Clear()
   wipe(Queue())
   wipe(Elsewhere())
   wipe(accepted)
+  wipe(Limited())
+  Answered()
   L.Refresh()
 end
 
@@ -669,6 +770,7 @@ function L.Open(which)
   if which == "restock" then
     wipe(Queue())
     wipe(Elsewhere())
+    wipe(Limited())
     local skipped
     n, skipped = ns.Restock.Fill(Queue())
     CM.Print(("Craft list: %d items to restock%s."):format(n,

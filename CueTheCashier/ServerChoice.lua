@@ -2,7 +2,7 @@
 -- a report to copy when the game told us something else (0.48.0, Kim).
 --
 -- The region and server type are read from the game (Core.lua). In case
--- that is ever wrong, Settings > General has Region and Server type, both
+-- that is ever wrong, Settings > Advanced has Region and Server type, both
 -- "Auto" by default. Picking something else than what was read shows a
 -- report you can copy and paste on GitHub or CurseForge, so the reading
 -- can be fixed. A pick takes effect after /reload: prices, ledger and
@@ -125,28 +125,48 @@ local function Options(list)
 end
 
 API.RegisterSettings("general", { settings = {
-  { type = "choice", label = "Region (after /reload)",
+  { type = "choice", label = "Region (after /reload)", advanced = true,
     tooltip = "Auto = what the game says. Only change it if CueTheCashier got it wrong; prices are saved per region and server type.",
     options = function() return Options(CM.REGIONS) end,
     get = function() return S().serverRegion or "auto" end,
     set = function(v) S().serverRegion = v ~= "auto" and v or nil; Changed() end },
-  { type = "choice", label = "Server type (after /reload)",
+  { type = "choice", label = "Server type (after /reload)", advanced = true,
     tooltip = "Auto = read from the server's rules (Normal, PvP, Roleplay, Roleplay PvP, Hardcore). Only change it if CueTheCashier got it wrong.",
     options = function() return Options(CM.SERVER_TYPES) end,
     get = function() return S().serverType or "auto" end,
     set = function(v) S().serverType = v ~= "auto" and v or nil; Changed() end },
 } })
 
+-- First run, part 2 (0.49.0, Kim): how much item tooltips show. Asked
+-- once per account, also to players who saw part 1 in an older version.
+local function TooltipQuestion()
+  local s = S()
+  if s.tooltipSetupShown then return end
+  s.tooltipSetupShown = 1
+  local function Pick(level)
+    CM.SetTooltipDetail(level)
+    CM.Print("Item tooltips: " .. level .. ". Settings > Item tooltips turns single lines on or off.")
+  end
+  CM.Choose("How much should CueTheCashier add to item tooltips?\n\n|cffffd100Short|r: lowest price and market value.\n|cffffd100Normal|r: also the 30-day average, how well it sells and disenchant value.\n|cffffd100Full|r: everything, also 7-day average, region prices and disenchant materials.\n\nYou can change single lines later in Settings > Item tooltips.", {
+    { "Short", function() Pick("short") end },
+    { "Normal", function() Pick("normal") end },
+    { "Full", function() Pick("full") end },
+  })
+end
+
 -- First run: say what was detected, once per account.
 local function Guide()
   local s = S()
-  if s.serverGuideShown then return end
+  if s.serverGuideShown then TooltipQuestion() return end
   s.serverGuideShown = 1
   local region, kind = SC.Detected()
-  CM.Choose(("Welcome to CueTheCashier!\n\nWe detected that you play in |cffffd100%s|r on a |cffffd100%s|r server. Prices are saved for that server.\n\nIf that's wrong, change Region and Server type in Settings > General, and please report it on CurseForge or GitHub.")
+  CM.Choose(("Welcome to CueTheCashier!\n\nWe detected that you play in |cffffd100%s|r on a |cffffd100%s|r server. Prices are saved for that server.\n\nIf that's wrong, change Region and Server type in Settings > Advanced, and please report it on CurseForge or GitHub.")
     :format(region, kind), {
-      { "That's right", function() end },
-      { "Open settings", function() if CM.MainWindow then CM.MainWindow:Show("settings") end end },
+      { "That's right", function() TooltipQuestion() end },
+      { "Open settings", function()
+        if CM.MainWindow then CM.MainWindow:Show("settings") end
+        TooltipQuestion()
+      end },
     })
 end
 

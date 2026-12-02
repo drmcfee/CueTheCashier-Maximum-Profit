@@ -7,8 +7,10 @@
 --
 -- Make the macro with /cmp macro (a character macro "CueTheCashier" with
 -- "/click CueTheCashierOneKeyButton") and put it on your bars or a key.
--- Settings > Auction house > One-key scroll wheel: hold Ctrl, Alt or Shift
+-- Settings > Advanced > One-key scroll wheel: hold Ctrl, Alt or Shift
 -- and scroll to press it (account wide; /cmp macro wheel toggles Alt).
+-- Settings > Advanced > One-key: your own key (0.49.0, Kim): any key,
+-- e.g. CTRL-F, presses it too.
 --
 -- What a press does, first match wins:
 --   1. A CueTheCashier confirm box is open (buy, post, cancel): Accept it.
@@ -119,6 +121,12 @@ function K.WheelModifier()
   return MODIFIERS[v] and v or "off"
 end
 
+-- The player's own key ("CTRL-F", "F7" ...), or nil.
+function K.Key()
+  local v = CM.Settings().oneKeyBind
+  return type(v) == "string" and v ~= "" and v or nil
+end
+
 function K.ApplyWheel()
   if not SetOverrideBindingClick then return end
   if InCombatLockdown() then K.wheelPending = true return end
@@ -128,6 +136,16 @@ function K.ApplyWheel()
   if mod ~= "off" then
     SetOverrideBindingClick(b, true, mod .. "-MOUSEWHEELUP", K.BUTTON)
     SetOverrideBindingClick(b, true, mod .. "-MOUSEWHEELDOWN", K.BUTTON)
+  end
+  local key = K.Key()
+  if key then SetOverrideBindingClick(b, true, key, K.BUTTON) end
+end
+
+function K.SetKey(key)
+  CM.Settings().oneKeyBind = (type(key) == "string" and key ~= "") and key or nil
+  K.ApplyWheel()
+  if K.Key() then
+    CM.Print(("One-key: %s now does the next step (Settings > Advanced to change it)."):format(K.Key()))
   end
 end
 

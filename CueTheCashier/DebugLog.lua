@@ -5,8 +5,15 @@
 -- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 
-local MAX_LINES = 1000
+-- 0.49.0 (Kim): the log keeps only the newest 250 lines (fps and load
+-- speed), oldest dropped first, and is saved, so it survives a /reload or
+-- a crash. Outside debug mode it still records what the player does and
+-- sees: every CueTheCashier chat message (scan started, scan done with N
+-- items, bought, posted, crafts queued ...). The same line many times in a
+-- row becomes one line "... x312".
+local MAX_LINES = 250
 local lines = {}
+local lastText, lastCount = nil, 0
 local window
 local paused = false -- while paused the window keeps its text, so it can be copied
 
@@ -65,8 +72,14 @@ local function Append(msg, ...)
   for i = 1, select("#", ...) do
     text = text .. " " .. Dump((select(i, ...)))
   end
-  lines[#lines + 1] = date("%H:%M:%S") .. "  " .. text
-  if #lines > MAX_LINES then table.remove(lines, 1) end
+  if text == lastText and #lines > 0 then
+    lastCount = lastCount + 1
+    lines[#lines] = date("%H:%M:%S") .. "  " .. text .. " x" .. lastCount
+  else
+    lastText, lastCount = text, 1
+    lines[#lines + 1] = date("%H:%M:%S") .. "  " .. text
+    while #lines > MAX_LINES do table.remove(lines, 1) end
+  end
   Refresh()
 end
 
@@ -79,6 +92,20 @@ end
 -- command was asked to make (e.g. /cmp prof), so they can be copied from
 -- /cmp log.
 function CM.Log(msg, ...) Append(msg, ...) end
+
+-- The saved log: last session's lines come back at login, this session's
+-- go on after them.
+CM.RegisterEvent("Log", "PLAYER_LOGIN", function()
+  if type(CueTheCashierDB) ~= "table" then return end
+  local saved = type(CueTheCashierDB.log) == "table" and CueTheCashierDB.log or {}
+  local now = lines
+  lines = saved
+  lastText = nil
+  Append(("--- Login %s, CueTheCashier %s ---"):format(date("%Y-%m-%d"), tostring(CM.version)))
+  for _, l in ipairs(now) do lines[#lines + 1] = l end
+  while #lines > MAX_LINES do table.remove(lines, 1) end
+  CueTheCashierDB.log = lines
+end)
 
 local function Build()
   local skin = CM.Skins:Get()
@@ -131,7 +158,7 @@ local function Build()
   clear:SetSize(80, 22)
   clear:SetPoint("LEFT", selectAll, "RIGHT", 6, 0)
   clear:SetText("Clear")
-  clear:SetScript("OnClick", function() wipe(lines); edit:SetText("") end)
+  clear:SetScript("OnClick", function() wipe(lines); lastText = nil; edit:SetText("") end)
 
   -- Pause: stop the window from updating (the log keeps recording), so a
   -- busy search can't scroll the text away while you copy it.

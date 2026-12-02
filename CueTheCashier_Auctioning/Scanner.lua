@@ -52,10 +52,9 @@ function Scanner:CanScan(force)
 end
 
 -- Must be called from a player click (Blizzard rule for AH actions).
--- force (debug only) skips our own 15 minute timer. The server still has its
--- own limit, so a forced scan may simply get no answer.
-function Scanner:Start(force)
-  force = force and CM.IsDebug()
+-- (0.49.0: the debug-only "force" that skipped our 15 minute timer is gone.)
+function Scanner:Start()
+  local force = false
   -- The log no longer opens by itself (0.42.0, Kim): /cmp log shows it.
   CM.Debug("--- Full scan" .. (force and " (forced, our timer skipped)" or "") .. " ---")
   local ok, why = self:CanScan(force)

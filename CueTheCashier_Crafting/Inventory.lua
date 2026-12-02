@@ -111,8 +111,9 @@ function I.Where(itemID)
   local bank = (inv.bank or {})[itemID] or 0
   -- The game knows bags and bags + bank even away from the bank.
   if C_Item and C_Item.GetItemCount then
-    local ok1, b = pcall(C_Item.GetItemCount, itemID, false)
-    local ok2, all = pcall(C_Item.GetItemCount, itemID, true)
+    -- Not what you wear or your equipped bags (CM.ItemCount).
+    local ok1, b = true, CM.ItemCount(itemID, false)
+    local ok2, all = true, CM.ItemCount(itemID, true)
     if ok1 and b then bags = b end
     if ok2 and all then bank = math.max(0, all - bags) end
   end

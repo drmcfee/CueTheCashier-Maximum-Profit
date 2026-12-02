@@ -278,6 +278,60 @@ local function MakeChoice(page, s)
   return w
 end
 
+-- A key to bind (0.49.0): click, then press a key; right-click clears it.
+local MODIFIER_KEYS = { LSHIFT = true, RSHIFT = true, LCTRL = true, RCTRL = true, LALT = true, RALT = true,
+  LMETA = true, RMETA = true, UNKNOWN = true }
+local function MakeKey(page, s)
+  local skin = Skin()
+  local w = CreateFrame("Button", nil, page, skin.buttonTemplate)
+  w:SetSize(90, 22)
+  w:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+  w.label = page:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+  w.label:SetPoint("LEFT", w, "RIGHT", 8, 0)
+  w.label:SetWidth(280)
+  w.label:SetJustifyH("LEFT")
+  w.label:SetWordWrap(false)
+  w.label:SetText(s.label)
+  local function Stop(self)
+    self.waiting = nil
+    self:EnableKeyboard(false)
+    self:SetScript("OnKeyDown", nil)
+    self:Update()
+  end
+  w.Update = function(self)
+    if self.waiting then self:SetText("Press a key") return end
+    local v = Get(s)
+    self:SetText(v and ((GetBindingText and GetBindingText(v)) or v) or "Not set")
+  end
+  w:SetScript("OnClick", function(self, button)
+    if button == "RightButton" then
+      Stop(self)
+      Set(s, nil)
+      self:Update()
+      return
+    end
+    if self.waiting then Stop(self) return end
+    self.waiting = true
+    self:Update()
+    self:EnableKeyboard(true)
+    if self.SetPropagateKeyboardInput then self:SetPropagateKeyboardInput(false) end
+    self:SetScript("OnKeyDown", function(b, key)
+      if MODIFIER_KEYS[key] then return end
+      if key == "ESCAPE" then Stop(b) return end
+      local mods = (IsAltKeyDown() and "ALT-" or "") .. (IsControlKeyDown() and "CTRL-" or "")
+        .. (IsShiftKeyDown() and "SHIFT-" or "")
+      Stop(b)
+      Set(s, mods .. key)
+      b:Update()
+    end)
+  end)
+  w:SetScript("OnHide", function(self) if self.waiting then Stop(self) end end)
+  w:SetScript("OnEnter", function(b) SettingTooltip(b, s) end)
+  w:SetScript("OnLeave", GameTooltip_Hide)
+  w.Place = function(self, x, y) self:ClearAllPoints(); self:SetPoint("TOPLEFT", x + 2, y - 2) end
+  return w
+end
+
 local function MakeNumber(page, s)
   local skin = Skin()
   local w = CreateFrame("EditBox", nil, page, skin.inputTemplate)
@@ -396,18 +450,63 @@ local function BuildProfileRow(page)
   return row
 end
 
+-- 0.49.0 (Kim): two tabs, "Settings" (the everyday ones) and "Advanced"
+-- (a setting with advanced = true: debug, server choice, one-key keys ...).
+local function BuildSettingsTabs(page)
+  local skin = Skin()
+  local function Tab(text, key)
+    local ok, t = pcall(CreateFrame, "Button", nil, page, "PanelTopTabButtonTemplate")
+    if not ok or not t then
+      t = CreateFrame("Button", nil, page, skin.buttonTemplate)
+      t:SetSize(110, 22)
+      t.plain = true
+    end
+    t:SetText(text)
+    if not t.plain and PanelTemplates_TabResize then pcall(PanelTemplates_TabResize, t, 0) end
+    t:SetScript("OnClick", function() page.settingsView = key; MW:Refresh() end)
+    return t
+  end
+  page.basicTab = Tab("Settings", "basic")
+  page.basicTab:SetPoint("BOTTOMLEFT", page, "TOPLEFT", 20, TOP - 64)
+  page.advancedTab = Tab("Advanced", "advanced")
+  page.advancedTab:SetPoint("LEFT", page.basicTab, "RIGHT", 2, 0)
+  local line = page:CreateTexture(nil, "ARTWORK")
+  line:SetHeight(2)
+  line:SetPoint("TOPLEFT", 12, TOP - 64)
+  line:SetPoint("TOPRIGHT", -12, TOP - 64)
+  line:SetColorTexture(0.6, 0.5, 0.25, 0.8)
+end
+
+local function SelectSettingsTab(page)
+  for _, t in ipairs({ { page.basicTab, "basic" }, { page.advancedTab, "advanced" } }) do
+    local tab, on = t[1], t[2] == page.settingsView
+    if tab.plain then
+      if on then tab:LockHighlight() else tab:UnlockHighlight() end
+    elseif on and PanelTemplates_SelectTab then
+      PanelTemplates_SelectTab(tab)
+    elseif PanelTemplates_DeselectTab then
+      PanelTemplates_DeselectTab(tab)
+    end
+  end
+end
+
 local function ShowSettings(page)
   page.widgets = page.widgets or {}
   page.headers = page.headers or {}
+  page.settingsView = page.settingsView or "basic"
   for _, h in ipairs(page.headers) do h:Hide() end
+  for _, w in pairs(page.widgets) do w:Hide(); if w.label then w.label:Hide() end end
   if not page.profileRow then BuildProfileRow(page) end
   page.profileRow.Update()
+  if not page.basicTab then BuildSettingsTabs(page) end
+  SelectSettingsTab(page)
+  local advanced = page.settingsView == "advanced"
   -- 0.47.0 (Kim): more settings than fit, so the groups scroll (the
   -- profile row stays put). Mouse wheel or the scroll bar on the right.
   local content = page.settingsContent
   if not content then
     local scroll = CreateFrame("ScrollFrame", nil, page, "UIPanelScrollFrameTemplate")
-    scroll:SetPoint("TOPLEFT", 0, TOP - 40)
+    scroll:SetPoint("TOPLEFT", 0, TOP - 70)
     scroll:SetPoint("BOTTOMRIGHT", -30, 12)
     content = CreateFrame("Frame", nil, scroll)
     content:SetSize(MW.WIDTH - 40, 10)
@@ -416,7 +515,11 @@ local function ShowSettings(page)
   end
   local START = -6
   local y = { START, START }
-  for gi, g in ipairs(MW.Sorted(MW.settingGroups)) do
+  for gi, g0 in ipairs(MW.Sorted(MW.settingGroups)) do
+    local g = { title = g0.title, settings = {} }
+    for _, s in ipairs(g0.settings) do
+      if (s.advanced and true or false) == advanced then g.settings[#g.settings + 1] = s end
+    end
     if #g.settings > 0 then
       local col = (y[2] > y[1]) and 2 or 1
       local x = COLUMN_X[col]
@@ -433,11 +536,13 @@ local function ShowSettings(page)
       for _, s in ipairs(g.settings) do
         local w = page.widgets[s]
         if not w then
-          local make = (s.type == "number" and MakeNumber) or (s.type == "choice" and MakeChoice) or MakeToggle
+          local make = (s.type == "number" and MakeNumber) or (s.type == "choice" and MakeChoice)
+            or (s.type == "key" and MakeKey) or MakeToggle
           w = make(content, s)
           page.widgets[s] = w
         end
         w:Place(x, y[col])
+        w:Show(); if w.label then w.label:Show() end
         w:Update()
         y[col] = y[col] - SETTING_ROW
       end
@@ -475,11 +580,11 @@ API.RegisterSettings("general", { title = "General", order = 10, settings = {
     set = function(v)
       if CM.Skins:Set(v) then CM.Print("Skin set to " .. v .. ". Type /reload to see it everywhere.") end
     end },
-  { type = "toggle", label = "Debug mode",
+  { type = "toggle", label = "Debug mode", advanced = true,
     tooltip = "Writes a fuller debug log you can copy (/cmp log).",
     get = function() return S().debug end,
     set = function(v) CM.SetDebugMode(v) end },
-  { type = "toggle", label = "Verbose debug log",
+  { type = "toggle", label = "Verbose debug log", advanced = true,
     tooltip = "Also logs every auction house search event and call. Makes very long logs.",
     get = function() return S().debugVerbose end,
     set = function(v) S().debugVerbose = v end },
@@ -499,6 +604,25 @@ local TOOLTIP_LINES = {
   { "deMats", "Disenchant materials", "What the item disenchants into, with the chance of each." },
   { "groups", "Groups", "The groups the item is in. With several, they are listed by rank, the winner (rank 1) first, in green." },
 }
+
+-- How much item tooltips show (0.49.0, Kim; asked once in the first-run
+-- setup): "short", "normal" or "full". Sets the toggles below, which can
+-- still be changed one by one.
+local TOOLTIP_DETAIL = {
+  short = { min = true, market = true, groups = true },
+  normal = { min = true, market = true, avg30 = true, saleRate = true, soldPerDay = true, lowData = true,
+    disenchant = true, groups = true },
+}
+function CM.SetTooltipDetail(level)
+  local show = TOOLTIP_DETAIL[level]
+  local ps = CM.ProfileSettings()
+  ps.tooltipHide = {}
+  if show then
+    for _, l in ipairs(TOOLTIP_LINES) do
+      if not show[l[1]] then ps.tooltipHide[l[1]] = true end
+    end
+  end
+end
 
 function CM.TooltipLineShown(key)
   local hide = CueTheCashierDB and CueTheCashierDB.profiles and CM.ProfileSettings().tooltipHide
@@ -528,7 +652,7 @@ API.RegisterSettings("auction", { title = "Auction house", order = 30, settings 
     tooltip = "Off: Blizzard's auction house window opens instead. The button next to the X switches too, and is remembered.",
     get = function() return CM.ProfileSettings().openCraftTrade ~= false end,
     set = function(v) CM.ProfileSettings().openCraftTrade = v end },
-  { type = "toggle", label = "Share commodity prices across server types",
+  { type = "toggle", label = "Share commodity prices across server types", advanced = true,
     tooltip = "Stackable items (commodities) seem to share one auction house across Normal, PvP, Roleplay and the other server types of your region. On: a scan on any character counts for all of them. Off: each server type uses only its own scans. Scans keep both, so switching loses nothing.",
     get = function() return CueTheCashierDB.settings.sharedCommodities ~= false end,
     set = function(v) CueTheCashierDB.settings.sharedCommodities = v end },
@@ -536,9 +660,15 @@ API.RegisterSettings("auction", { title = "Auction house", order = 30, settings 
     tooltip = "The Snipe tab reports new auctions at or under this share of the market value.",
     get = function() return tonumber(CM.ProfileSettings().snipePercent) or 60 end,
     set = function(v) CM.ProfileSettings().snipePercent = v end },
-  { type = "choice", label = "One-key scroll wheel",
+  { type = "choice", label = "One-key scroll wheel", advanced = true,
     tooltip = "Hold this key and scroll the mouse wheel to do the next step, one per scroll: accept a CueTheCashier confirm box, post or cancel the Post tab's next line, buy the selected deal, disenchant the Destroy list's top item. /cmp macro also makes a macro you can put on any key.",
     options = { { "off", "Off" }, { "CTRL", "Ctrl" }, { "ALT", "Alt" }, { "SHIFT", "Shift" } },
     get = function() return CM.OneKey and CM.OneKey.WheelModifier() or "off" end,
     set = function(v) if CM.OneKey then CM.OneKey.SetWheelModifier(v) end end },
+  -- 0.49.0 (Kim): advanced players can put the one-key step on a key of
+  -- their own instead of (or as well as) the scroll wheel.
+  { type = "key", label = "One-key: your own key", advanced = true,
+    tooltip = "Click, then press the key (with Ctrl, Alt or Shift if you like) that should do the next step, the same as the one-key macro. Right-click to clear it. While it is set, that key only does CueTheCashier steps: what the game had on it is off until you clear it (pick a key you don't use for anything else).",
+    get = function() return CM.OneKey and CM.OneKey.Key() end,
+    set = function(v) if CM.OneKey then CM.OneKey.SetKey(v) end end },
 } })

@@ -88,7 +88,7 @@
 -- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 
-local API = { VERSION = 1, MINOR = 17 }
+local API = { VERSION = 1, MINOR = 18 }
 CM.API = API
 CM.API_VERSION = API.VERSION
 
@@ -390,4 +390,38 @@ function API.GetShoppingList(from)
     end
   end
   return out
+end
+
+-- ------------------------------------------------------------------
+-- Finding the way (minor 18, 0.49.0): vendors and map pins live in the
+-- load-on-demand module CueTheCashier_Travel; these load it when needed.
+-- ------------------------------------------------------------------
+local travel
+function API.RegisterTravel(t) travel = t end -- (minor 18) used by CueTheCashier_Travel
+
+local function Travel(why)
+  if not travel and CM.LoadModuleAddon then CM.LoadModuleAddon("CueTheCashier_Travel", why) end
+  return travel
+end
+
+-- "Name, Map (x, y)" of the nearest known vendor selling itemID, or nil. (minor 18)
+function API.GetNearestVendor(itemID)
+  local t = Travel("nearest vendor")
+  return t and t.NearestVendorText(itemID) or nil
+end
+
+-- Map pin on the nearest known vendor selling itemID. (minor 18)
+function API.PinVendor(itemID)
+  local t = Travel("vendor map pin")
+  if not t then
+    CM.Print("Map pins to vendors need the CueTheCashier_Travel folder (it comes with CueTheCashier).")
+    return
+  end
+  t.PinVendor(itemID)
+end
+
+-- Every known vendor into the log and the log window. (minor 18)
+function API.ReportVendors()
+  local t = Travel("vendor report")
+  if t then t.ReportVendors() else CM.Print("The vendor list needs the CueTheCashier_Travel folder.") end
 end

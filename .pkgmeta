@@ -1,5 +1,5 @@
 # CurseForge packager (runs when a tagged commit is pushed to GitHub).
-# The repo holds six addon folders side by side; each becomes its own
+# The repo holds seven addon folders side by side; each becomes its own
 # folder in the zip, like CueTheCashier-X.Y.Z-curseforge.zip.
 package-as: CueTheCashier
 
@@ -10,6 +10,7 @@ move-folders:
   CueTheCashier/CueTheCashier_Crafting: CueTheCashier_Crafting
   CueTheCashier/CueTheCashier_Destroying: CueTheCashier_Destroying
   CueTheCashier/CueTheCashier_History: CueTheCashier_History
+  CueTheCashier/CueTheCashier_Travel: CueTheCashier_Travel
 
 ignore:
   - LICENSE
@@ -24,6 +25,7 @@ ignore:
   - CueTheCashier_Crafting/LICENSE
   - CueTheCashier_Destroying/LICENSE
   - CueTheCashier_History/LICENSE
+  - CueTheCashier_Travel/LICENSE
 
 manual-changelog:
   filename: CHANGELOG.md

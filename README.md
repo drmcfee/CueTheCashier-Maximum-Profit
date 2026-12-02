@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Public beta</b> · version 0.48.0 · GPL-3.0 · <code>/cmp</code>
+  <b>Public beta</b> · version 0.49.0 · GPL-3.0 · <code>/cmp</code>
 </p>
 
 ---
@@ -51,7 +51,7 @@ windows, and you can give it your own look with a skin.
 
 1. Download the latest `CueTheCashier-x.y.z.zip` from the [Releases](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/releases) page.
 2. Close the game.
-3. Unzip it. You get six folders:
+3. Unzip it. You get seven folders:
 
    | Folder | What it is |
    |---|---|
@@ -61,8 +61,9 @@ windows, and you can give it your own look with a skin.
    | `CueTheCashier_Accounting` | The ledger, gold history and your own sale numbers. |
    | `CueTheCashier_Destroying` | The Destroy list and disenchant records. |
    | `CueTheCashier_History` | 30 days of daily prices (data only). |
+   | `CueTheCashier_Travel` | Vendors you have visited and map pins to them (new in 0.49.0). |
 
-4. Copy all six into the Forever AddOns folder:
+4. Copy all seven into the Forever AddOns folder:
 
    ```
    World of Warcraft\_forever_\Interface\AddOns\
@@ -253,7 +254,7 @@ you through it and lists every field; `CueTheCashier/SkinDark.lua` is a full exa
 | `/cmp prof restock` | Show what your restock rules would do |
 | `/cmp prof max [percent]` | Highest price to pay for reagents, as % of planned (default 120) |
 | `/cmp prof buy` | Buy missing reagents at the open merchant |
-| `/cmp prof vendors` | Vendors you have visited |
+| `/cmp vendors` (or `/cmp prof vendors`) | Vendors you have visited |
 | `/cmp macro [wheel or next]` | Make the one-key macro, or see its next step |
 | `/cmp destroy` | Open the Destroy list |
 | `/cmp dis` | Your disenchant results compared with the expected table |
@@ -262,7 +263,7 @@ you through it and lists every field; `CueTheCashier/SkinDark.lua` is a full exa
 | `/cmp skin [name]` | List skins or pick one |
 | `/cmp realm` | Server type and region info |
 | `/cmp debug [verbose]` | Debug mode on or off |
-| `/cmp log` | Open the debug log (you can copy from it, unlike chat) |
+| `/cmp log` | Open the log (you can copy from it, unlike chat). It keeps the last 250 lines, also after `/reload` |
 | `/cmp reset` | Delete saved prices for this server type and faction (careful) |
 
 `/cm` and `/cuethecashier` work too.
@@ -276,6 +277,7 @@ to hear whether it works for you, even if the answer is just "fine". Step-by-ste
 | Feature | Since | What to check |
 |---|---|---|
 | [Old data warning, Advertise, region pick, deposit](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#old-data-advertise-region-deposit-0480) | 0.48.0 | The Task List bar after an hour, the Advertise button in Trade chat, Region and Server type in Settings, deposits for 2/8/24 hours. |
+| [Advanced tab, log, held-back crafts, Travel](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#advanced-tab-log-held-back-crafts-travel-0490) | 0.49.0 | Settings and Advanced tabs, your own one-key key, tooltip question, the saved log, crafts held back until you answer, vendor pins from the new Travel folder. |
 | [Task List order, crafting done alert](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#task-list-order-alert-crafter-tree-0470) | 0.47.0 | Crafts grouped by profession at the bottom, "Craft first" steps, the sound and screen message when a batch is done, Crafter taken from the parent group. |
 | [One Task List, crafters, recipes, flips](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#one-task-list-crafters-recipes-flips-0460) | 0.46.0 | Crafter per Crafting operation, "Learn on" for recipe items, vendor flip at a merchant with a discount, "Vendor it" after too many expired auctions. |
 | [Task List and Profession crafts](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#task-list-and-low-data-0450) | 0.45.0 | Click a craft on the Task List: does it open the right profession and start crafting? With a reagent missing, it should only tell you what's missing. |
@@ -299,7 +301,8 @@ Also very welcome: US region players, Horde players, and anyone with several cha
   Light Hide: it queued 20, but only 6 Light Hide were for sale. Until it's fixed, check the Shopping tab
   before you craft. If it happens to you, please
   [open a bug report](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/issues/new?template=bug_report.md)
-  and paste the lines starting with "Supply check" from `/cmp log` (they're logged even with debug mode off).
+  and paste the lines starting with "Supply check" from `/cmp log` (they're logged even with debug mode off,
+  and since 0.49.0 the log is kept after `/reload` or logging out).
 
 ## Feedback, bugs and ideas
 

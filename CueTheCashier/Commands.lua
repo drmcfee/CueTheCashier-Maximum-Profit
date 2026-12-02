@@ -11,8 +11,8 @@ local commands, order = {}, {}
 -- Where a command lives when its folder is missing, so we can say which
 -- folder to install. The .toc files are the real source; this is a hint.
 local SHIPPED = {
-  fullscan = "CueTheCashier_Auctioning", test = "CueTheCashier_Auctioning", button = "CueTheCashier_Auctioning",
-  ledger = "CueTheCashier_Accounting", dis = "CueTheCashier_Destroying", prof = "CueTheCashier_Crafting",
+  fullscan = "CueTheCashier_Auctioning", button = "CueTheCashier_Auctioning",
+  ledger = "CueTheCashier_Accounting", dis = "CueTheCashier_Destroying", vendors = "CueTheCashier_Travel", prof = "CueTheCashier_Crafting",
 }
 
 -- fn(rest of the line). usage: text for /cmp help, e.g. "/cmp ledger".

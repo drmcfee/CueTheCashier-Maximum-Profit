@@ -1,0 +1,15 @@
+## Interface: 16001
+## Title: CueTheCashier - Travel
+## Notes: CueTheCashier's way-finding module: remembers the vendors you visit and puts a map pin on the nearest one that sells what you need.
+## IconTexture: Interface\AddOns\CueTheCashier\Media\icon
+## Author: Kim
+## Version: 0.49.0
+## X-License: GPL-3.0-or-later
+## Dependencies: CueTheCashier
+## LoadOnDemand: 1
+## SavedVariables: CueTheCashierTravelDB
+## X-CueTheCashier-LoadOn: MERCHANT_SHOW
+## X-CueTheCashier-Commands: vendors
+
+Module.lua
+Vendors.lua

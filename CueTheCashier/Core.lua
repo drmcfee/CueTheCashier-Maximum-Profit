@@ -12,7 +12,7 @@ local ADDON_NAME, CM = ...
 _G.CueTheCashier = CM
 
 CM.ADDON_NAME = ADDON_NAME
-CM.version = "0.48.0"
+CM.version = "0.49.0"
 CM.NAME = "CueTheCashier: Maximum Profit"
 -- Icons (TGA, power of two). Folder names stay CueTheCashier* so saved data keeps working.
 CM.ICON = "Interface\\AddOns\\CueTheCashier\\Media\\icon128"
@@ -23,7 +23,8 @@ local DB_VERSION = 3
 
 local function Print(msg)
   print("|cff33ff99CueTheCashier|r: " .. tostring(msg))
-  if CM.Debug then CM.Debug(msg) end
+  -- Always in the log (0.49.0): what the player saw, for bug reports.
+  if CM.Log then CM.Log(msg) end
 end
 CM.Print = Print
 
@@ -51,6 +52,41 @@ end
 function CM.ParseItemID(text)
   if not text then return nil end
   return tonumber(text) or tonumber(tostring(text):match("item:(%d+)"))
+end
+
+-- How many of an item you own in your bags (and bank, withBank = true).
+-- The game's count also has what you wear and the bags in your bag slots
+-- (0.49.0, Kim: a Light Leather Reagent Bag used as the reagent bag made
+-- "craft 5" only craft 4). Those are taken off: they aren't stock.
+local function Equipped(itemID, withBank)
+  if not GetInventoryItemID then return 0 end
+  local slots = {}
+  for slot = 1, 19 do slots[#slots + 1] = slot end
+  local ToInv = C_Container and C_Container.ContainerIDToInventoryID
+  if ToInv then
+    local last = NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
+    if withBank then last = last + (NUM_BANKBAGSLOTS or 7) end
+    for bag = 1, last do
+      local ok, inv = pcall(ToInv, bag)
+      if ok and inv then slots[#slots + 1] = inv end
+    end
+  end
+  local n, seen = 0, {}
+  for _, slot in ipairs(slots) do
+    if not seen[slot] then
+      seen[slot] = true
+      local ok, id = pcall(GetInventoryItemID, "player", slot)
+      if ok and id == itemID then n = n + 1 end
+    end
+  end
+  return n
+end
+
+function CM.ItemCount(itemID, withBank)
+  if not (itemID and C_Item and C_Item.GetItemCount) then return 0 end
+  local ok, n = pcall(C_Item.GetItemCount, itemID, withBank and true or false)
+  if not ok or type(n) ~= "number" then return 0 end
+  return math.max(0, n - Equipped(itemID, withBank))
 end
 
 -- Settings shared by the core and the modules (CueTheCashierDB.settings).
@@ -106,7 +142,7 @@ local function LearnedName(region, id)
   return e and e.type
 end
 
--- Region and server type picked by hand (0.48.0, Kim): Settings > General,
+-- Region and server type picked by hand (0.48.0, Kim): Settings > Advanced,
 -- "Auto" (the default) = what the game says. Saved account-wide in
 -- settings.serverRegion / settings.serverType. A pick only changes which
 -- saved prices are used (each server type keeps its own); nothing is moved

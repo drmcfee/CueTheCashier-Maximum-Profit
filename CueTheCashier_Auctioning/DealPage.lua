@@ -411,6 +411,7 @@ function Page:ReadListings(r)
   table.sort(cheap, function(a, b) return UnitOf(a) < UnitOf(b) end)
   r.qty, r.total, r.cheap, r.loaded, r.available = qty, total, cheap, true, available
   r.failed = false
+  if self.cfg.OnLoaded then CM.Try(self.cfg.name .. " OnLoaded", self.cfg.OnLoaded, self, r) end
   if lowest then
     r.minBuyout = math.floor(lowest)
     r.each = r.ref - r.minBuyout
@@ -615,7 +616,11 @@ function Page:Buy()
   if not (r and r.loaded and (r.qty or 0) > 0) or s.buying then return end
   if r.isCommodity then
     local n, cost, profit = Plan(r, math.min(tonumber(self.tab.qty:GetText()) or 0, r.qty))
-    if n == 0 or profit <= 0 or cost > GetMoney() then return end
+    if n == 0 or profit <= 0 then return end
+    if cost > GetMoney() then
+      CM.Print(("Not bought: you don't have enough gold (costs %s, you have %s)."):format(Money(cost), Money(GetMoney())))
+      return
+    end
     -- Ask the server for the exact price; COMMODITY_PRICE_UPDATED answers.
     s.buying = { itemID = r.itemID, qty = n, row = r, approved = cost }
     self:UpdateBottom()
@@ -636,9 +641,12 @@ function Page:Buy()
     CM.Debug(("%s buy: item %d auction %s buyout %s qty %d, %s %d each."):format(name, r.itemID,
       tostring(a.auctionID), tostring(a.buyoutAmount), q, r.why or "", r.ref))
     -- Never buy above the deal's limit.
-    if not (a.buyoutAmount and a.buyoutAmount > 0 and a.buyoutAmount <= r.limit * q and a.buyoutAmount < r.ref * q)
-        or a.buyoutAmount > GetMoney() then
+    if not (a.buyoutAmount and a.buyoutAmount > 0 and a.buyoutAmount <= r.limit * q and a.buyoutAmount < r.ref * q) then
       CM.Print("Not bought: that auction is no longer a good price.")
+      return
+    end
+    if a.buyoutAmount > GetMoney() then
+      CM.Print(("Not bought: you don't have enough gold (costs %s, you have %s)."):format(Money(a.buyoutAmount), Money(GetMoney())))
       return
     end
     -- Forever only allows buys from a popup's Accept.
