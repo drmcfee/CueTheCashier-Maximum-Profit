@@ -49,6 +49,13 @@ O.FIELDS = {
       options = { { "short", "2 hours" }, { "medium", "8 hours" }, { "long", "24 hours" } } },
     { key = "cancelUndercut", type = "toggle", label = "Cancel when undercut", default = true,
       tooltip = "A cancel scan takes back your auctions that someone posted under, to post them again." },
+    -- Anti-bait (0.50.0, Kim): one item or a small stack far under the
+    -- rest is often bait, put up so others undercut it and sell cheap.
+    { key = "baitGap", type = "number", label = "Bait: % under the next price (0 = off)", default = 50, min = 0, max = 99,
+      tooltip = "The cheapest auction counts as bait when it is at most one stack (1 for gear) and this many percent under the next cheaper price. 50 = half the price of the next one or less." },
+    { key = "baitAction", type = "choice", label = "When the cheapest is bait", default = "second",
+      options = { { "second", "Post against the next price" }, { "skip", "Don't post" } },
+      tooltip = "Post against the next price: undercut the auctions after the bait instead. Don't post: skip the item until the bait is gone. A Cancel Scan follows the same rule." },
   },
   shop = {
     { key = "maxPrice", type = "price", label = "Highest price to pay", default = "first(7d, market)",

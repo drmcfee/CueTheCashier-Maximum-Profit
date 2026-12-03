@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Public beta</b> · version 0.49.0 · GPL-3.0 · <code>/cmp</code>
+  <b>Public beta</b> · version 0.50.0 · GPL-3.0 · <code>/cmp</code>
 </p>
 
 ---
@@ -90,7 +90,9 @@ You can turn a module off in the AddOns list if you don't want that feature. Onl
 2. **Open each profession once.** That's how CMP learns your recipes. From then on, every recipe in the
    profession window shows its profit (green) or loss (red).
 3. **Queue some crafts.** In a profession window, click **Craft List** and pick **All profitable
-   recipes**. Then open the **Task List** (right-click the minimap button) to see what to buy and what to craft.
+   recipes**. Then open the **Task List** (right-click the minimap button for the **Control Center**, then
+   Task List) to see what to buy and what to craft. With the chat box closed, **Shift-click** a recipe in
+   any profession window (also another addon's) to put one on the Task List.
 4. **Open the main window** with `/cmp` or the minimap button. Start with the Overview, then make a few
    groups when you are ready.
 
@@ -103,10 +105,13 @@ button switches back. Its tabs:
 
 - **Buy**: search with level boxes, a "max % of value" filter, and saved searches.
 - **Sell**: post one item by hand, with the current listings beside it.
-- **Auctions**: your auctions that are up now.
+- **Auctions**: your auctions that are up now. At the bottom: **Sold** (on its way in the mail) and
+  **Still up** (what the rest brings if it all sells, after the auction house cut).
 - **Post**: **Post Scan** lists bag items with the price and amount your Posting operations give.
   **Cancel Scan** lists your auctions that someone undercut. The button at the bottom right posts or
-  cancels the top line, one click each.
+  cancels the top line, one click each. **Anti-bait**: when the cheapest auction is one stack or less and
+  far under the next price (50% by default), the Posting operation decides: post against the next price
+  (default) or don't post.
 - **Vendor**: items on the auction house priced below what a vendor pays for them.
 - **Snipe**: watches for new postings priced well under market value (60% by default) or under vendor price.
 - **Disenchant**: gear selling below what it disenchants into.
@@ -139,7 +144,9 @@ them yourself with a recipe any of your characters knows.
   the auction house, a merchant, the mailbox or the bank when there is something for you there. At a
   merchant, **Buy Reagents** buys exactly what's missing. Clicking a vendor row puts a map pin on the
   nearest vendor you have visited that sells it.
-- **Advertise** (profession window, left of Make Group): posts your profession link to Trade chat,
+- **Control Center** (right-click the minimap button): the Task List and Queue..., groups for every
+  profession, one row per profession with Open, **Advertise** and Group, the last full scan with Scan now,
+  and Destroy, Ledger, Settings and Log. **Advertise** posts your profession link to Trade chat,
   "looking for work, your mats, tip 5g". Right-click it to change the text and tip.
 - **Restock**: under a recipe, set **Keep in stock** and **Min profit** to keep that many on hand
   across all your characters.
@@ -158,8 +165,8 @@ them yourself with a recipe any of your characters knows.
 
 The **Groups** tab of the main window holds a tree of groups and sub-groups. An item can be in more
 than one group; each item ranks its groups 1, 2, 3, and rank 1 wins when they disagree. The **Base
-Group** holds every item in the game and always comes last. In a profession window, **Make Group**
-builds a group for that profession with Items and Materials sub-groups. Groups can be exported as text
+Group** holds every item in the game and always comes last. In the Control Center, **Group** (one
+profession) or **Update all** builds a group per profession with Items and Materials sub-groups. Groups can be exported as text
 and shared.
 
 ### Operations and price formulas
@@ -276,8 +283,9 @@ to hear whether it works for you, even if the answer is just "fine". Step-by-ste
 
 | Feature | Since | What to check |
 |---|---|---|
-| [Old data warning, Advertise, region pick, deposit](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#old-data-advertise-region-deposit-0480) | 0.48.0 | The Task List bar after an hour, the Advertise button in Trade chat, Region and Server type in Settings, deposits for 2/8/24 hours. |
+| [Control Center, Shift-click, anti-bait, still up](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#control-center-shift-click-anti-bait-still-up-0500) | 0.50.0 | The Control Center on minimap right-click, Shift-click a recipe to queue it, bait rules in Posting operations, Still up on the Auctions tab. |
 | [Advanced tab, log, held-back crafts, Travel](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#advanced-tab-log-held-back-crafts-travel-0490) | 0.49.0 | Settings and Advanced tabs, your own one-key key, tooltip question, the saved log, crafts held back until you answer, vendor pins from the new Travel folder. |
+| [Old data warning, Advertise, region pick, deposit](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#old-data-advertise-region-deposit-0480) | 0.48.0 | The Task List bar after an hour, the Advertise button in Trade chat, Region and Server type in Settings, deposits for 2/8/24 hours. |
 | [Task List order, crafting done alert](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#task-list-order-alert-crafter-tree-0470) | 0.47.0 | Crafts grouped by profession at the bottom, "Craft first" steps, the sound and screen message when a batch is done, Crafter taken from the parent group. |
 | [One Task List, crafters, recipes, flips](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#one-task-list-crafters-recipes-flips-0460) | 0.46.0 | Crafter per Crafting operation, "Learn on" for recipe items, vendor flip at a merchant with a discount, "Vendor it" after too many expired auctions. |
 | [Task List and Profession crafts](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#task-list-and-low-data-0450) | 0.45.0 | Click a craft on the Task List: does it open the right profession and start crafting? With a reagent missing, it should only tell you what's missing. |

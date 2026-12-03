@@ -70,7 +70,7 @@ function GP.Refresh()
     end
   end
   if #lines == 1 then
-    lines[2] = { text = "|cff808080No groups yet. Make Group in the profession window, or /cmp > Groups.|r", depth = 0 }
+    lines[2] = { text = "|cff808080No groups yet. Control Center (right-click the minimap button) > Update all, or /cmp > Groups.|r", depth = 0 }
   end
   local y = 0
   for i, line in ipairs(lines) do

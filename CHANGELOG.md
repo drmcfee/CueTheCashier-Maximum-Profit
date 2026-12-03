@@ -3,6 +3,27 @@
 All notable changes to CueTheCashier: Maximum Profit. Newest first.
 Versions below 1.0 are beta: saved data is kept between versions, but settings and commands can still change.
 
+## 0.50.0
+
+- **Control Center** (Kim): right-click the minimap button (it used to open the Task List). One small
+  window with the Task List and Queue..., **Update all** (a group for every profession, from the recipes
+  CueTheCashier has read, no profession window needed), one row per profession with **Open**,
+  **Advertise** and **Group**, the last full scan with **Scan now** (at the auction house), and Destroy,
+  Ledger, Settings and Log.
+- **Make Group and Advertise left the profession window** (Kim: other profession addons replace that
+  window). They are in the Control Center now. The Craft List button stays.
+- **Shift-click to add** (Kim): with the chat box closed, Shift-click a recipe in any profession window,
+  also another addon's, and one goes on the Task List (chat says so). With the chat box open it links
+  as always. Each Shift-click is written to `/cmp log` for now, so we can see what other addons send.
+- **Anti-bait** (Kim): Posting operations have **Bait: % under the next price** (50 by default, 0 = off)
+  and **When the cheapest is bait**: post against the next price (default) or don't post. The cheapest
+  auction counts as bait when it is one stack or less (1 for gear) and that far under the next price.
+  Cancel Scan doesn't cancel your auctions because of bait.
+- **Asked once** (Kim): "not enough on the auction house" is only asked when a recipe first goes on the Task List. Adding more of a recipe already on it never asks again, whatever you answered.
+- **Minimum profit decides** (Kim): reagents may cost more than the usual top price (list price x /cmp prof max) as long as every craft using them still makes its minimum profit (the Crafting operation's Lowest profit). The Shopping tab buys up to that price too, and you're only warned when the crafts would fall below their minimum profit.
+- **Still up** (Kim): the Auctions tab shows, next to Sold, what your auctions still up bring if they all
+  sell at their buyout, after the auction house cut.
+
 ## 0.49.0
 
 Clean-up and bug fixes.
@@ -25,6 +46,7 @@ Clean-up and bug fixes.
 - **New folder CueTheCashier_Travel**: the vendors you have visited and the map pins to them moved
   out of Crafting into their own folder, which loads only when needed. Install all seven folders. Your
   saved vendors are copied over by themselves. `/cmp vendors` lists them.
+- The Profile button on the Settings tab shows just the profile name (no "(change)"), so it fits (Kim).
 - **Removed**: the debug test scan (`/cmp test`) and `/cmp fullscan force`. They were for development.
 - **Fix** (Kim): a bag you have equipped (for example a Light Leather Reagent Bag in the reagent bag slot)
   no longer counts as one you own, so crafting 5 makes 5, not 4. Only bags and bank count as stock.

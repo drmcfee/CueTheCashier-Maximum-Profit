@@ -444,7 +444,7 @@ local function BuildProfileRow(page)
   box:SetScript("OnEnterPressed", Make)
   box:SetScript("OnEscapePressed", function(b) b:ClearFocus() end)
   row.Update = function()
-    choose:SetText(CM.Profiles.Current() .. " |cff808080(change)|r")
+    choose:SetText(CM.Profiles.Current()) -- 0.49.0 (Kim): no "(change)", the name fits
   end
   page.profileRow, page.profileChoose, page.profileBox, page.profileNew = row, choose, box, new
   return row

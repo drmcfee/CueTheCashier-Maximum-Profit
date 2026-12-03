@@ -19,6 +19,9 @@
 --   cheapest other auction     post that much minus "undercut by"
 --   ... above highest price    post at highest price
 --   ... below lowest price     as set: don't post / lowest / normal / highest
+--   ... looks like bait        as set (0.50.0, Kim): post against the next
+--                              price, or don't post. Bait = at most one
+--                              stack and "baitGap" % under the next price.
 -- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
@@ -108,6 +111,20 @@ end
 -- ------------------------------------------------------------------
 local function OpPrice(r, key) return API.GetOperationPrice("post", r.op, key, r.itemID) end
 
+-- Is the cheapest other auction bait? (0.50.0, Kim) true when it is at
+-- most one stack (1 for gear) and baitGap % or more under the next price.
+function PostTab.IsBait(r, s)
+  local gap = tonumber(s and s.baitGap) or 50
+  if gap <= 0 or not (r.lowest and r.second and r.lowestQty) then return false end
+  local stack = select(8, C_Item.GetItemInfo(r.itemID)) or 1
+  stack = math.max(1, tonumber(stack) or 1)
+  return r.lowestQty <= stack and r.lowest <= r.second * (100 - gap) / 100
+end
+
+local function BaitNote(r)
+  return ("cheapest looks like bait (%d at %s, next %s)"):format(r.lowestQty or 0, Money(r.lowest), Money(r.second))
+end
+
 -- Works out the post price and quantity of a post row.
 local function DecidePost(r)
   local s = r.settings
@@ -136,10 +153,18 @@ local function DecidePost(r)
   end
   if maxP < minP then maxP = minP end
   local price, why
-  if not r.lowest then
+  local lowest, bait = r.lowest, false
+  if PostTab.IsBait(r, s) then
+    if s.baitAction == "skip" then
+      r.action, r.note = "skip", BaitNote(r)
+      return
+    end
+    lowest, bait = r.second, true
+  end
+  if not lowest then
     if s.alone == "max" then price, why = maxP, "nobody else: highest" else price, why = normal, "nobody else: normal" end
   else
-    local target = r.lowest - undercut
+    local target = lowest - undercut
     if target > maxP then
       price, why = maxP, "cheapest is above highest"
     elseif target < minP then
@@ -160,18 +185,29 @@ local function DecidePost(r)
     r.note = room <= 0 and ("%d already posted"):format(state.owned[r.itemID] or 0) or "keeping the rest"
     return
   end
+  if bait then why = why .. ", " .. BaitNote(r):gsub("^cheapest looks like bait", "past the bait") end
   r.qty, r.price, r.action, r.note = qty, math.max(1, math.floor(price)), "post", why
   if r.tiredNote then r.note = r.note .. " (" .. r.tiredNote .. ")" end
 end
 
 local function DecideCancel(r)
-  if not r.lowest or r.lowest >= r.price then
+  local lowest = r.lowest
+  if lowest and PostTab.IsBait(r, r.settings) then
+    -- Bait under you is no reason to cancel (0.50.0); with "post against
+    -- the next price", the next price decides.
+    if r.settings.baitAction == "skip" or not r.second or r.second >= r.price then
+      r.action, r.note = "skip", BaitNote(r)
+      return
+    end
+    lowest = r.second
+  end
+  if not lowest or lowest >= r.price then
     r.action, r.note = "skip", "still the cheapest"
     return
   end
   local minP = OpPrice(r, "minPrice")
   local undercut = OpPrice(r, "undercut") or 0
-  if minP and r.lowest - undercut < minP then
+  if minP and lowest - undercut < minP then
     r.action, r.note = "skip", "undercut, but under your lowest price"
     return
   end
@@ -183,14 +219,16 @@ end
 -- ------------------------------------------------------------------
 local LookupNext
 
+-- The cheapest other price, the next higher price, and how many are for
+-- sale at the cheapest (for the bait check, 0.50.0).
 local function ReadLowest(r)
-  local lowest
+  local prices = {} -- { [price] = quantity }
   if r.isCommodity then
     for i = 1, C_AuctionHouse.GetNumCommoditySearchResults(r.itemID) or 0 do
       local x = C_AuctionHouse.GetCommoditySearchResultInfo(r.itemID, i)
-      if x and x.unitPrice and x.unitPrice > 0 and (x.quantity or 0) > (x.numOwnerItems or 0) then
-        lowest = x.unitPrice
-        break
+      local others = x and (x.quantity or 0) - (x.numOwnerItems or 0) or 0
+      if x and x.unitPrice and x.unitPrice > 0 and others > 0 then
+        prices[x.unitPrice] = (prices[x.unitPrice] or 0) + others
       end
     end
   else
@@ -198,20 +236,23 @@ local function ReadLowest(r)
       local x = C_AuctionHouse.GetItemSearchResultInfo(r.itemKey, i)
       -- Forever gives single items' buyout per item (seen in game).
       if x and not x.containsOwnerItem and (x.buyoutAmount or 0) > 0 then
-        if not lowest or x.buyoutAmount < lowest then lowest = x.buyoutAmount end
+        prices[x.buyoutAmount] = (prices[x.buyoutAmount] or 0) + (x.quantity or 1)
       end
     end
   end
-  return lowest
+  local list = {}
+  for p in pairs(prices) do list[#list + 1] = p end
+  table.sort(list)
+  return list[1], list[2], list[1] and prices[list[1]] or nil
 end
 
 local function Decide(r)
   if r.kind == "cancel" then DecideCancel(r) else DecidePost(r) end
 end
 
-local function Finished(r, lowest)
-  state.cache[r.itemID] = { lowest = lowest }
-  r.lowest = lowest
+local function Finished(r, lowest, second, lowestQty)
+  state.cache[r.itemID] = { lowest = lowest, second = second, lowestQty = lowestQty }
+  r.lowest, r.second, r.lowestQty = lowest, second, lowestQty
   Decide(r)
   state.current = nil
   PostTab:Refresh()
@@ -241,7 +282,7 @@ LookupNext = function()
     if r.action == "lookup" then
       local hit = state.cache[r.itemID]
       if hit then
-        r.lowest = hit.lowest
+        r.lowest, r.second, r.lowestQty = hit.lowest, hit.second, hit.lowestQty
         Decide(r)
       else
         state.current = r

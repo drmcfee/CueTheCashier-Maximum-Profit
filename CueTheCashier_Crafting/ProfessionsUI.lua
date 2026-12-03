@@ -76,6 +76,16 @@ end
 
 function UI.DecorateRow(row)
   if type(row) ~= "table" or not row.CreateFontString then return end
+  -- Shift-click a recipe row: one on the Task List (0.50.0, ShiftAdd.lua).
+  if not row.cmShiftHooked and row.HookScript and row.HasScript and row:HasScript("OnClick") then
+    row.cmShiftHooked = true
+    row:HookScript("OnClick", function(self, button)
+      if button == "LeftButton" and IsShiftKeyDown and IsShiftKeyDown() and ns.ShiftAdd then
+        local i = RowRecipe(self)
+        if i and i.recipeID then ns.Safe("Shift-click", ns.ShiftAdd.OnRecipe, i.recipeID, "recipe list") end
+      end
+    end)
+  end
   local info = RowRecipe(row)
   local fs = row.cmProfit
   local res = info and info.recipeID and ns.Costs.Recipe(info.recipeID)

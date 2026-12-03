@@ -376,6 +376,39 @@ lua.execute("""
   local rg = ns.db.recipes[ids[1]].reagents[1].id
   ns.CraftList.SupplySeen(rg, 0)
   _GONE = tostring(q[ids[1]])
+  -- 0.50.0 (Kim): "All" once, then +1 by hand does not ask again
+  f:Hide()
+  ns.CraftList.Add(ids[1], 2)
+  local all
+  for _, bb in ipairs(f.buttons) do if bb:IsShown() and (bb:GetText() or ''):find('^All') then all = bb end end
+  if all then all.__scripts.OnClick(all) end
+  f:Hide()
+  ns.CraftList.Add(ids[1], 1)
+  _ONCE = tostring(f:IsShown()) .. ' queued ' .. tostring(q[ids[1]])
+  wipe(q); ns.CraftList.Refresh()
+  ns.CraftList.Add(ids[1], 5)
+  _ONCE = _ONCE .. ' | after clearing asks again: ' .. tostring(f:IsShown())
+  f:Hide(); wipe(q); ns.CraftList.Refresh()
+  -- 0.50.0 (Kim): answered 'Only 1' the first time, adding more never asks
+  ns.CraftList.Add(ids[1], 2)
+  for _, bb in ipairs(f.buttons) do if bb:IsShown() and (bb:GetText() or ''):find('^Only') then bb.__scripts.OnClick(bb) end end
+  f:Hide()
+  ns.CraftList.Add(ids[1], 1)
+  _MORE = tostring(f:IsShown()) .. ' queued ' .. tostring(q[ids[1]])
+  f:Hide(); wipe(q); ns.CraftList.Refresh()
+  -- 0.50.0 (Kim): reagent top price may pass the ceiling while the craft keeps its minimum profit
+  q[ids[1]] = 1
+  API.SetGroupOperation(0, 'craft', 'Twenty')
+  local t = {}
+  for _, e in ipairs(ns.CraftList.Summary().reagents) do
+    if e.each and e.how and e.how:find('^auction') then
+      t[#t+1] = ('%d: each %d top %d ceiling %d'):format(e.id, e.each, e.top or -1, math.floor(e.each * ns.CraftList.MaxPercent() / 100 + 0.5))
+    end
+  end
+  local c = ns.CraftList.Summary().crafts[1]
+  _TOP = table.concat(t, '; ') .. ' | profit ' .. tostring(c and c.each)
+  API.SetGroupOperation(0, 'craft', nil)
+  wipe(q)
   API.GetAuctionSupply = real
   -- timer
   UnitCastingInfo = function() return 'x', nil, nil, _MOCK.now * 1000, _MOCK.now * 1000 + 3000, nil, nil, nil, 77 end
@@ -422,6 +455,9 @@ print("0.42.2 queue window: enabled before", lua.eval("_GP1"), "| after tick", l
 print("0.42 order:", lua.eval("_O1"), "| after one less:", lua.eval("_O2"), "| after more:", lua.eval("_O3"))
 print("0.42 supply ask:", lua.eval("_CH"), lua.eval("table.concat(_CHB, ' / ')"), "| queued after 'Only':", lua.eval("_QA"))
 print("  text:", lua.eval("_CHT").replace("\n", " // "))
+print("0.50 ask once (want false queued 3 | true):", lua.eval("_ONCE"))
+print("0.50 only asks the first time (want false queued 2):", lua.eval("_MORE"))
+print("0.50 top price, min profit 1c (want top 40+149=189 > ceiling 48):", lua.eval("_TOP"))
 print("0.49 held back before answer (queued, waiting):", lua.eval("_PAUSE"), "| limited after 'Only':", lua.eval("_LIM"), "| after reagent gone:", lua.eval("_GONE"))
 print("0.42 timer label:", lua.eval("_T1"), "| shown after done:", lua.eval("_T2"))
 check(lua, "0.42 crafting list order, supply, timer")
@@ -557,7 +593,8 @@ lua.execute("ToggleGameMenu()")
 print("escape opens game menu:", lua.eval("_MENU"))
 print("escape closes it:", lua.eval("not CueTheCashierTaskListFrame:IsShown()"))
 lua.execute("CueTheCashierTaskListFrame:Hide(); CueTheCashierMinimapButton.__scripts.OnClick(CueTheCashierMinimapButton, 'RightButton')")
-print("minimap right-click opens it:", lua.eval("CueTheCashierTaskListFrame:IsShown()"))
+print("minimap right-click opens the Control Center (0.50):", lua.eval("CueTheCashierControlCenter:IsShown()"))
+lua.execute("CueTheCashierControlCenter:Hide()")
 print("not in UISpecialFrames:", lua.eval("(function() for _, n in ipairs(UISpecialFrames) do if n:find('List') or n:find('CraftTrade') then return false end end return true end)()"))
 lua.execute("CueTheCashierTaskListFrame:Hide()")
 M.FireEvent("TRADE_SKILL_SHOW"); M.RunTimers(3)
@@ -803,8 +840,55 @@ check(lua, "split lists")
 lua.execute("_MOCK.profLine = 165")
 slash(lua, "prof group"); slash(lua, "prof group")
 print("prof groups:", lua.eval("(function() local t = {} for _, g in ipairs(CueTheCashier.API.GetGroups()) do t[#t+1] = g.path .. ':' .. g.itemCount end return table.concat(t, ', ') end)()"))
-print("make group button:", lua.eval("_MOCK.addons.CueTheCashier_Crafting.ns.CraftList.groupButton ~= nil"))
+print("make group button (gone in 0.50, want false):", lua.eval("_MOCK.addons.CueTheCashier_Crafting.ns.CraftList.groupButton ~= nil"))
 check(lua, "prof make group")
+# 0.50.0: Control Center and Shift-click to add
+lua.execute("""
+  local ns = _MOCK.addons.CueTheCashier_Crafting.ns
+  _CC0 = tostring(CueTheCashierControlCenter and CueTheCashierControlCenter:IsShown())
+  CueTheCashierMinimapButton.__scripts.OnClick(CueTheCashierMinimapButton, 'RightButton')
+  local f = CueTheCashierControlCenter
+  _CC1 = _CC0 .. ' -> ' .. tostring(f and f:IsShown())
+  local texts, btns = {}, {}
+  for _, w in ipairs(_MOCK.allFrames) do
+    if w.__parent == f and w:IsShown() and w.spec then btns[#btns+1] = w:GetText() .. (w:IsEnabled() and '' or '(off)') end
+    if w.__parent == f and w:IsShown() and w.text and w.text.GetText and not w.spec then texts[#texts+1] = w.text:GetText() end
+  end
+  _CC2 = table.concat(texts, ' | ')
+  _CC3 = table.concat(btns, ',')
+  -- Update all groups from the Control Center
+  local before = #CueTheCashier.API.GetGroups()
+  for _, w in ipairs(_MOCK.allFrames) do
+    if w.__parent == f and w:IsShown() and w.spec and w:GetText() == 'Update all' then w.__scripts.OnClick(w, 'LeftButton') end
+  end
+  _CC4 = before .. ' -> ' .. #CueTheCashier.API.GetGroups()
+  -- Shift-click: chat closed, a known recipe link
+  wipe(ns.Char().queue)
+  local id
+  for rid in pairs(ns.Char().known) do if ns.db.recipes[rid] and ns.db.recipes[rid].skill == 165 then id = rid break end end
+  ns.ShiftAdd.OnLink('|cffffd000|Henchant:' .. id .. '|h[Recipe]|h|r')
+  _SH1 = tostring(ns.Char().queue[id])
+  ChatEdit_GetActiveWindow = function() return { IsShown = function() return true end } end
+  ns.ShiftAdd.OnLink('|cffffd000|Henchant:' .. id .. '|h[Recipe]|h|r')
+  ChatEdit_GetActiveWindow = nil
+  _SH2 = tostring(ns.Char().queue[id])
+  _MOCK.now = _MOCK.now + 1
+  local out = ns.db.recipes[id].out
+  ns.ShiftAdd.OnLink('|cffffffff|Hitem:' .. tostring(out) .. '::::::::|h[x]|h|r')
+  _SH3 = tostring(ns.Char().queue[id])
+  -- the same click seen by two hooks adds once
+  _MOCK.now = _MOCK.now + 1
+  ns.ShiftAdd.OnLink('|cffffd000|Henchant:' .. id .. '|h[Recipe]|h|r', 'a')
+  ns.ShiftAdd.OnLink('|cffffd000|Henchant:' .. id .. '|h[Recipe]|h|r', 'b')
+  _SH3 = _SH3 .. ', two hooks one click: ' .. tostring(ns.Char().queue[id])
+  f:Hide()
+""")
+print("0.50 control center shown:", lua.eval("_CC1"))
+print("  rows:", lua.eval("_CC2"))
+print("  buttons:", lua.eval("_CC3"))
+print("  update all groups:", lua.eval("_CC4"))
+print("0.50 shift-click add (chat closed 1, chat open still 1, item link 2, then 3):", lua.eval("_SH1"), lua.eval("_SH2"), lua.eval("_SH3"))
+check(lua, "0.50 control center, shift-click")
 print("globals added:", leaked(lua))
 
 # ---------- Scenario 5: main window (0.23.0) ----------
@@ -1165,6 +1249,36 @@ lua.execute("""
 """)
 print("cancel scan:", lua.eval("_CI"), "| calls:", lua.eval("table.concat(_POSTS, ', ')"))
 check(lua, "cancel scan")
+# 0.50.0 anti-bait: 1 Light Leather at 20c, the rest at 90c
+def bait_run(action):
+    lua.execute("""
+      local AH = C_AuctionHouse
+      AH.GetCommoditySearchResultInfo = function(_, i)
+        return ({ { unitPrice = 20, quantity = 1, numOwnerItems = 0 }, { unitPrice = 90, quantity = 20, numOwnerItems = 0 } })[i]
+      end
+      local gi = C_Item.GetItemInfo
+      C_Item.GetItemInfo = function(id) if id == 2318 then return 'Light Leather', nil, 1, 1, 1, 'x', 'y', 20 end return gi(id) end
+      CueTheCashier.API.SetOperationValue('post', 'P', 'baitAction', '%s')
+      _OWNED = {}
+      _POSTS = {}
+      _MOCK.addons.CueTheCashier_Auctioning.ns.PostTab:Start('post')
+    """ % action)
+    M.FireEvent("OWNED_AUCTIONS_UPDATED")
+    answer_all(lua, M)
+    lua.execute("""
+      local ns = _MOCK.addons.CueTheCashier_Auctioning.ns
+      ns.PostTab:DoNext(); _MOCK.FireEvent('AUCTION_HOUSE_AUCTION_CREATED', 1)
+      ns.PostTab:DoNext(); _MOCK.FireEvent('AUCTION_HOUSE_AUCTION_CREATED', 2)
+    """)
+    return lua.eval("table.concat(_POSTS, ', ')")
+print("0.50 bait, post against next price (want C 3 ..x90):", bait_run("second"))
+print("0.50 bait, don't post (want no C line):", bait_run("skip"))
+lua.execute("""
+  CueTheCashier.API.SetOperationValue('post', 'P', 'baitAction', 'second')
+  _OWNED = { { auctionID = 5, itemKey = { itemID = 2318 }, quantity = 4, buyoutAmount = 95, status = 0 },
+             { auctionID = 6, itemKey = { itemID = 2318 }, quantity = 9, buyoutAmount = 70, status = 1 } }
+""")
+check(lua, "0.50 anti-bait")
 # Sold rows in the Auctions tab
 lua.execute("""
   local ns = _MOCK.addons.CueTheCashier_Auctioning.ns
@@ -1172,6 +1286,7 @@ lua.execute("""
 """)
 M.FireEvent("OWNED_AUCTIONS_UPDATED")
 M.RunTimers(2)
+print("0.50 auctions tab sums (sold 70, still up 4x95 less 5% = 361):", lua.eval("CueTheCashierAuctionsTab.soldSum:GetText()"))
 check(lua, "auctions tab with a sold row")
 # 0.45.0: each sold auction is logged once; Blizzard's AH window is hidden again if it comes back
 lua.execute("""

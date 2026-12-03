@@ -85,10 +85,14 @@
 -- Minor 17 (0.48.0): GetAuctionDeposit and GetAuctionDepositRate take a
 -- duration (deposit 5% of vendor sell price per 2 hours); API.GetAuctionDataAge,
 -- API.GetServerChoice / API.SetServerChoice (region and server type by hand).
+-- Minor 18 (0.49.0): API.GetNearestVendor, PinVendor, ReportVendors, RegisterTravel.
+-- Minor 19 (0.50.0): the Control Center: API.RegisterControlSection,
+-- RefreshControlCenter, ShowControlCenter, ToggleControlCenter; posting
+-- operations get bait rules (see Operations.lua).
 -- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 
-local API = { VERSION = 1, MINOR = 18 }
+local API = { VERSION = 1, MINOR = 19 }
 CM.API = API
 CM.API_VERSION = API.VERSION
 

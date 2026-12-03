@@ -4,8 +4,34 @@ One list per module. Run a module's list when it is new or changed, tick each li
 anything odd together with the debug log: `/cmp debug` first, then `/cmp log`, Pause, Select All,
 Ctrl+C. Chat can't be copied, the log can.
 
-Before every list: install all seven folders, log in, `/cmp status` shows version 0.49.0 and every
+Before every list: install all seven folders, log in, `/cmp status` shows version 0.50.0 and every
 module, and there is no Lua error box.
+
+## Control Center, Shift-click, anti-bait, still up (0.50.0)
+
+1. Right-click the minimap button: the **Control Center** opens (right-click again closes it, so does
+   Escape). Drag it somewhere, /reload, right-click: it opens there.
+2. Crafting row: "Task List: N crafts queued", **Task List** opens it, **Queue...** opens the group picker,
+   right-click **Queue...** shows the menu. **Update all** makes or fills the group of every profession
+   (chat lines; a profession you never opened says so).
+3. Professions: one row per profession with rank. **Open** opens that profession. **Advertise** (in a city)
+   posts to Trade, hover shows the text; right-click changes it. **Group** makes that one group.
+4. Auction house row: last full scan and when the next is ready. **Scan now** is grey away from the
+   auction house; at the auction house (no cooldown) it starts a full scan.
+5. Tools: Destroy, Ledger, Settings and Log each open.
+6. Profession window (Blizzard's): no Make Group and no Advertise button any more; Craft List still there.
+7. **Shift-click**, chat box closed, on a recipe in Blizzard's profession window: chat says
+   "Task List: 1 x ...". Again: 2. With the chat box open: the link goes into chat, nothing is added.
+   Now the same in your other profession addon's window. Then `/cmp log`: lines "Shift-click: ..."
+   (please send them if it didn't add). Shift-click a stack in your bags with a profession open: it
+   splits the stack, nothing is added.
+8. **Anti-bait**: Operations tab, a Posting operation shows "Bait: % under the next price" (50) and "When
+   the cheapest is bait". With 1 or a small stack far under the rest, Post Scan says "past the bait" and
+   posts against the next price; set "Don't post": the line says "cheapest looks like bait". Cancel Scan
+   doesn't cancel your auction because of bait.
+9. **Still up**: Auctions tab, bottom: "Sold: X   Still up: Y". Check Y against your auctions: their
+   buyouts times how many, minus 5%. If it is far off (for stacks), please tell me (the game may give
+   the buyout for the whole stack there).
 
 ## Advanced tab, log, held-back crafts, Travel (0.49.0)
 

@@ -1,7 +1,7 @@
 -- CueTheCashier Crafting: advertise a profession in Trade chat (0.48.0, Kim).
 --
--- An "Advertise" button in the profession window (left of Make Group)
--- posts the open profession to the Trade channel, for example:
+-- Advertise (Control Center, one per profession; 0.50.0, before that a
+-- button in the profession window) posts a profession to Trade, for example:
 --   [Tailoring] looking for work, your mats, tip 5g
 -- The [Tailoring] part is the game's profession link (people click it to
 -- see your recipes). It is saved whenever that profession's window opens,
@@ -209,33 +209,5 @@ function A.Edit(skill)
   f:Raise()
 end
 
--- ------------------------------------------------------------------
--- The button in the profession window
--- ------------------------------------------------------------------
-function A.HookButton(page, rightOf)
-  if A.button or not page then return end
-  local skin = CM.Skins:Get()
-  local b = CreateFrame("Button", nil, page, skin.buttonTemplate)
-  b:SetSize(90, 22)
-  b:SetText("Advertise")
-  b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-  if rightOf then b:SetPoint("RIGHT", rightOf, "LEFT", -4, 0) end
-  b:SetScript("OnClick", function(_, button)
-    local skill = ns.Professions.OpenProfession()
-    if button == "RightButton" then A.Edit(skill) else A.Send(skill) end
-  end)
-  b:SetScript("OnEnter", function(self)
-    local skill = ns.Professions.OpenProfession()
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:AddLine("Advertise in Trade chat", 1, 1, 1)
-    if skill then GameTooltip:AddLine(A.Text(skill), 1, 0.82, 0, true) end
-    GameTooltip:AddLine("Click: post it (in a city, once a minute). Right-click: change the text and tip. For a macro or key: /cmp prof advert <profession>.", nil, nil, nil, true)
-    GameTooltip:Show()
-  end)
-  b:SetScript("OnLeave", GameTooltip_Hide)
-  if page.GetFrameLevel then
-    b:SetFrameStrata(page:GetFrameStrata() or "MEDIUM")
-    b:SetFrameLevel((page:GetFrameLevel() or 1) + 20)
-  end
-  A.button = b
-end
+-- The button in the profession window (0.48.0) moved to the Control
+-- Center in 0.50.0 (ControlRows.lua): one Advertise per profession there.

@@ -230,7 +230,7 @@ function ns.Command(rest)
     end
     return
   elseif cmd == "group" then
-    ns.CraftList.MakeGroup() -- same as the Make Group button
+    ns.CraftList.MakeGroup() -- the open profession (Control Center: Group, Update all)
     return
   elseif cmd == "queue" then
     ns.GroupPicker.Show()

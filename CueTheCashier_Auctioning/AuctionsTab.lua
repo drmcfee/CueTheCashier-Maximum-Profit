@@ -206,12 +206,25 @@ function AuctionsTab:Refresh()
   for i, r in ipairs(rows) do r.index = i end
   CM.SetRows(tab.list, rows)
   local sum, n = 0, 0
+  -- 0.50.0 (Kim): also what the auctions still up bring if they all sell,
+  -- after the auction house cut. GUESS: an active auction's buyoutAmount
+  -- is per item (Forever shows per item prices), so it is times quantity;
+  -- check against the Blizzard window in game.
+  local open, nOpen = 0, 0
   for _, r in ipairs(state.rows) do
     if state.mode == "auctions" and Enum.AuctionStatus and r.status == Enum.AuctionStatus.Sold then
       sum, n = sum + (((r.bidAmount or 0) > 0 and r.bidAmount) or r.buyoutAmount or 0), n + 1
+    elseif state.mode == "auctions" and (r.buyoutAmount or 0) > 0 then
+      open, nOpen = open + r.buyoutAmount * (r.quantity or 1), nOpen + 1
     end
   end
-  tab.soldSum:SetText(n > 0 and ("|cff00ff00Sold:|r %s"):format(CM.FormatMoney(sum)) or "")
+  local cut = API.GetAuctionCutRate and API.GetAuctionCutRate() or 0.05
+  open = math.floor(open * (1 - cut))
+  local parts = {}
+  if n > 0 then parts[#parts + 1] = ("|cff00ff00Sold:|r %s"):format(CM.FormatMoney(sum)) end
+  if nOpen > 0 then parts[#parts + 1] = ("|cffffd100Still up:|r %s"):format(CM.FormatMoney(open)) end
+  tab.soldSum:SetText(table.concat(parts, "   "))
+  tab.soldSumText = { sold = n > 0 and sum or nil, open = nOpen > 0 and open or nil, cut = cut }
   tab.soldSum:SetShown(state.mode == "auctions")
   UpdateButtons()
 end
@@ -365,9 +378,25 @@ function AuctionsTab:Build(parent)
   end)
   tab.cancel = cancel
   -- Sum of the sold auctions (money on its way in the mail).
+  -- 0.50.0: plus "Still up": the active auctions if all sell, after the cut.
   local soldSum = tab:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   soldSum:SetPoint("RIGHT", cancel, "LEFT", -12, 0)
   tab.soldSum = soldSum
+  local tipFrame = CreateFrame("Frame", nil, tab)
+  tipFrame:SetAllPoints(soldSum)
+  tipFrame:EnableMouse(true)
+  tipFrame:SetScript("OnEnter", function(self)
+    local t = tab.soldSumText or {}
+    GameTooltip:SetOwner(self, "ANCHOR_TOP")
+    GameTooltip:AddLine("Your auctions", 1, 1, 1)
+    if t.sold then GameTooltip:AddLine("Sold: " .. CM.FormatMoney(t.sold) .. ", on its way in the mail.", nil, nil, nil, true) end
+    if t.open then
+      GameTooltip:AddLine(("Still up: %s if every auction still up sells at its buyout, after the %d%% cut."):format(
+        CM.FormatMoney(t.open), math.floor((t.cut or 0.05) * 100 + 0.5)), nil, nil, nil, true)
+    end
+    GameTooltip:Show()
+  end)
+  tipFrame:SetScript("OnLeave", GameTooltip_Hide)
 
   -- Bids mode: money inputs, Bid, Buyout (like the Buy tab's item page).
   local bidRow = CreateFrame("Frame", nil, tab)

@@ -156,7 +156,8 @@ function L.Summary()
     local c = byID[id]
     if not c then
       c = { id = id, name = res.recipe.name or ("recipe " .. id), count = 0, each = res.profit,
-        skill = res.recipe.skill, forReagent = forReagent, parts = res.parts }
+        skill = res.recipe.skill, forReagent = forReagent, parts = res.parts, made = res.made or 1,
+        out = res.recipe.out }
       byID[id] = c
       crafts[#crafts + 1] = c
     end
@@ -241,6 +242,7 @@ function L.Summary()
     if (a.buy > 0) ~= (b.buy > 0) then return a.buy > 0 end
     return (a.cost or 0) > (b.cost or 0)
   end)
+  L.SetTopPrices(crafts, need)
   return { crafts = crafts, reagents = reagents, cost = totalCost, profit = totalProfit }
 end
 
@@ -399,13 +401,56 @@ end
 local lastPublished
 function L.MaxPercent() return tonumber(ns.db.settings.shopMaxPercent) or 120 end
 
+-- The most to pay for one auction reagent, e.top (0.50.0, Kim): the
+-- usual ceiling (list price x /cmp prof max), or more when every queued
+-- craft using it still makes its minimum profit (the Crafting operation's
+-- Lowest profit) at that price. A craft's room above its minimum profit is
+-- shared over its auction reagents by what they cost, so even if all of
+-- them cost their top price, the craft still makes its minimum profit.
+-- Crafts without an operation or a minimum profit only get the ceiling.
+local function MinProfit(c)
+  if not (c.out and API.GetItemOperation and API.GetOperationPrice) then return nil end
+  local op = API.GetItemOperation(c.out, "craft")
+  if not op then return nil end
+  local minP = API.GetOperationPrice("craft", op, "minProfit", c.out)
+  return minP and minP * (c.made or 1)
+end
+
+function L.SetTopPrices(crafts, need)
+  local extra = {} -- [itemID] = most extra per item, the lowest of all crafts using it
+  for _, c in ipairs(crafts) do
+    local minP = not c.forReagent and c.each and MinProfit(c)
+    local room = minP and (c.each - minP) or 0
+    local spend = 0
+    for _, p in ipairs(c.parts or {}) do
+      local e = need[p.id]
+      if e and e.each and e.how and e.how:find("^auction") then spend = spend + p.each * p.qty end
+    end
+    for _, p in ipairs(c.parts or {}) do
+      local e = need[p.id]
+      if e and e.each and e.how and e.how:find("^auction") then
+        local x = 0
+        if room > 0 and spend > 0 and p.qty > 0 then x = room * (p.each * p.qty / spend) / p.qty end
+        extra[p.id] = math.min(extra[p.id] or x, x)
+      end
+    end
+  end
+  for id, e in pairs(need) do
+    if e.each then
+      local ceiling = e.each * L.MaxPercent() / 100
+      e.top = math.floor(math.max(ceiling, e.each + (extra[id] or 0)) + 0.5)
+      e.overCeiling = e.top > math.floor(ceiling + 0.5) or nil
+    end
+  end
+end
+
 function L.Publish(summary)
   local items, parts = {}, {}
   for _, e in ipairs(summary.reagents) do
     local from = e.how == "vendor" and "vendor" or (e.how and e.how:find("^auction") and "auction") or nil
     if e.buy > 0 and from and e.each then
       items[e.id] = { quantity = e.buy, from = from, price = math.floor(e.each + 0.5),
-        maxPrice = from == "auction" and math.floor(e.each * L.MaxPercent() / 100 + 0.5) or nil }
+        maxPrice = from == "auction" and e.top or nil }
       parts[#parts + 1] = e.id .. ":" .. e.buy .. ":" .. from .. ":" .. tostring(items[e.id].maxPrice)
     end
   end
@@ -449,7 +494,7 @@ local function Shortage(summary)
   if not API.GetAuctionSupply then return 0, list end
   for _, e in ipairs(summary.reagents) do
     if e.buy > 0 and e.each and e.how and e.how:find("^auction") then
-      local forSale = liveSupply[e.id] or API.GetAuctionSupply(e.id, math.floor(e.each * L.MaxPercent() / 100 + 0.5))
+      local forSale = liveSupply[e.id] or API.GetAuctionSupply(e.id, e.top)
       if forSale and forSale < e.buy then
         total = total + (e.buy - forSale)
         list[#list + 1] = { id = e.id, buy = e.buy, forSale = forSale }
@@ -533,15 +578,24 @@ function L.AskAgain()
 end
 
 -- One recipe went from `before` to its count now (Add to list, +1 clicks).
-local accepted = {} -- [recipeID] = count you said "All" to (no asking again up to it)
+-- [recipeID] = true: you said "All" for it, so adding more doesn't ask
+-- again (0.50.0, Kim: one warning is enough) until it is made or taken off
+-- the list. Saved per character, so a /reload doesn't ask again.
+local function Accepted()
+  local c = ns.Char()
+  c.queueAccepted = type(c.queueAccepted) == "table" and c.queueAccepted or {}
+  return c.queueAccepted
+end
+-- 0.50.0 (Kim): only when a recipe first goes on the list. Adding more to
+-- one already queued never asks, whatever the first answer was.
 function L.CheckSupply(id, before)
   local want = Queue()[id] or 0
-  if want <= (before or 0) or (accepted[id] and want <= accepted[id]) then return end
+  if (before or 0) > 0 or want <= 0 or Accepted()[id] then return end
   local can = Affordable(id, want)
   if can >= want then return end
   local _, list = Shortage(L.Summary())
   before = before or 0
-  local text = ("%d x %s: the auction house only has reagents for %d under your top price (%d%% of the list price).\n\n%s\n\nHow many to queue?")
+  local text = ("%d x %s: the auction house only has reagents for %d at prices that keep your minimum profit (or up to %d%% of the list price).\n\n%s\n\nHow many to queue?")
     :format(want, RecipeName(id), can, L.MaxPercent(), ShortText(list))
   -- Not queued until you answer (0.49.0).
   Set(id, before)
@@ -552,7 +606,7 @@ function L.CheckSupply(id, before)
     if can ~= before then answers[#answers + 1] = { "Only " .. can, function()
       Answered(); Set(id, can); Limited()[id] = true; L.Refresh() end } end
     answers[#answers + 1] = { "All " .. want, function()
-      Answered(); Set(id, want); accepted[id] = want; Limited()[id] = nil; L.Refresh() end }
+      Answered(); Set(id, want); Accepted()[id] = true; Limited()[id] = nil; L.Refresh() end }
     CM.Choose(text, answers)
   end
   Wait({ [id] = want - before }, Ask)
@@ -568,10 +622,11 @@ end
 local function LogSupply(summary)
   for _, e in ipairs(summary.reagents) do
     if e.buy > 0 and e.each and e.how and e.how:find("^auction") then
-      local top = math.floor(e.each * L.MaxPercent() / 100 + 0.5)
+      local top = e.top
       local forSale, exact = API.GetAuctionSupply(e.id, top)
-      CM.Log(("Supply check: %s: need to buy %d (need %d, have %d), for sale up to %s: %s%s."):format(
+      CM.Log(("Supply check: %s: need to buy %d (need %d, have %d), for sale up to %s%s: %s%s."):format(
         ns.Costs.ItemName(e.id), e.buy, e.need or 0, e.have or 0, API.FormatMoney(top),
+        e.overCeiling and " (over the ceiling, crafts keep their minimum profit)" or "",
         forSale and tostring(forSale) or "no scan data", forSale and not exact and " (estimate)" or ""))
     end
   end
@@ -595,7 +650,7 @@ function L.CheckSupplyAll()
       local can = Affordable(c.id, full[c.id])
       q[c.id] = can > 0 and can or nil
       plan[c.id] = can
-      if can < full[c.id] then short[#short + 1] = c.id end
+      if can < full[c.id] and not Accepted()[c.id] then short[#short + 1] = c.id end
     end
   end)
   wipe(q)
@@ -609,7 +664,7 @@ function L.CheckSupplyAll()
     if i > 6 then lines[#lines + 1] = "..." break end
     lines[#lines + 1] = ("%s: %d of %d"):format(RecipeName(id), plan[id], full[id])
   end
-  local text = ("%d recipes on the list need more reagents than the auction house has under your top price (%d%% of the list price):\n\n%s\n\n%s\n\nQueue them?")
+  local text = ("%d recipes on the list need more reagents than the auction house has at prices that keep your minimum profit (or up to %d%% of the list price):\n\n%s\n\n%s\n\nQueue them?")
     :format(#short, L.MaxPercent(), table.concat(lines, "\n"), ShortText(list))
   -- Not queued until you answer (0.49.0, Kim).
   local held = {}
@@ -624,7 +679,7 @@ function L.CheckSupplyAll()
       end },
       { "All", function()
         Answered()
-        for _, id in ipairs(short) do Set(id, full[id]); accepted[id] = full[id]; Limited()[id] = nil end
+        for _, id in ipairs(short) do Set(id, full[id]); Accepted()[id] = true; Limited()[id] = nil end
         L.Refresh()
       end },
     })
@@ -692,7 +747,13 @@ function L.Add(recipeID, n)
   if n > 0 then ns.Safe("Supply check", function() L.CheckSupply(recipeID, before) end) end
   local q = Queue()[recipeID] or 0
   local r = ns.db.recipes[recipeID]
-  CM.Print(("Task List: %d x %s."):format(q, r and r.name or ("recipe " .. recipeID)))
+  local held = L.waiting and L.waiting.ids and L.waiting.ids[recipeID]
+  if held then
+    -- 0.50.0 (Kim's log said "0 x" here): it waits for your answer.
+    CM.Print(("Task List: %s waits for your answer (not enough on the auction house)."):format(r and r.name or ("recipe " .. recipeID)))
+  else
+    CM.Print(("Task List: %d x %s."):format(q, r and r.name or ("recipe " .. recipeID)))
+  end
   return q
 end
 
@@ -715,7 +776,7 @@ end
 function L.Clear()
   wipe(Queue())
   wipe(Elsewhere())
-  wipe(accepted)
+  wipe(Accepted())
   wipe(Limited())
   Answered()
   L.Refresh()
@@ -737,6 +798,9 @@ function L.QueueMenu(owner)
 end
 
 function L.Refresh()
+  -- Made or taken off the list: the next time asks again.
+  local q, acc = Queue(), Accepted()
+  for id in pairs(acc) do if not q[id] then acc[id] = nil end end
   if ns.UI and ns.UI.UpdateAddButton then ns.UI.UpdateAddButton() end
   local s = L.Summary()
   L.Publish(s)
@@ -808,13 +872,19 @@ local function ShowChoices(owner)
   end
 end
 
--- Makes (or fills up) a group for the open profession, with two
--- sub-groups: Items (what its known recipes make) and Materials (their
--- reagents). Running it again only adds what is new.
-function L.MakeGroup()
+-- Makes (or fills up) a group for a profession (the open one when line
+-- is nil), with two sub-groups: Items (what its known recipes make) and
+-- Materials (their reagents). Running it again only adds what is new.
+-- 0.50.0: works from the saved recipes, so no window needs to be open
+-- (the Control Center's Group and Update all buttons).
+function L.MakeGroup(line, name)
   local API = CM.API
   if not API.AddItemsToGroup then return end -- core older than 0.25.0
-  local line, name = ns.Professions.OpenProfession()
+  if not line then line, name = ns.Professions.OpenProfession() end
+  if line and not name then
+    local p = ns.Char().profs[line]
+    name = p and p.name
+  end
   if not (line and name) then
     CM.Print("Open a profession window first.")
     return
@@ -834,7 +904,7 @@ function L.MakeGroup()
     end
   end
   if recipes == 0 then
-    CM.Print(("No %s recipes read yet. Wait a moment for the list to load, then click again."):format(name))
+    CM.Print(("No %s recipes read yet. Open its profession window once so CueTheCashier can read them."):format(name))
     return
   end
   local function Find(n, parent) return API.FindGroup(n, parent) or API.CreateGroup(n, parent) end
@@ -843,6 +913,16 @@ function L.MakeGroup()
   local newM = API.AddItemsToGroup(Find("Materials", top), mats)
   CM.Print(("Group %s: %d new items (of %d), %d new materials (of %d), from %d recipes. See /cmp > Groups."):format(
     name, newI, #items, newM, #mats, recipes))
+end
+
+-- Every profession of this character (Control Center "Update all").
+function L.MakeAllGroups()
+  local n = 0
+  for line, p in pairs(ns.Char().profs or {}) do
+    L.MakeGroup(line, p.name)
+    n = n + 1
+  end
+  if n == 0 then CM.Print("No professions found on this character yet.") end
 end
 
 function L.HookButton(page)
@@ -865,30 +945,8 @@ function L.HookButton(page)
   end)
   listButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-  -- "Make Group": a group for this profession (Items and Materials).
-  if CM.API.AddItemsToGroup then
-    local gb = CreateFrame("Button", nil, page, skin.buttonTemplate)
-    gb:SetSize(100, 22)
-    gb:SetText("Make Group")
-    gb:SetPoint("RIGHT", listButton, "LEFT", -4, 0)
-    gb:SetScript("OnClick", function() ns.Safe("Make group", L.MakeGroup) end)
-    gb:SetScript("OnEnter", function(self)
-      GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      GameTooltip:AddLine("Make Group", 1, 1, 1)
-      GameTooltip:AddLine("Makes a group named after this profession with two sub-groups: Items (what your " ..
-        "recipes make) and Materials (their reagents). Click again after learning recipes to add the new ones.",
-        nil, nil, nil, true)
-      GameTooltip:Show()
-    end)
-    gb:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    if page.GetFrameLevel then
-      gb:SetFrameStrata(page:GetFrameStrata() or "MEDIUM")
-      gb:SetFrameLevel((page:GetFrameLevel() or 1) + 20)
-    end
-    L.groupButton = gb
-  end
-  -- "Advertise" in Trade chat, left of Make Group (0.48.0).
-  if ns.Advertise then ns.Advertise.HookButton(page, L.groupButton or listButton) end
+  -- Make Group and Advertise moved to the Control Center in 0.50.0 (Kim:
+  -- other addons replace this window and hid them).
   -- Above the page's own art, so it can't hide behind it.
   if page.GetFrameLevel then
     listButton:SetFrameStrata(page:GetFrameStrata() or "MEDIUM")
@@ -921,7 +979,7 @@ function L.PlaceButton(page)
     spots[#spots + 1] = { "BOTTOMLEFT", page, "BOTTOMLEFT", 10, 8 }
     spots[#spots + 1] = { "TOPRIGHT", page, "TOPRIGHT", -40, -30 }
     spots[#spots + 1] = { "TOPRIGHT", host, "BOTTOMRIGHT", -12, -2 }
-    CM.Place.Fit(listButton, host, spots, { name = "Craft List button", also = { L.groupButton, ns.Advertise and ns.Advertise.button } })
+    CM.Place.Fit(listButton, host, spots, { name = "Craft List button" })
   elseif s.listAnchor == "top" then
     -- Fallback spot (/cmp prof button top): top right of the window.
     listButton:SetPoint("TOPRIGHT", page, "TOPRIGHT", -40 + x, -30 + y)
