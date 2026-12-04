@@ -46,6 +46,12 @@ function R.Register()
             if mouse == "RightButton" then ns.CraftList.QueueMenu(button) else ns.GroupPicker.Show() end
           end },
       } },
+      { text = "Guides: profession levelling, vendor to AH",
+        tip = "Step-by-step help: the cheapest way to level a profession, and items to buy at vendors and sell on the auction house.",
+        buttons = {
+          { text = "Guides", width = 90, tip = "Opens the Guides window (/cmp guides).",
+            onClick = function() ns.Guides.Toggle() end },
+        } },
       { text = "Groups for every profession", tip = "A group per profession with Items (what your recipes make) and Materials (their reagents), from the recipes CueTheCashier has read. Click again after learning recipes to add the new ones.",
         buttons = {
           { text = "Update all", width = 90, tip = "Makes or fills up the group of every profession of this character.",

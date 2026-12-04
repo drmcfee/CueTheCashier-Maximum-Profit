@@ -889,6 +889,65 @@ print("  buttons:", lua.eval("_CC3"))
 print("  update all groups:", lua.eval("_CC4"))
 print("0.50 shift-click add (chat closed 1, chat open still 1, item link 2, then 3):", lua.eval("_SH1"), lua.eval("_SH2"), lua.eval("_SH3"))
 check(lua, "0.50 control center, shift-click")
+# 0.51: Guides window, profession levelling, vendor to AH
+lua.execute("""
+  local ns = _MOCK.addons.CueTheCashier_Crafting.ns
+  local API = CueTheCashier.API
+  local out = {}
+  out[#out+1] = 'data ' .. tostring(ns.RecipeData[2152] and ns.RecipeData[2152][3])
+  ns.Char().profs[165] = ns.Char().profs[165] or { name = 'Leatherworking' }
+  ns.Char().profs[165].rank, ns.Char().profs[165].max = 1, 75
+  ns.Char().known[2152] = true
+  ns.settingsUnlearnedBefore = ns.db.settings.guideUnlearned
+  ns.db.settings.guideUnlearned = false
+  local function PlanText(plan)
+    local t = {}
+    for _, st in ipairs(plan.steps) do t[#t+1] = st.from .. '-' .. st.to .. ' ' .. st.count .. 'x' .. st.c.id end
+    for _, g in ipairs(plan.gaps) do t[#t+1] = 'gap ' .. g.from .. '-' .. g.to end
+    return table.concat(t, ',')
+  end
+  out[#out+1] = 'known only: ' .. PlanText(ns.GuideLevel.Plan(165, 1, 75))
+  ns.db.settings.guideUnlearned = true
+  out[#out+1] = 'with trainer: ' .. PlanText(ns.GuideLevel.Plan(165, 1, 75))
+  -- the window, from the Control Center
+  CueTheCashier.API.ShowControlCenter()
+  local f = CueTheCashierControlCenter
+  for _, w in ipairs(_MOCK.allFrames) do
+    if w.__parent == f and w:IsShown() and w.spec and w:GetText() == 'Guides' then w.__scripts.OnClick(w, 'LeftButton') end
+  end
+  f:Hide()
+  local g = CueTheCashierGuidesFrame
+  out[#out+1] = 'window ' .. tostring(g and g:IsShown())
+  ns.db.settings.guideProf = 165
+  ns.Guides.Select('level')
+  local rows = {}
+  for _, r in ipairs(g.rows) do if r:IsShown() and r.line then rows[#rows+1] = (r.line.header or r.line.left or '') .. ' [' .. (r.line.right or '') .. ']' end end
+  _G51ROWS = table.concat(rows, ' // ')
+  -- click a known step: on the Task List
+  wipe(ns.Char().queue)
+  for _, r in ipairs(g.rows) do
+    if r:IsShown() and r.line and (r.line.left or ''):find('^1%-') and not (r.line.left or ''):find('first') then r.line.onClick('LeftButton') break end
+  end
+  out[#out+1] = 'queued 2152: ' .. tostring(ns.Char().queue[2152])
+  wipe(ns.Char().queue)
+  -- vendor to AH
+  local realItems = API.GetVendorItems
+  API.GetVendorItems = function() return { { itemID = 2318, price = 5, vendor = 'Bob, Elwynn (40, 60)', npc = 1 }, { itemID = 2320, price = 1000000, vendor = 'Bob', npc = 1 } } end
+  ns.Guides.Select('flip')
+  local frows = {}
+  for _, r in ipairs(g.rows) do if r:IsShown() and r.line then frows[#frows+1] = (r.line.header or r.line.left or '') .. ' [' .. (r.line.right or '') .. ']' end end
+  _G51FLIP = table.concat(frows, ' // ') .. ' | ' .. tostring(g.totals:GetText())
+  API.GetVendorItems = realItems
+  out[#out+1] = 'api items ' .. type(API.GetVendorItems())
+  g:Hide()
+  ns.db.settings.guideUnlearned = nil
+  ns.db.settings.guideProf = nil
+  _G51 = table.concat(out, ' | ')
+""")
+print("0.51 guides:", lua.eval("_G51"))
+print("  levelling rows:", lua.eval("_G51ROWS"))
+print("  vendor to AH:", lua.eval("_G51FLIP"))
+check(lua, "0.51 guides")
 print("globals added:", leaked(lua))
 
 # ---------- Scenario 5: main window (0.23.0) ----------
@@ -1279,6 +1338,28 @@ lua.execute("""
              { auctionID = 6, itemKey = { itemID = 2318 }, quantity = 9, buyoutAmount = 70, status = 1 } }
 """)
 check(lua, "0.50 anti-bait")
+# 0.51.0: never post (ignore list)
+lua.execute("""
+  _OWNED = {}
+  _POSTS = {}
+  local ns = _MOCK.addons.CueTheCashier_Auctioning.ns
+  ns.PostTab.Ignore(2318)
+  ns.PostTab:Start('post')
+""")
+M.FireEvent("OWNED_AUCTIONS_UPDATED")
+answer_all(lua, M)
+lua.execute("""
+  local ns = _MOCK.addons.CueTheCashier_Auctioning.ns
+  local t = {}
+  for _, r in ipairs(ns.PostTab._rows and ns.PostTab._rows() or {}) do t[#t+1] = r.itemID end
+  _IGN = 'button ' .. tostring(CueTheCashierPostTab.ignoredButton:GetText()) .. ' | info ' .. tostring(CueTheCashierPostTab.info:GetText())
+  ns.PostTab:DoNext(); _MOCK.FireEvent('AUCTION_HOUSE_AUCTION_CREATED', 1)
+  _IGN = _IGN .. ' | posts ' .. table.concat(_POSTS, ', ')
+  ns.PostTab.Unignore(2318)
+  _IGN = _IGN .. ' | after undo ' .. tostring(CueTheCashierPostTab.ignoredButton:GetText()) .. ' ' .. tostring(ns.PostTab.Ignored()[2318])
+""")
+print("0.51 never post (want no 2318 post, Ignored (1), then (0) nil):", lua.eval("_IGN"))
+check(lua, "0.51 never post")
 # Sold rows in the Auctions tab
 lua.execute("""
   local ns = _MOCK.addons.CueTheCashier_Auctioning.ns

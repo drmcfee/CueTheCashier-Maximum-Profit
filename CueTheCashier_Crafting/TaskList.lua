@@ -502,6 +502,8 @@ end
 function SL.Show()
   window = window or Build()
   window:Show()
+  -- Already open behind another window: bring it to the front (0.51.0).
+  window:Raise()
   SL.Refresh()
 end
 

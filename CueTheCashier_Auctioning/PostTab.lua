@@ -22,6 +22,10 @@
 --   ... looks like bait        as set (0.50.0, Kim): post against the next
 --                              price, or don't post. Bait = at most one
 --                              stack and "baitGap" % under the next price.
+-- Never post (0.51.0, Kim): right-click an item in the Post Scan list and
+-- pick "Never post this". Ignored items are left out of every Post Scan,
+-- on all your characters (CueTheCashierDB.settings.postIgnore). The
+-- "Ignored (N)" button lists them; click one there to post it again.
 -- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
@@ -57,6 +61,73 @@ end
 -- ------------------------------------------------------------------
 -- Bags
 -- ------------------------------------------------------------------
+-- Items you never want to post: { [itemID] = true }.
+function PostTab.Ignored()
+  local s = CM.Settings()
+  s.postIgnore = type(s.postIgnore) == "table" and s.postIgnore or {}
+  return s.postIgnore
+end
+
+local function ItemName(id) return (C_Item.GetItemInfo(id)) or (API.GetItemName and API.GetItemName(id)) or ("item " .. id) end
+
+function PostTab.Ignore(itemID)
+  PostTab.Ignored()[itemID] = true
+  -- Off the list now, unless it is being looked up or posted this moment.
+  for i = #state.rows, 1, -1 do
+    local r = state.rows[i]
+    if r.kind == "post" and r.itemID == itemID then
+      if r == state.current or r == state.pending then
+        r.action, r.note = "skip", "never post"
+      else
+        table.remove(state.rows, i)
+      end
+    end
+  end
+  CM.Print(("%s won't be posted any more. The Ignored button on the Post tab lists it."):format(ItemName(itemID)))
+  PostTab:Refresh()
+end
+
+function PostTab.Unignore(itemID)
+  PostTab.Ignored()[itemID] = nil
+  CM.Print(("%s can be posted again (next Post Scan)."):format(ItemName(itemID)))
+  PostTab:Refresh()
+end
+
+local function IgnoredMenu(owner)
+  local ids = {}
+  for id in pairs(PostTab.Ignored()) do ids[#ids + 1] = id end
+  table.sort(ids, function(a, b) return ItemName(a) < ItemName(b) end)
+  if #ids == 0 then
+    CM.Print("No items ignored. Right-click an item in the Post Scan list to never post it.")
+    return
+  end
+  if not (MenuUtil and MenuUtil.CreateContextMenu) then
+    local names = {}
+    for _, id in ipairs(ids) do names[#names + 1] = ItemName(id) end
+    CM.Print("Never posted: " .. table.concat(names, ", ") .. ".")
+    return
+  end
+  MenuUtil.CreateContextMenu(owner, function(_, root)
+    root:CreateTitle("Never posted (click to post again)")
+    for _, id in ipairs(ids) do
+      root:CreateButton(ItemName(id), function() PostTab.Unignore(id) end)
+    end
+  end)
+end
+
+local function RowMenu(row)
+  local r = row.data
+  if not (r and r.kind == "post") then return end
+  if not (MenuUtil and MenuUtil.CreateContextMenu) then
+    PostTab.Ignore(r.itemID)
+    return
+  end
+  MenuUtil.CreateContextMenu(row, function(_, root)
+    root:CreateTitle(r.name or ItemName(r.itemID))
+    root:CreateButton("Never post this", function() PostTab.Ignore(r.itemID) end)
+  end)
+end
+
 local function LastBag() return NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 end
 
 -- { [itemID] = { count, location } } of items that can go on the AH.
@@ -328,9 +399,10 @@ end
 
 local function BuildPostRows()
   local rows = {}
+  local ignored = PostTab.Ignored()
   for itemID, e in pairs(BagItems()) do
     local op, settings = API.GetItemOperation(itemID, "post")
-    if op then
+    if op and not ignored[itemID] then
       local isCommodity = IsCommodity(e.location)
       local S = Enum.ItemCommodityStatus
       if not isCommodity and S and e.location then
@@ -550,6 +622,8 @@ local function InitRow(row, r)
       x = x + col.width
     end
     row:SetScript("OnEnter", function(rw) CM.ShowItemTooltip(rw, { itemID = rw.data.itemID }) end)
+    if row.RegisterForClicks then row:RegisterForClicks("LeftButtonUp", "RightButtonUp") end
+    row:SetScript("OnClick", function(rw, button) if button == "RightButton" then RowMenu(rw) end end)
     row:SetScript("OnLeave", GameTooltip_Hide)
   end
   row.data = r
@@ -575,6 +649,9 @@ function PostTab:Refresh()
     if r.action == "lookup" then looking = looking + 1 end
     if r.action == "post" or r.action == "cancel" then todo = todo + 1 end
   end
+  local nIgnored = 0
+  for _ in pairs(PostTab.Ignored()) do nIgnored = nIgnored + 1 end
+  tab.ignoredButton:SetText(("Ignored (%d)"):format(nIgnored))
   tab.postScan:SetText(state.scanning and state.mode == "post" and "Stop" or "Post Scan")
   tab.cancelScan:SetText(state.scanning and state.mode == "cancel" and "Stop" or "Cancel Scan")
   tab.postScan:SetEnabled(not state.scanning or state.mode == "post")
@@ -620,9 +697,21 @@ function PostTab:Build(parent)
   tab.postScan:SetPoint("RIGHT", tab.cancelScan, "LEFT", -6, 0)
   tab.postScan:SetScript("OnClick", function() PostTab:Start("post") end)
 
+  tab.ignoredButton = CreateFrame("Button", nil, tab, skin.buttonTemplate)
+  tab.ignoredButton:SetSize(100, 22)
+  tab.ignoredButton:SetPoint("RIGHT", tab.postScan, "LEFT", -6, 0)
+  tab.ignoredButton:SetScript("OnClick", function(b) IgnoredMenu(b) end)
+  tab.ignoredButton:SetScript("OnEnter", function(b)
+    GameTooltip:SetOwner(b, "ANCHOR_RIGHT")
+    GameTooltip:AddLine("Never posted", 1, 1, 1)
+    GameTooltip:AddLine("Items Post Scan leaves out. Click to see them; click one to post it again. Right-click an item in the list to add it.", nil, nil, nil, true)
+    GameTooltip:Show()
+  end)
+  tab.ignoredButton:SetScript("OnLeave", GameTooltip_Hide)
+
   tab.info = tab:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   tab.info:SetPoint("TOPLEFT", LEFT + 4, -44)
-  tab.info:SetPoint("RIGHT", tab.postScan, "LEFT", -12, 0)
+  tab.info:SetPoint("RIGHT", tab.ignoredButton, "LEFT", -12, 0)
   tab.info:SetHeight(22)
   tab.info:SetJustifyH("LEFT")
 

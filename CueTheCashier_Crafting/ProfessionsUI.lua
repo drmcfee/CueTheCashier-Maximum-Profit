@@ -298,8 +298,13 @@ function UI.ShowDetails(form, recipeInfo)
   box.rows[3]:SetText(res.profit and ProfitText(res.profit) or (GRAY .. "?|r"))
   ShowRule(res)
   box:Show()
-  CM.Debug(("Recipe %s (%d): cost %s%s, sells %s, profit %s."):format(tostring(res.recipe.name), id,
-    ns.MoneyText(res.cost), res.complete and "" or " (incomplete)", ns.MoneyText(res.net), ns.MoneyText(res.profit)))
+  -- Only when it changes (0.51.0: the window redraws often).
+  local line = ("Recipe %s (%d): cost %s%s, sells %s, profit %s."):format(tostring(res.recipe.name), id,
+    ns.MoneyText(res.cost), res.complete and "" or " (incomplete)", ns.MoneyText(res.net), ns.MoneyText(res.profit))
+  if line ~= ns.UI.lastRecipeLine then
+    ns.UI.lastRecipeLine = line
+    CM.Debug(line)
+  end
 end
 
 -- ------------------------------------------------------------------

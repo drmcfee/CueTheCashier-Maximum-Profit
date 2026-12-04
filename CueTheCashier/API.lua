@@ -89,10 +89,12 @@
 -- Minor 19 (0.50.0): the Control Center: API.RegisterControlSection,
 -- RefreshControlCenter, ShowControlCenter, ToggleControlCenter; posting
 -- operations get bait rules (see Operations.lua).
+-- Minor 20 (0.51.0): API.GetVendorItems() lists the items of every vendor
+-- you have visited, with what you paid there (Travel module).
 -- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 
-local API = { VERSION = 1, MINOR = 19 }
+local API = { VERSION = 1, MINOR = 20 }
 CM.API = API
 CM.API_VERSION = API.VERSION
 
@@ -422,6 +424,15 @@ function API.PinVendor(itemID)
     return
   end
   t.PinVendor(itemID)
+end
+
+-- Every item of every vendor you have visited (minor 20):
+-- { { itemID, price (copper per item you paid, or nil if not seen since
+--     0.51.0), vendor = "Name, Map (x, y)", npc }, ... }. Empty without
+-- the Travel folder.
+function API.GetVendorItems()
+  local t = Travel("vendor items")
+  return t and t.VendorItems and t.VendorItems() or {}
 end
 
 -- Every known vendor into the log and the log window. (minor 18)

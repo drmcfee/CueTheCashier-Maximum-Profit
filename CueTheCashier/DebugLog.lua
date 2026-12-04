@@ -35,8 +35,10 @@ local NOISY = {
   ITEM_KEY_ITEM_INFO_RECEIVED = true, REPLICATE_ITEM_LIST_UPDATE = true, AUCTION_HOUSE_THROTTLED_SYSTEM_READY = true,
   AUCTION_HOUSE_THROTTLED_MESSAGE_SENT = true, AUCTION_HOUSE_THROTTLED_MESSAGE_RESPONSE_RECEIVED = true,
 }
+-- 0.51.0: the merchant and bag watchers too (Kim's log was full of them).
 local function IsNoisyLabel(label)
   return label:find("Search") or label:find("Browse") or label:find("RequestMore")
+    or label == "Vendor count down" or label == "Vendor sell button" or label == "Ledger merchant"
 end
 
 -- Turns any value into readable text, including tables (one level of nesting

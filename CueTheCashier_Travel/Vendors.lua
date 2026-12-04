@@ -47,6 +47,18 @@ local function MapName(map)
   return info and info.name or ("map " .. tostring(map))
 end
 
+-- Price of merchant slot i: copper, bundle size, extended cost (tokens).
+local function MerchantPrice(i)
+  if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
+    local ok, info = pcall(C_MerchantFrame.GetItemInfo, i)
+    if ok and type(info) == "table" then return info.price, info.stackCount, info.hasExtendedCost end
+  end
+  if GetMerchantItemInfo then
+    local _, _, price, bundle, _, _, _, extended = GetMerchantItemInfo(i)
+    return price, bundle, extended
+  end
+end
+
 -- MERCHANT_SHOW: remember this vendor and what it sells.
 function V.Record()
   local id = NpcID(UnitGUID and UnitGUID("npc"))
@@ -63,7 +75,13 @@ function V.Record()
   local n = 0
   for i = 1, GetMerchantNumItems() or 0 do
     local item = GetMerchantItemID and GetMerchantItemID(i)
-    if item then v.items[item] = true; n = n + 1 end
+    if item then
+      -- 0.51.0: what one costs here (copper per item, gold only; items that
+      -- cost tokens or honor stay `true`). For the Guides window's vendor flips.
+      local price, bundle, extended = MerchantPrice(i)
+      v.items[item] = (price and price > 0 and not extended) and (price / math.max(bundle or 1, 1)) or true
+      n = n + 1
+    end
   end
   DB()[id] = v
   CM.Debug(("Vendor %s (%d) at %s %.1f, %.1f: %d items."):format(tostring(v.name), id, MapName(v.map),
@@ -145,5 +163,15 @@ CM.API.RegisterTravel({
     return v and V.Describe(v) or nil
   end,
   PinVendor = V.Pin,
+  VendorItems = function()
+    local out = {}
+    for id, v in pairs(DB()) do
+      local text = V.Describe(v)
+      for item, price in pairs(v.items or {}) do
+        out[#out + 1] = { itemID = item, price = type(price) == "number" and price or nil, vendor = text, npc = id }
+      end
+    end
+    return out
+  end,
   ReportVendors = V.ShowReport,
 })

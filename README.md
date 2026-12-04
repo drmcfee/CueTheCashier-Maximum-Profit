@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Public beta</b> · version 0.50.0 · GPL-3.0 · <code>/cmp</code>
+  <b>Public beta</b> · version 0.51.0 · GPL-3.0 · <code>/cmp</code>
 </p>
 
 ---
@@ -108,6 +108,8 @@ button switches back. Its tabs:
 - **Auctions**: your auctions that are up now. At the bottom: **Sold** (on its way in the mail) and
   **Still up** (what the rest brings if it all sells, after the auction house cut).
 - **Post**: **Post Scan** lists bag items with the price and amount your Posting operations give.
+  Right-click an item there and pick **Never post this** to leave it out for good (the **Ignored**
+  button lists them and lets you undo it).
   **Cancel Scan** lists your auctions that someone undercut. The button at the bottom right posts or
   cancels the top line, one click each. **Anti-bait**: when the cheapest auction is one stack or less and
   far under the next price (50% by default), the Posting operation decides: post against the next price
@@ -148,6 +150,11 @@ them yourself with a recipe any of your characters knows.
   profession, one row per profession with Open, **Advertise** and Group, the last full scan with Scan now,
   and Destroy, Ledger, Settings and Log. **Advertise** posts your profession link to Trade chat,
   "looking for work, your mats, tip 5g". Right-click it to change the text and tip.
+- **Guides** (Control Center > Guides, or `/cmp guides`): the **Profession levelling** guide shows the
+  cheapest way to level a profession up to your current maximum, step by step (click a step to put it on
+  the Task List). Turn on **Also suggest recipes I haven't learned** in Settings > Crafting to include
+  trainer recipes and recipes sold by vendors you have visited. The **Vendor to AH** guide lists items
+  from vendors you have visited that sell for more on the auction house.
 - **Restock**: under a recipe, set **Keep in stock** and **Min profit** to keep that many on hand
   across all your characters.
 - **Craft timer**: when you craft several, the cast bar shows time so far and time for the whole batch.
@@ -253,6 +260,7 @@ you through it and lists every field; `CueTheCashier/SkinDark.lua` is a full exa
 | `/cmp vendor [item]` | Vendor buy and sell price |
 | `/cmp fullscan` | Full auction house scan (auction house must be open) |
 | `/cmp ledger` | Open the ledger |
+| `/cmp guides` | Open the Guides window (profession levelling, vendor to AH) |
 | `/cmp prof` | Professions report (written to the log) |
 | `/cmp prof queue` | Queue crafts from chosen groups |
 | `/cmp prof advert [profession]` | Advertise a profession in Trade chat (for a macro or key) |
@@ -283,6 +291,7 @@ to hear whether it works for you, even if the answer is just "fine". Step-by-ste
 
 | Feature | Since | What to check |
 |---|---|---|
+| [Guides](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#guides-0510) | 0.51.0 | The Guides window: the profession levelling plan and its steps, unlearned recipes, the Vendor to AH list. |
 | [Control Center, Shift-click, anti-bait, still up](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#control-center-shift-click-anti-bait-still-up-0500) | 0.50.0 | The Control Center on minimap right-click, Shift-click a recipe to queue it, bait rules in Posting operations, Still up on the Auctions tab. |
 | [Advanced tab, log, held-back crafts, Travel](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#advanced-tab-log-held-back-crafts-travel-0490) | 0.49.0 | Settings and Advanced tabs, your own one-key key, tooltip question, the saved log, crafts held back until you answer, vendor pins from the new Travel folder. |
 | [Old data warning, Advertise, region pick, deposit](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#old-data-advertise-region-deposit-0480) | 0.48.0 | The Task List bar after an hour, the Advertise button in Trade chat, Region and Server type in Settings, deposits for 2/8/24 hours. |

@@ -146,9 +146,14 @@ function R.Scan()
     char.scanned[line] = { t = time(), total = #ids, known = known }
   end
   R.BuildIndex()
-  CM.Debug(("Recipes read: %s (%s), %d recipes, %d known%s%s."):format(tostring(name), tostring(line), #ids,
+  -- Only when something changed (0.51.0).
+  local text = ("Recipes read: %s (%s), %d recipes, %d known%s%s."):format(tostring(name), tostring(line), #ids,
     known, noFacts > 0 and (", " .. noFacts .. " without a schematic") or "",
-    other and ", someone else's window (not saved as yours)" or ""))
+    other and ", someone else's window (not saved as yours)" or "")
+  if text ~= R.lastReadText then
+    R.lastReadText = text
+    CM.Debug(text)
+  end
   -- Once per session and profession: one recipe raw, to see what Forever gives.
   if first and line and not loggedLine[line] and CM.IsDebug() then
     loggedLine[line] = true

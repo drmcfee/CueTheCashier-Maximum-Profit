@@ -4,8 +4,31 @@ One list per module. Run a module's list when it is new or changed, tick each li
 anything odd together with the debug log: `/cmp debug` first, then `/cmp log`, Pause, Select All,
 Ctrl+C. Chat can't be copied, the log can.
 
-Before every list: install all seven folders, log in, `/cmp status` shows version 0.50.0 and every
+Before every list: install all seven folders, log in, `/cmp status` shows version 0.51.0 and every
 module, and there is no Lua error box.
+
+## Guides (0.51.0)
+
+1. Control Center: the Crafting part has a **Guides** row; the button opens the Guides window (so does
+   `/cmp guides`). Drag it, /reload, it opens there. Escape closes it.
+2. **Levelling** (button at the bottom): your professions at the top with skill / max; the first one
+   that isn't maxed is picked. Click another profession: the plan changes.
+3. The plan: "From-To: N x Recipe" with a cost, and the total in the header. Hover a step: skill range,
+   crafts, cost per craft, orange / yellow / gray levels, reagents. Do the levels match what you see in
+   the profession window (colour of the recipe at your skill)? Please tell me if one is off.
+4. Click a step of a recipe you know: chat "Task List: N x ...", it is on the Task List.
+5. Settings > Crafting: turn on **Guides: also suggest recipes I haven't learned**. The plan now also has
+   trainer recipes ("learn at the trainer first") and recipes from vendors you have visited ("buy the
+   recipe first"; click puts a map pin on that vendor). Is each trainer recipe really at your trainer, at
+   about the skill the step starts at?
+6. Gaps: "no recipe found" where nothing gives skill (or reagents have no price yet).
+7. Level up a point while the window is open: it starts from the new skill.
+8. **Vendor to AH**: open a few vendors first (they now remember their prices), then a full scan. The
+   list shows item, vendor and profit per stack. Click: map pin to the vendor and a chat line with what
+   to buy and the post price. Do the numbers look right?
+9. **Never post**: Post tab, Post Scan, right-click an item: menu "Never post this". It disappears and chat
+   says so; the button next to Post Scan says "Ignored (1)". Post Scan again: it isn't listed. Click
+   Ignored (1), click the item: it can be posted again.
 
 ## Control Center, Shift-click, anti-bait, still up (0.50.0)
 

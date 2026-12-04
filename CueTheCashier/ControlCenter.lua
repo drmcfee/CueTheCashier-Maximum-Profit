@@ -67,7 +67,9 @@ local function Build()
   local elapsed = 0
   f:SetScript("OnUpdate", function(_, dt)
     elapsed = elapsed + dt
-    if elapsed >= 1 then elapsed = 0; C.Refresh() end
+    -- 0.51.0 (Kim: buttons needed two or three clicks): never redraw while
+    -- a mouse button is held, a click in progress would be lost.
+    if elapsed >= 1 and not (IsMouseButtonDown and IsMouseButtonDown()) then elapsed = 0; C.Refresh() end
   end)
   f:SetScript("OnShow", function() C.Refresh() end)
   f:Hide()
@@ -148,7 +150,8 @@ end
 
 function C.Refresh()
   if not (frame and frame:IsShown()) then return end
-  for _, t in pairs(pool) do for _, w in ipairs(t) do w:Hide() end end
+  -- Widgets in use stay shown (0.51.0): hiding and showing a button every
+  -- second dropped clicks that fell on the redraw. Only spare ones hide.
   local y = -(frame.top + 6)
   local nh, nl, nb = 0, 0, 0
   for _, s in ipairs(Sorted()) do
@@ -172,12 +175,16 @@ function C.Refresh()
           nb = nb + 1
           local b = Button(nb)
           b.spec = spec
-          b:SetText(spec.text)
+          if b:GetText() ~= spec.text then b:SetText(spec.text) end
           b:SetWidth(spec.width or 80)
-          b:ClearAllPoints()
-          b:SetPoint("TOPRIGHT", right, y)
-          b:SetEnabled(spec.enabled ~= false)
-          b:Show()
+          if b.atRight ~= right or b.atY ~= y then
+            b:ClearAllPoints()
+            b:SetPoint("TOPRIGHT", right, y)
+            b.atRight, b.atY = right, y
+          end
+          local on = spec.enabled ~= false
+          if b:IsEnabled() ~= on then b:SetEnabled(on) end
+          if not b:IsShown() then b:Show() end
           right = right - (spec.width or 80) - 4
         end
         nl = nl + 1
@@ -193,6 +200,9 @@ function C.Refresh()
       y = y - 6
     end
   end
+  for i = nh + 1, #pool.headers do pool.headers[i]:Hide() end
+  for i = nl + 1, #pool.labels do pool.labels[i]:Hide() end
+  for i = nb + 1, #pool.buttons do pool.buttons[i]:Hide() end
   frame:SetHeight(-y + 10)
 end
 

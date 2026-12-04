@@ -92,7 +92,8 @@ function Module:OnEnable()
   P.CleanOpeners()
   ns.Inventory.Register(self)
 
-  self:RegisterEvent("SKILL_LINES_CHANGED", function() ns.Debounce("Find professions", 1, function() P.Discover("skills changed") end) end)
+  -- 0.51.0: the levelling guide then starts from the new skill.
+  self:RegisterEvent("SKILL_LINES_CHANGED", function() ns.Debounce("Find professions", 1, function() P.Discover("skills changed"); ns.Guides.Changed() end) end)
   self:RegisterEvent("UNIT_SPELLCAST_SUCCEEDED", function(_, _, unit, _, spellID)
     if unit == "player" then
       P.SpellCast(spellID)
@@ -138,7 +139,7 @@ function Module:OnEnable()
     ns.Debounce("Read cooldowns", 0.6, ns.Cooldowns.Scan)
   end)
   self:RegisterEvent("TRADE_SKILL_DATA_SOURCE_CHANGED", function() ns.Debounce("Read recipes", 0.5, R.Scan) end)
-  self:RegisterEvent("NEW_RECIPE_LEARNED", function(_, _, recipeID) R.Learned(recipeID) end)
+  self:RegisterEvent("NEW_RECIPE_LEARNED", function(_, _, recipeID) R.Learned(recipeID); ns.Guides.Changed() end)
   self:RegisterEvent("ADDON_LOADED", function(_, _, addon)
     if addon == "Blizzard_Professions" then UI.Hook() end
   end)
@@ -149,11 +150,12 @@ function Module:OnEnable()
   ns.Debounce("Craft list refresh", 2, ns.CraftList.Refresh)
 
   -- New prices (a scan, or vendor prices learned at a merchant).
-  self:RegisterMessage("CM_PRICES_UPDATED", function() ns.Costs.Changed() end)
+  self:RegisterMessage("CM_PRICES_UPDATED", function() ns.Costs.Changed(); ns.Guides.Changed() end)
   self:RegisterMessage("CM_SHOP_SUPPLY_SEEN", function(_, _, itemID, forSale)
     ns.Safe("Supply seen", function() ns.CraftList.SupplySeen(itemID, forSale) end)
   end)
 
+  self:RegisterCommand("guides", function() ns.Guides.Toggle() end, "/cmp guides")
   self:RegisterCommand("prof", function(_, rest) ns.Command(rest) end, "/cmp prof [tasks [auto]|queue|advert [profession]|restock|top|max %|buy|group|vendors|move x y|button x y]")
   ns.AddSettings()
   ns.InventoryTab.Register()
@@ -178,6 +180,10 @@ function ns.AddSettings()
       tooltip = "At a merchant that gives you a reputation discount, the Task List lists items you can buy there and post on the auction house for at least this much over what you pay, after the cut and deposit.",
       get = function() return ns.Merchant.FlipMarkup() end,
       set = function(v) S().flipMarkup = v; if ns.TaskList then ns.TaskList.Refresh() end end },
+    { type = "toggle", label = "Guides: also suggest recipes I haven't learned",
+      tooltip = "The profession levelling guide also uses trainer recipes, and recipes sold by vendors you have visited. Those steps say where to learn them first.",
+      get = function() return S().guideUnlearned == true end,
+      set = function(v) S().guideUnlearned = v and true or false; if ns.Guides then ns.Guides.Changed() end end },
     { type = "choice", label = "Crafting done: sound",
       tooltip = "Plays when a craft run you started is finished (the whole batch). Picking one plays it. Off = no sound.",
       options = function() return ns.CraftAlert.Options() end,

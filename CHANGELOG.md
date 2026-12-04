@@ -3,6 +3,34 @@
 All notable changes to CueTheCashier: Maximum Profit. Newest first.
 Versions below 1.0 are beta: saved data is kept between versions, but settings and commands can still change.
 
+## 0.51.0
+
+- **Guides** (Kim): a new window with step-by-step help, opened from the Control Center (Crafting >
+  **Guides**) or `/cmp guides`. New guides can be added later without changing the window.
+- **Profession levelling guide**: pick a profession and it shows the cheapest way from your skill to
+  your current maximum, in steps like "54-74: 21 x Embossed Leather Gloves", with the cost. It picks, for
+  every skill point, the recipe with the lowest cost per point: reagents at their cheapest (auction house,
+  vendor or your own craft), less what a vendor pays for the made item, divided by the chance of a
+  skill-up (always while orange, falling from yellow to gray). Click a step to put those crafts on the
+  Task List, where you buy everything. Skill levels come from the game data (new file
+  `RecipeData.lua`, 2,489 recipes).
+- **Also suggest recipes I haven't learned** (Settings > Crafting, off by default): the levelling guide
+  then also uses every trainer recipe, and recipes whose recipe item is sold by a vendor you have visited.
+  Those steps say "learn at the trainer first" or "buy the recipe first" (click: map pin to the vendor).
+- **Vendor to AH guide**: items sold by vendors you have visited that sell for more on the auction
+  house, after the cut, the deposit and your flip markup; slow sellers are left out. Best per stack first.
+  Click a row: map pin to the vendor and the plan in chat. Vendors now remember what they charge you
+  (from your next visit), so this works away from the vendor too.
+
+- **Never post** (Kim): right-click an item in the Post Scan list and pick **Never post this**. It is left
+  out of every Post Scan from then on, on all your characters. The **Ignored (N)** button on the Post tab
+  lists them; click one there to post it again.
+- **Fix: Control Center buttons needed two or three clicks** (Kim): the window redrew itself every second
+  by hiding and showing all its buttons, which dropped a click that fell on a redraw. Buttons now stay
+  put, and it never redraws while a mouse button is held.
+- **Quieter log** (Kim): with debug on, the merchant and bag watchers no longer write "-> nothing" every
+  few seconds, and the profession window's recipe lines are only written when they change.
+
 ## 0.50.0
 
 - **Control Center** (Kim): right-click the minimap button (it used to open the Task List). One small
