@@ -59,6 +59,96 @@ local function MerchantPrice(i)
   end
 end
 
+-- ------------------------------------------------------------------
+-- Vendor recipes (0.52.0, Kim): what a vendor needs before it sells you a
+-- recipe (a reputation standing), saved with the vendor; that part could
+-- be shared later. What this character has (its reputation, and whether
+-- the game let it buy the recipe) is saved per character and stays on
+-- your computer (CueTheCashierTravelDB.chars, never shared).
+-- ------------------------------------------------------------------
+local STANDINGS = { Hated = 1, Hostile = 2, Unfriendly = 3, Neutral = 4, Friendly = 5, Honored = 6, Revered = 7, Exalted = 8 }
+-- The game's own (translated) names too.
+for i = 1, 8 do
+  local label = _G["FACTION_STANDING_LABEL" .. i]
+  if type(label) == "string" then STANDINGS[label] = i end
+end
+V.STANDINGS = STANDINGS
+
+local function CharKey()
+  local key = CM.API.GetServerKey and CM.API.GetServerKey() or "?"
+  return (UnitName("player") or "?") .. " - " .. key
+end
+
+function V.Char()
+  local db = ns.DB()
+  db.chars = type(db.chars) == "table" and db.chars or {}
+  local c = db.chars[CharKey()] or {}
+  c.rep = type(c.rep) == "table" and c.rep or {}
+  c.canBuy = type(c.canBuy) == "table" and c.canBuy or {}
+  db.chars[CharKey()] = c
+  return c
+end
+
+-- This character's standing with every faction it can see: { [name] = 1-8 }.
+function V.ReadReputation()
+  local rep = {}
+  local R = C_Reputation
+  if R and R.GetNumFactions and R.GetFactionDataByIndex then
+    for i = 1, R.GetNumFactions() or 0 do
+      local f = R.GetFactionDataByIndex(i)
+      if type(f) == "table" and f.name and f.reaction and not f.isHeader then rep[f.name] = f.reaction end
+    end
+  elseif GetNumFactions and GetFactionInfo then
+    for i = 1, GetNumFactions() or 0 do
+      local name, _, standing, _, _, _, _, _, isHeader = GetFactionInfo(i)
+      if name and standing and not isHeader then rep[name] = standing end
+    end
+  end
+  if next(rep) then
+    local c = V.Char()
+    for name, s in pairs(rep) do c.rep[name] = s end
+    c.repRead = time()
+  end
+  return rep
+end
+
+-- Is merchant slot i a recipe? And its reputation requirement, from the
+-- item's tooltip ("Requires Thorium Brotherhood - Honored").
+local function IsRecipe(item)
+  if C_Item and C_Item.GetItemInfoInstant then
+    local classID = select(6, C_Item.GetItemInfoInstant(item))
+    return classID == 9
+  end
+  return false
+end
+
+local function Requirement(i)
+  if not (C_TooltipInfo and C_TooltipInfo.GetMerchantItem) then return nil end
+  local ok, data = pcall(C_TooltipInfo.GetMerchantItem, i)
+  if not (ok and type(data) == "table" and data.lines) then return nil end
+  for _, line in ipairs(data.lines) do
+    local text = line.leftText
+    if type(text) == "string" then
+      local faction, standing = text:match("^%a+ (.+) %- (%a+)$")
+      if faction and STANDINGS[standing] and text:find("^Requires") then
+        return { faction = faction, standing = standing, level = STANDINGS[standing] }
+      end
+    end
+  end
+end
+
+local function CanBuy(i)
+  if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
+    local ok, info = pcall(C_MerchantFrame.GetItemInfo, i)
+    if ok and type(info) == "table" and info.isPurchasable ~= nil then return info.isPurchasable and info.isUsable ~= false end
+  end
+  if GetMerchantItemInfo then
+    local _, _, _, _, _, isPurchasable, isUsable = GetMerchantItemInfo(i)
+    if isPurchasable ~= nil then return isPurchasable and isUsable ~= false end
+  end
+  return nil
+end
+
 -- MERCHANT_SHOW: remember this vendor and what it sells.
 function V.Record()
   local id = NpcID(UnitGUID and UnitGUID("npc"))
@@ -72,7 +162,9 @@ function V.Record()
   v.factions[UnitFactionGroup("player") or "?"] = true
   v.seen = time()
   v.items = {}
-  local n = 0
+  local n, recipes = 0, 0
+  local c = V.Char()
+  V.ReadReputation()
   for i = 1, GetMerchantNumItems() or 0 do
     local item = GetMerchantItemID and GetMerchantItemID(i)
     if item then
@@ -81,11 +173,18 @@ function V.Record()
       local price, bundle, extended = MerchantPrice(i)
       v.items[item] = (price and price > 0 and not extended) and (price / math.max(bundle or 1, 1)) or true
       n = n + 1
+      if IsRecipe(item) then
+        v.reqs = v.reqs or {}
+        v.reqs[item] = Requirement(i) or false
+        local can = CanBuy(i)
+        if can ~= nil then c.canBuy[item] = can end
+        recipes = recipes + 1
+      end
     end
   end
   DB()[id] = v
-  CM.Debug(("Vendor %s (%d) at %s %.1f, %.1f: %d items."):format(tostring(v.name), id, MapName(v.map),
-    v.x * 100, v.y * 100, n))
+  CM.Debug(("Vendor %s (%d) at %s %.1f, %.1f: %d items, %d recipes."):format(tostring(v.name), id, MapName(v.map),
+    v.x * 100, v.y * 100, n, recipes))
 end
 
 -- The nearest known vendor selling itemID: same continent first (by
@@ -165,10 +264,27 @@ CM.API.RegisterTravel({
   PinVendor = V.Pin,
   VendorItems = function()
     local out = {}
+    pcall(V.ReadReputation)
+    local c = V.Char()
     for id, v in pairs(DB()) do
       local text = V.Describe(v)
       for item, price in pairs(v.items or {}) do
-        out[#out + 1] = { itemID = item, price = type(price) == "number" and price or nil, vendor = text, npc = id }
+        local e = { itemID = item, price = type(price) == "number" and price or nil, vendor = text, npc = id }
+        -- 0.52.0: recipes say what they need and if this character can buy them.
+        local req = v.reqs and v.reqs[item]
+        if req ~= nil then
+          e.recipe = true
+          e.req = req or nil
+          -- Reputation now wins (it may have gone up since the visit).
+          if req and c.rep[req.faction] then
+            e.canBuy = c.rep[req.faction] >= (req.level or 9)
+          elseif c.canBuy[item] ~= nil then
+            e.canBuy = c.canBuy[item]
+          elseif not req then
+            e.canBuy = true
+          end
+        end
+        out[#out + 1] = e
       end
     end
     return out

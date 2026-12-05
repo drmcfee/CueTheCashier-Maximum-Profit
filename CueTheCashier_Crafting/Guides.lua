@@ -58,7 +58,7 @@ local function Build()
   local list = Sorted()
   for i = #list, 1, -1 do
     local g = list[i]
-    local b = f:AddButton(g.button or g.title, 140, function() G.Select(g.key) end, "Show the " .. g.title .. " guide.")
+    local b = f:AddButton(g.button or g.title, 110, function() G.Select(g.key) end, "Show the " .. g.title .. " guide.")
     f.guideButtons[g.key] = b
   end
   local t = ns.db.settings

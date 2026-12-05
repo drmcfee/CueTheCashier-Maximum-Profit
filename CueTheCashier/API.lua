@@ -91,10 +91,12 @@
 -- operations get bait rules (see Operations.lua).
 -- Minor 20 (0.51.0): API.GetVendorItems() lists the items of every vendor
 -- you have visited, with what you paid there (Travel module).
+-- Minor 21 (0.52.0): GetVendorItems entries of recipes say recipe, req
+-- (reputation needed) and canBuy (for this character).
 -- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 
-local API = { VERSION = 1, MINOR = 20 }
+local API = { VERSION = 1, MINOR = 21 }
 CM.API = API
 CM.API_VERSION = API.VERSION
 
@@ -429,7 +431,9 @@ end
 -- Every item of every vendor you have visited (minor 20):
 -- { { itemID, price (copper per item you paid, or nil if not seen since
 --     0.51.0), vendor = "Name, Map (x, y)", npc }, ... }. Empty without
--- the Travel folder.
+-- the Travel folder. Since 0.52.0 recipes also have recipe = true,
+-- req = { faction, standing, level } (nil: none) and canBuy = true/false
+-- for this character (nil: not known yet).
 function API.GetVendorItems()
   local t = Travel("vendor items")
   return t and t.VendorItems and t.VendorItems() or {}

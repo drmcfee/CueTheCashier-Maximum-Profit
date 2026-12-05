@@ -316,7 +316,15 @@ local function CraftRow(c, parent, depth, profs)
     if can < c.count then tip[#tip + 1] = ("Your bags have reagents for %d of %d."):format(can, c.count) end
   end
   local left
-  if c.forReagent then
+  local crate
+  if c.forReagent and c.makes then
+    for _, x in pairs(ns.CraftList.Crates()) do if x.item == c.makes then crate = x end end
+  end
+  if crate and (c.needed or 0) == 0 then
+    -- Made only for a crate (0.52.0).
+    table.insert(tip, 1, ("For the crate %s (%d)."):format(tostring(crate.name), crate.count or 0))
+    left = ("%s%d x %s %s(for a crate)|r"):format(("  "):rep(depth), c.count, c.name, GRAY)
+  elseif c.forReagent then
     local item = c.makes and Name(c.makes) or c.name
     local users = {}
     for _, p in ipairs(c.usedBy or {}) do users[#users + 1] = p.name end
@@ -375,6 +383,28 @@ local function Lines(sec, crafts)
       local tip = { ("Log in on %s to craft it: the Crafting operation \"%s\" names them."):format(o.x.who, tostring(o.x.op)) }
       if o.x.note then tip[#tip + 1] = o.x.note end
       lines[#lines + 1] = { left = ("%s: %d x %s"):format(o.x.who, o.x.count, Name(o.id)), itemID = o.id, tip = tip }
+    end
+  end
+  -- Crates (0.52.0, Kim): what they ask for is bought or crafted below.
+  local crates = {}
+  for crateID, c in pairs(ns.CraftList.Crates()) do crates[#crates + 1] = { id = crateID, c = c } end
+  table.sort(crates, function(a, b) return tostring(a.c.name) < tostring(b.c.name) end)
+  if #crates > 0 then
+    Header("Crates")
+    for _, x in ipairs(crates) do
+      local have = ns.Inventory.Where(x.c.item).total or 0
+      local haveCrate = ns.Inventory.Where(x.id).total or 0
+      local ready = have >= (x.c.count or 0) and haveCrate > 0
+      lines[#lines + 1] = { left = ("%s: %d x %s %s"):format(tostring(x.c.name), x.c.count or 0, Name(x.c.item),
+          ready and (GREEN .. "ready|r") or (GRAY .. ("(have %d%s)"):format(math.min(have, x.c.count or 0),
+            haveCrate > 0 and ", crate" or ", no crate yet") .. "|r")),
+        itemID = x.id,
+        tip = { "Waylaid Crate: buy the empty crate, fill it with the bundle, turn it in. What it still needs is in the lists below.",
+          "Click: map pin to the turn-in. Right-click: take the crate off the list (after you turn it in)." },
+        onClick = function(button)
+          if button == "RightButton" then ns.CraftList.RemoveCrate(x.id)
+          elseif ns.GuideCrates then ns.GuideCrates.PinTurnIn() end
+        end }
     end
   end
   -- Vendor flip at this merchant (0.46.0).

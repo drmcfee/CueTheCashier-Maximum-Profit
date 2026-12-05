@@ -30,6 +30,34 @@ local function Queue()
   return c.queue
 end
 
+-- Crates on the Task List (0.52.0, Kim): the empty Waylaid Crate and the
+-- bundle it is filled with go on the list like a craft's reagents, so the
+-- Task List buys (or crafts) them.
+-- ns.Char().crates[crateItemID] = { name, item = bundle itemID, count }.
+local function Crates()
+  local c = ns.Char()
+  c.crates = type(c.crates) == "table" and c.crates or {}
+  -- The first 0.52.0 build keyed them by the bundle item, with no item.
+  for id, crate in pairs(c.crates) do
+    if type(crate) ~= "table" or not crate.item then c.crates[id] = nil end
+  end
+  return c.crates
+end
+L.Crates = Crates
+
+function L.AddCrate(crateID, name, item, count)
+  Crates()[crateID] = { name = name, item = item, count = count }
+  CM.Print(("Task List: crate %s, filled with %d x %s."):format(tostring(name), count, ns.Costs.ItemName(item)))
+  L.Refresh()
+end
+
+function L.RemoveCrate(crateID)
+  local c = Crates()[crateID]
+  Crates()[crateID] = nil
+  if c then CM.Print(("Task List: crate %s taken off."):format(tostring(c.name))) end
+  L.Refresh()
+end
+
 local function Money(c) return API.FormatMoney(math.floor((c or 0) + 0.5)) end
 
 local function ProfName(skill)
@@ -176,6 +204,23 @@ function L.Summary()
   end
 
   for id, count in pairs(Queue()) do AddCraft(id, count, false) end
+  -- Crates (0.52.0): the empty crate and its bundle like reagents, at
+  -- their cheapest way.
+  local function CrateNeed(itemID, count, name)
+    local e = need[itemID]
+    if not e then
+      local each, how = ns.Costs.ReagentPrice(itemID)
+      local where = ns.Inventory.Where(itemID)
+      e = { id = itemID, need = 0, crafted = 0, each = each, how = how, have = where.total, where = where }
+      need[itemID] = e
+    end
+    e.need = e.need + count
+    e.crate = name
+  end
+  for crateID, crate in pairs(Crates()) do
+    CrateNeed(crateID, 1, crate.name)
+    CrateNeed(crate.item, crate.count or 0, crate.name)
+  end
   -- Reagents to craft yourself (a few rounds: a crafted reagent can need one too).
   for _ = 1, 4 do
     local changed = false
@@ -775,6 +820,7 @@ end
 -- Task List buttons.
 function L.Clear()
   wipe(Queue())
+  wipe(Crates())
   wipe(Elsewhere())
   wipe(Accepted())
   wipe(Limited())

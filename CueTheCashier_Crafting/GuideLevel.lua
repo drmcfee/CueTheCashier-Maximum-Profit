@@ -92,16 +92,32 @@ function V.CraftCost(id)
   return cost, back, complete
 end
 
+-- Recipe items for sale at vendors you visited that this character can
+-- buy (0.52.0, Kim: gold price, and its reputation requirement met).
+-- { [recipe item] = { vendor, price } }, read once per plan.
+local vendorRecipes
+function V.VendorRecipes()
+  local out = {}
+  for _, e in ipairs(API.GetVendorItems and API.GetVendorItems() or {}) do
+    if e.recipe and e.canBuy == true and e.price then
+      local old = out[e.itemID]
+      if not old or e.price < old.price then out[e.itemID] = { vendor = e.vendor, price = e.price } end
+    end
+  end
+  return out
+end
+
 -- How you get a recipe you don't know: "trainer", "vendor" (and the
--- vendor text) or nil when it can't be suggested.
+-- vendor text and price) or nil when it can't be suggested.
 function V.Source(id)
   local d = Data()[id]
   if not d then return nil end
   local src = d[SOURCE]
   if src == "t" or src == "a" then return "trainer" end
   if src == "i" and d[ITEM] and d[ITEM] > 0 then
-    local where = API.GetNearestVendor and API.GetNearestVendor(d[ITEM])
-    if where then return "vendor", where end
+    vendorRecipes = vendorRecipes or V.VendorRecipes()
+    local v = vendorRecipes[d[ITEM]]
+    if v then return "vendor", v.vendor, v.price end
   end
   return nil
 end
@@ -111,14 +127,15 @@ local function Candidates(line)
   local list = {}
   local known = ns.Char().known
   local unlearned = V.Unlearned()
+  vendorRecipes = nil -- read again: prices, standings
   for id, d in pairs(Data()) do
     if d[SKILL] == line then
       local c
       if known[id] then
         c = { id = id, d = d, known = true, req = 0 }
       elseif unlearned then
-        local how, where = V.Source(id)
-        if how then c = { id = id, d = d, how = how, where = where, req = V.Required(d) } end
+        local how, where, price = V.Source(id)
+        if how then c = { id = id, d = d, how = how, where = where, recipePrice = price, req = V.Required(d) } end
       end
       if c then
         c.cost, c.back, c.complete = V.CraftCost(id)
@@ -166,9 +183,16 @@ function V.Plan(line, from, to)
       if last and last.to == s then last.to = s + 1 else gaps[#gaps + 1] = { from = s, to = s + 1 } end
     end
   end
+  local bought = {}
   for _, st in ipairs(steps) do
     st.count = math.ceil(st.crafts - 0.05)
     st.cost = st.c.net * st.crafts
+    -- A recipe to buy first counts once (0.52.0).
+    if st.c.recipePrice and not bought[st.c.id] then
+      bought[st.c.id] = true
+      st.cost = st.cost + st.c.recipePrice
+      total = total + st.c.recipePrice
+    end
   end
   return { steps = steps, gaps = gaps, total = total }
 end
@@ -231,7 +255,8 @@ local function Lines()
       local name = V.RecipeName(c.id)
       local learn = ""
       if not c.known then
-        learn = c.how == "vendor" and " |cff40c0ff(buy the recipe first)|r" or " |cff40c0ff(learn at the trainer first)|r"
+        learn = c.how == "vendor" and (" |cff40c0ff(buy the recipe first, %s)|r"):format(Money(c.recipePrice))
+          or " |cff40c0ff(learn at the trainer first)|r"
       end
       local tip = { name,
         { "Skill", ("%d to %d"):format(st.from, st.to) },
@@ -244,7 +269,7 @@ local function Lines()
       if c.known then
         tip[#tip + 1] = "Click: put " .. st.count .. " on the Task List."
       elseif c.how == "vendor" then
-        tip[#tip + 1] = "The recipe is sold by " .. tostring(c.where) .. ". Click: map pin to the vendor."
+        tip[#tip + 1] = ("The recipe is sold by %s for %s. Click: map pin to the vendor."):format(tostring(c.where), Money(c.recipePrice))
       else
         tip[#tip + 1] = ("Learned at your trainer (needs about %d skill). Learn it, then click again to put it on the Task List."):format(c.req)
       end

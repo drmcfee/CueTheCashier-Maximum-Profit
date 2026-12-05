@@ -944,6 +944,89 @@ lua.execute("""
   ns.db.settings.guideProf = nil
   _G51 = table.concat(out, ' | ')
 """)
+lua.execute("""
+  local ns = _MOCK.addons.CueTheCashier_Crafting.ns
+  local API = CueTheCashier.API
+  local out = {}
+  -- 0.52: crates guide
+  local g = CueTheCashierGuidesFrame
+  ns.Guides.Show('crates')
+  local rows = {}
+  for i, r in ipairs(g.rows) do if r:IsShown() and r.line and i <= 6 then rows[#rows+1] = (r.line.header or r.line.left or '') .. ' [' .. (r.line.right or '') .. ']' end end
+  out[#out+1] = table.concat(rows, ' // ')
+  -- old 0.52 entries (keyed by the bundle item) are dropped
+  ns.Char().crates = { [2318] = { name = 'Light Leather', count = 14 } }
+  out[#out+1] = 'old entry dropped: ' .. tostring(next(ns.CraftList.Crates()) == nil)
+  -- click the Apprentice Textiles crate: the crate and its bundle on the Task List
+  local row
+  for _, r in ipairs(g.rows) do
+    if r:IsShown() and r.line and (r.line.left or ''):find('Apprentice Textiles') then row = r.line; r.line.onClick('LeftButton'); break end
+  end
+  out[#out+1] = 'row links ' .. tostring(row and row.itemID) .. ': ' .. tostring(row and row.left)
+  local crate = ns.CraftList.Crates()[248684]
+  local e, ec
+  for _, r in ipairs(ns.CraftList.Summary().reagents) do
+    if crate and r.id == crate.item then e = r end
+    if r.id == 248684 then ec = r end
+  end
+  out[#out+1] = 'crate on list: ' .. tostring(crate and crate.item) .. ' x' .. tostring(crate and crate.count) .. ', need ' .. tostring(e and e.need) .. ' buy ' .. tostring(e and e.buy) .. ', crate need ' .. tostring(ec and ec.need)
+  local tl = {}
+  for _, r in ipairs(CueTheCashierTaskListFrame.rows) do if r:IsShown() and r.line then tl[#tl+1] = r.line.header or r.line.left end end
+  out[#out+1] = 'task list: ' .. table.concat(tl, ' / ')
+  ns.CraftList.RemoveCrate(248684)
+  out[#out+1] = 'after remove: ' .. tostring(ns.CraftList.Crates()[248684])
+  -- a crate whose item you craft: the craft goes on the list
+  ns.Char().known[2149] = true
+  ns.CraftList.AddCrate(248703, 'Test Crate', 2302, 4)
+  local cr = {}
+  for _, c in ipairs(ns.CraftList.Summary().crafts) do cr[#cr+1] = c.id .. 'x' .. c.count .. (c.forReagent and 'r' or '') end
+  local tl2 = {}
+  for _, r in ipairs(CueTheCashierTaskListFrame.rows) do if r:IsShown() and r.line then tl2[#tl2+1] = r.line.header or r.line.left end end
+  out[#out+1] = 'boots crate crafts: ' .. table.concat(cr, ',') .. ' | ' .. table.concat(tl2, ' / ')
+  ns.CraftList.RemoveCrate(248703)
+  CueTheCashierTaskListFrame:Hide()
+  -- 0.52: vendor recipe the character can buy
+  local realItems = API.GetVendorItems
+  API.GetVendorItems = function() return {
+    { itemID = 7288, price = 500, vendor = 'Rep Vendor', npc = 2, recipe = true, req = { faction = 'X', standing = 'Honored', level = 6 }, canBuy = false },
+    { itemID = 7288, price = 650, vendor = 'Open Vendor', npc = 3, recipe = true, canBuy = true } } end
+  ns.GuideLevel.Plan(165, 1, 2) -- reads the vendors again
+  local src, where, price = ns.GuideLevel.Source(9064)
+  out[#out+1] = 'rugged pants source: ' .. tostring(src) .. ' ' .. tostring(where) .. ' ' .. tostring(price)
+  API.GetVendorItems = function() return { { itemID = 7288, price = 500, vendor = 'Rep Vendor', npc = 2, recipe = true, canBuy = false } } end
+  ns.GuideLevel.Plan(165, 1, 2) -- clears the cache
+  out[#out+1] = 'when it cannot buy: ' .. tostring((ns.GuideLevel.Source(9064)))
+  API.GetVendorItems = realItems
+  g:Hide()
+  _G52 = table.concat(out, ' | ')
+""")
+print("0.52 crates + vendor recipes:", lua.eval("_G52"))
+lua.execute("""
+  local API = CueTheCashier.API
+  API.GetVendorItems() -- loads Travel
+  local tns = _MOCK.addons.CueTheCashier_Travel.ns
+  local saved = { GetMerchantNumItems, GetMerchantItemID, C_TooltipInfo, C_MerchantFrame, C_Reputation, UnitGUID }
+  GetMerchantNumItems = function() return 2 end
+  GetMerchantItemID = function(i) return ({ 7288, 2320 })[i] end
+  C_MerchantFrame = { GetItemInfo = function(i) return ({ { price = 500, stackCount = 1, isPurchasable = false, isUsable = true },
+    { price = 10, stackCount = 1, isPurchasable = true, isUsable = true } })[i] end }
+  C_TooltipInfo = { GetMerchantItem = function(i) if i == 1 then return { lines = { { leftText = 'Pattern: Rugged Leather Pants' }, { leftText = 'Requires Thorium Brotherhood - Honored' } } } end return { lines = {} } end }
+  C_Reputation = { GetNumFactions = function() return 1 end, GetFactionDataByIndex = function() return { name = 'Thorium Brotherhood', reaction = 5 } end }
+  UnitGUID = function() return 'Creature-0-1-2-3-4242-0000' end
+  local gii = C_Item.GetItemInfoInstant
+  C_Item.GetItemInfoInstant = function(id) if id == 7288 then return id, 'Recipe', 'Leatherworking', '', 0, 9, 1 end return id, 'Trade Goods', '', '', 0, 7, 0 end
+  local ok, err = pcall(tns.Vendors.Record)
+  local e
+  for _, x in ipairs(API.GetVendorItems()) do if x.itemID == 7288 and x.npc == 4242 then e = x end end
+  _G52R = tostring(ok) .. ' ' .. tostring(err) .. ' | recipe ' .. tostring(e and e.recipe) .. ' req ' .. tostring(e and e.req and (e.req.faction .. ' ' .. e.req.standing)) .. ' canBuy ' .. tostring(e and e.canBuy)
+  C_Reputation.GetFactionDataByIndex = function() return { name = 'Thorium Brotherhood', reaction = 6 } end
+  for _, x in ipairs(API.GetVendorItems()) do if x.itemID == 7288 and x.npc == 4242 then e = x end end
+  _G52R = _G52R .. ' | at Honored: ' .. tostring(e and e.canBuy)
+  GetMerchantNumItems, GetMerchantItemID, C_TooltipInfo, C_MerchantFrame, C_Reputation, UnitGUID = unpack(saved)
+  C_Item.GetItemInfoInstant = gii
+""")
+print("0.52 vendor recipe record (want true nil | recipe true req Thorium Brotherhood Honored canBuy false | at Honored: true):", lua.eval("_G52R"))
+check(lua, "0.52 crates, vendor recipes")
 print("0.51 guides:", lua.eval("_G51"))
 print("  levelling rows:", lua.eval("_G51ROWS"))
 print("  vendor to AH:", lua.eval("_G51FLIP"))

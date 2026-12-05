@@ -3,6 +3,23 @@
 All notable changes to CueTheCashier: Maximum Profit. Newest first.
 Versions below 1.0 are beta: saved data is kept between versions, but settings and commands can still change.
 
+## 0.52.0
+
+- **Cheapest crates** (Kim): a new guide in the Guides window (**Crates** button). All 30 Waylaid Crates
+  (Apprentice, Journeyman, Expert, Artisan) with what one costs you now: the empty crate from the auction
+  house plus the cheapest bundle to fill it (what you still need, bags and bank count, at the cheapest way
+  to get it: auction house, vendor or your own craft), cheapest first, next to about what the crate pays.
+  Hover a crate for every bundle it takes and what each costs. Click a crate: the crate and its cheapest
+  bundle go on the Task List (a "Crates" part at the top), and the Task List lists what to buy or craft,
+  like a craft's reagents. Right-click a crate (in the guide, or click it on the Task List): map pin to the
+  Supply Officer (Marcy Baker or Dokimi). Right-click it on the Task List after you turn it in to take it off.
+- **Vendor recipes** (Kim): at a merchant, CueTheCashier now remembers which recipes it sells, their gold
+  price and the reputation they need ("Requires Thorium Brotherhood - Honored"). Your own reputation and
+  what the game lets each character buy stay on your computer only. The levelling guide (with "Also suggest
+  recipes I haven't learned") only suggests a vendor recipe this character can buy now, shows its price
+  ("buy the recipe first, 6s 50c") and counts it in the total. Visit the vendors again once so they are
+  read the new way.
+
 ## 0.51.0
 
 - **Guides** (Kim): a new window with step-by-step help, opened from the Control Center (Crafting >

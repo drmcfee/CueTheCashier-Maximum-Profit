@@ -4,8 +4,27 @@ One list per module. Run a module's list when it is new or changed, tick each li
 anything odd together with the debug log: `/cmp debug` first, then `/cmp log`, Pause, Select All,
 Ctrl+C. Chat can't be copied, the log can.
 
-Before every list: install all seven folders, log in, `/cmp status` shows version 0.51.0 and every
+Before every list: install all seven folders, log in, `/cmp status` shows version 0.52.0 and every
 module, and there is no Lua error box.
+
+## Crates, vendor recipes (0.52.0)
+
+1. Guides window (Control Center > Guides): a **Crates** button. The top line names your Supply Officer.
+2. Four tiers (Apprentice, Journeyman, Expert, Artisan), each with "pays about ...". Each crate:
+   "Artisan Ore - 20 Thorium Ore" (its cheapest bundle) and what crate + bundle cost now, cheapest first;
+   crates without a price yet at the bottom with "?". Scan the auction house first so the crates have a
+   price. Hovering a crate row shows the real Waylaid Crate item.
+3. Hover: the empty crate's price, every bundle it takes (cheapest first, "(have N)", "ready"), cost to
+   fill, pays, gold left over. Does the bundle list match the crate's own tooltip?
+4. Click a crate: chat "Task List: crate ..., filled with ...", the Task List opens with a "Crates" part
+   at the top ("(have N, no crate yet)" or "ready"). The empty crate and the bundle are in the Auction
+   House / Vendor lists (and the Shopping tab), or the bundle as a craft "(for a crate)" if you craft it. Click the crate there: map pin. Right-click: off.
+5. Right-click a crate: map pin on Marcy Baker (Alliance) or Dokimi (Horde). Is the spot right?
+6. **Vendor recipes**: visit a vendor that sells recipes (one with a reputation requirement if you can).
+   `/cmp log` (debug on): "Vendor ...: N items, M recipes."
+7. Settings > Crafting: "Guides: also suggest recipes I haven't learned" on. Levelling: a recipe from that
+   vendor shows "(buy the recipe first, price)" only if this character can buy it. One that needs more
+   reputation than you have must not show up. Its price is in the step's cost and the total.
 
 ## Guides (0.51.0)
 
