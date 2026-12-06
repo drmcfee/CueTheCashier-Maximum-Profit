@@ -47,15 +47,18 @@ local function MapName(map)
   return info and info.name or ("map " .. tostring(map))
 end
 
--- Price of merchant slot i: copper, bundle size, extended cost (tokens).
+-- Price of merchant slot i: copper, bundle size, extended cost (tokens),
+-- limited stock (0.54.0: the vendor has only a few, then runs out).
 local function MerchantPrice(i)
   if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
     local ok, info = pcall(C_MerchantFrame.GetItemInfo, i)
-    if ok and type(info) == "table" then return info.price, info.stackCount, info.hasExtendedCost end
+    if ok and type(info) == "table" then
+      return info.price, info.stackCount, info.hasExtendedCost, type(info.numAvailable) == "number" and info.numAvailable >= 0
+    end
   end
   if GetMerchantItemInfo then
-    local _, _, price, bundle, _, _, _, extended = GetMerchantItemInfo(i)
-    return price, bundle, extended
+    local _, _, price, bundle, available, _, _, extended = GetMerchantItemInfo(i)
+    return price, bundle, extended, type(available) == "number" and available >= 0
   end
 end
 
@@ -170,10 +173,15 @@ function V.Record()
     if item then
       -- 0.51.0: what one costs here (copper per item, gold only; items that
       -- cost tokens or honor stay `true`). For the Guides window's vendor flips.
-      local price, bundle, extended = MerchantPrice(i)
-      v.items[item] = (price and price > 0 and not extended) and (price / math.max(bundle or 1, 1)) or true
-      n = n + 1
-      if IsRecipe(item) then
+      local price, bundle, extended, limited = MerchantPrice(i)
+      local recipe = IsRecipe(item)
+      -- 0.54.0: limited stock is not a place to buy from (no pin, no flip),
+      -- except recipes, which are often limited.
+      if not limited or recipe then
+        v.items[item] = (price and price > 0 and not extended) and (price / math.max(bundle or 1, 1)) or true
+        n = n + 1
+      end
+      if recipe then
         v.reqs = v.reqs or {}
         v.reqs[item] = Requirement(i) or false
         local can = CanBuy(i)

@@ -1,6 +1,6 @@
 -- CueTheCashier: round minimap button in the default WoW style, with
--- the CueTheCashier cash register icon. Left-click opens the CueTheCashier main
--- window (MainWindow.lua), right-click the Control Center (0.50.0). Modules add lines
+-- the CueTheCashier cash register icon. Click opens the Control Center, right-click the Ledger (0.54.0;
+-- before: main window and Control Center). Modules add lines
 -- to its tooltip through the CM_MINIMAP_TOOLTIP message. Drag it around
 -- the edge of the minimap; the spot is saved.
 -- /cmp minimap hides or shows it.
@@ -34,7 +34,7 @@ local function ShowTooltip(self)
   -- The Accounting module adds today's spent / received / profit here.
   CM.SendMessage("CM_MINIMAP_TOOLTIP", GameTooltip)
   GameTooltip:AddLine(" ")
-  GameTooltip:AddLine("Click: CueTheCashier window. Right-click: Control Center. Drag to move.", 0.6, 0.6, 0.6)
+  GameTooltip:AddLine("Click: Control Center. Right-click: Ledger. Drag to move.", 0.6, 0.6, 0.6)
   GameTooltip:Show()
 end
 
@@ -62,10 +62,12 @@ local function Build()
   border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
 
   button:SetScript("OnClick", function(_, b)
+    -- 0.54.0: click = Control Center (the main window is one button away
+    -- there, or /cmp), right-click = Ledger.
     if b == "RightButton" then
-      CM.ControlCenter.Toggle() -- 0.50.0: was the Task List
+      CM.RunCommand("ledger", "")
     else
-      CM.Try("Main window", CM.MainWindow.Toggle, CM.MainWindow)
+      CM.ControlCenter.Toggle()
     end
   end)
   button:SetScript("OnDragStart", function(b) b:SetScript("OnUpdate", OnDragUpdate) end)

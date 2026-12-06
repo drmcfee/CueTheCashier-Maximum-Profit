@@ -1,6 +1,6 @@
 -- CueTheCashier: the Control Center (0.50.0).
 --
--- Right-click the minimap button: one small window with the everyday
+-- Click the minimap button (right-click before 0.54.0): one small window with the everyday
 -- tools, so nothing has to live in the profession window (other addons
 -- replace or hide that window). It is a list of sections; each section is
 -- a list of rows, and a row is a line of text with buttons on the right.

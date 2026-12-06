@@ -280,10 +280,24 @@ lua.execute("""
   C_Item.GetItemInfo = function(id) if id == 7777 then return 'New Reagent', nil, 1, 10, 1, 'Trade', 'x', 20, '', 1, 1, 7, 0, 0, 0, 0, true end return gi(id) end
   function GetMerchantNumItems() return 1 end
   function GetMerchantItemID() return 7777 end
-  function GetMerchantItemInfo() return 'New Reagent', 0, 25, 1, 5, true, false, false end
+  function GetMerchantItemInfo() return 'New Reagent', 0, 25, 1, -1, true, false, false end
 """)
 M.FireEvent("MERCHANT_SHOW"); M.RunTimers(2)
 print("learned vendor reagent 7777:", lua.eval("CueTheCashier.API.GetPrice(7777, 'vendor.buy')"))
+# 0.54.0: limited stock (raw fish a vendor has a few of) is not a vendor item,
+# and old entries saved as just true are no longer trusted.
+lua.execute("""
+  CueTheCashierDB.vendorSold[6303] = true
+  _V1 = CueTheCashier.API.GetPrice(6303, 'vendor.buy')
+  function GetMerchantNumItems() return 2 end
+  function GetMerchantItemID(i) return ({ 6303, 7777 })[i] end
+  function GetMerchantItemInfo(i) if i == 1 then return 'Raw Slitherskin Mackerel', 0, 20, 1, 3, true, false, false end
+    return 'New Reagent', 0, 25, 1, -1, true, false, false end
+""")
+M.FireEvent("MERCHANT_SHOW"); M.RunTimers(2)
+print("0.54 limited fish: old true ->", lua.eval("_V1"), "| after limited merchant ->",
+      lua.eval("CueTheCashier.API.GetPrice(6303, 'vendor.buy')"), lua.eval("CueTheCashierDB.vendorSold[6303]"),
+      "| unlimited reagent still", lua.eval("CueTheCashier.API.GetPrice(7777, 'vendor.buy')"))
 check(lua, "merchant reagent")
 slash(lua, "debug"); M.FireEvent("TRADE_SKILL_SHOW"); M.RunTimers(3)
 lua.execute("ProfessionsFrame.CraftingPage.SchematicForm:Init({ recipeID = 104 })")
@@ -592,8 +606,8 @@ M.FireEvent("ADDON_LOADED", "Blizzard_GameMenuEsc")
 lua.execute("ToggleGameMenu()")
 print("escape opens game menu:", lua.eval("_MENU"))
 print("escape closes it:", lua.eval("not CueTheCashierTaskListFrame:IsShown()"))
-lua.execute("CueTheCashierTaskListFrame:Hide(); CueTheCashierMinimapButton.__scripts.OnClick(CueTheCashierMinimapButton, 'RightButton')")
-print("minimap right-click opens the Control Center (0.50):", lua.eval("CueTheCashierControlCenter:IsShown()"))
+lua.execute("CueTheCashierTaskListFrame:Hide(); CueTheCashierMinimapButton.__scripts.OnClick(CueTheCashierMinimapButton, 'LeftButton')")
+print("minimap click opens the Control Center (0.54):", lua.eval("CueTheCashierControlCenter:IsShown()"))
 lua.execute("CueTheCashierControlCenter:Hide()")
 print("not in UISpecialFrames:", lua.eval("(function() for _, n in ipairs(UISpecialFrames) do if n:find('List') or n:find('CraftTrade') then return false end end return true end)()"))
 lua.execute("CueTheCashierTaskListFrame:Hide()")
@@ -846,7 +860,7 @@ check(lua, "prof make group")
 lua.execute("""
   local ns = _MOCK.addons.CueTheCashier_Crafting.ns
   _CC0 = tostring(CueTheCashierControlCenter and CueTheCashierControlCenter:IsShown())
-  CueTheCashierMinimapButton.__scripts.OnClick(CueTheCashierMinimapButton, 'RightButton')
+  CueTheCashierMinimapButton.__scripts.OnClick(CueTheCashierMinimapButton, 'LeftButton')
   local f = CueTheCashierControlCenter
   _CC1 = _CC0 .. ' -> ' .. tostring(f and f:IsShown())
   local texts, btns = {}, {}
@@ -1073,6 +1087,77 @@ lua.execute("""
 """)
 print("0.53 what to craft:", lua.eval("_G53"))
 check(lua, "0.53 what to craft")
+lua.execute("""
+  local ns = _MOCK.addons.CueTheCashier_Accounting.ns
+  local L = ns.Ledger
+  local out = {}
+  local realC, realMoney = C_Container, GetMoney
+  local bags = { [0] = {}, [5] = {} }
+  C_Container = { GetContainerNumSlots = function(b) return bags[b] and 4 or 0 end,
+    GetContainerItemInfo = function(b, s) local x = bags[b] and bags[b][s]; if x then return { itemID = x[1], stackCount = x[2], hyperlink = '[' .. x[3] .. ']' } end end }
+  _MONEY = 100000
+  GetMoney = function() return _MONEY end
+  local function Bought() local d = L.Data and L:Data() or nil; return d end
+  local function Count(id)
+    local n = 0
+    for _, e in ipairs(L:Data().bought) do if e.id == id and e.source == 'Vendor' then n = n + e.qty end end
+    return n
+  end
+  L.StartMerchant()
+  -- items arrive first (into the reagent bag), gold a second later
+  bags[5][1] = { 2321, 5, 'Fine Thread' }
+  out[#out+1] = 'half wait ' .. tostring(L:MerchantChanged())
+  _MONEY = 99500
+  L:MerchantChanged()
+  out[#out+1] = 'thread bought ' .. Count(2321)
+  -- gold first, right after a buy click, then the items
+  L.BuyClicked()
+  _MONEY = 99000
+  out[#out+1] = 'gold first waits ' .. tostring(L:MerchantChanged())
+  bags[0][1] = { 2320, 2, 'Coarse Thread' }
+  L:MerchantChanged()
+  out[#out+1] = 'coarse bought ' .. Count(2320)
+  -- two items at once share the gold
+  bags[0][2] = { 4291, 1, 'Silken Thread' }; bags[0][3] = { 2324, 1, 'Bleach' }
+  _MONEY = 98000
+  L:MerchantChanged()
+  out[#out+1] = 'two at once ' .. Count(4291) .. '+' .. Count(2324)
+  C_Container, GetMoney = realC, realMoney
+  L.MerchantClosed()
+  _GLED = table.concat(out, ' | ')
+""")
+print("0.54 vendor buys in ledger:", lua.eval("_GLED"))
+check(lua, "0.54 vendor buys")
+lua.execute("""
+  local P = CueTheCashier.Posted
+  local API = CueTheCashier.API
+  local out = {}
+  -- two posts of the same item, different counts and prices
+  local a = P.Add(2318, 10, 50, 1)
+  local b = P.Add(2318, 5, 60, 2)
+  local c = P.Add(4306, 1, 900, 1)
+  out[#out+1] = 'open ' .. #P.Open()
+  -- a sale mail for 5 at 60 each closes the second one, not the oldest
+  local e = API.PostedSold(2318, 'Light Leather', 5, 300, 15)
+  out[#out+1] = 'sold #' .. tostring(e and e.id == b) .. ' money ' .. tostring(e and e.money)
+  -- part of the 10-stack sold (commodity): the rest stays out
+  e = API.PostedSold(2318, 'Light Leather', 4, 200, 10)
+  out[#out+1] = 'part sold, left ' .. tostring(CueTheCashierDB.posted[CueTheCashier:GetAuctionKey()].list[a].qty)
+  -- expired mail by name only
+  e = API.PostedReturned(nil, P.Open()[2].name, 1, 'expired')
+  out[#out+1] = 'expired ' .. tostring(e and e.state)
+  -- a sale with no post of ours: nothing closed, no error
+  out[#out+1] = 'unknown sale ' .. tostring(API.PostedSold(9999, 'Nothing', 1, 10, 0))
+  -- old entries: past their time + 31 days with no mail -> lost
+  P.Open()[1].t = time() - 40 * 86400
+  P.Tidy()
+  local st = P.Stats(30)
+  out[#out+1] = ('stats sold %d expired %d lost %d open %d'):format(st.sold, st.expired, st.lost, #P.Open())
+  CueTheCashier.RunCommand('posted', '')
+  _GPOST = table.concat(out, ' | ')
+""")
+print("0.54 posted auctions:", lua.eval("_GPOST"))
+check(lua, "0.54 posted auctions")
 print("0.51 guides:", lua.eval("_G51"))
 print("  levelling rows:", lua.eval("_G51ROWS"))
 print("  vendor to AH:", lua.eval("_G51FLIP"))
@@ -1134,8 +1219,8 @@ print("minimap hidden:", lua.eval("CueTheCashierDB.settings.hideMinimapButton"),
       "| craft cost off:", lua.eval("CueTheCashierCraftingDB.settings.tooltipCraftCost"))
 check(lua, "settings changes")
 slash(lua, "settings"); print("/cm settings while on settings closes:", lua.eval("CueTheCashierMainFrame:IsShown()"))
-lua.execute("CueTheCashierMinimapButton.__scripts.OnClick(CueTheCashierMinimapButton, 'LeftButton')")
-print("minimap click opens on last tab:", lua.eval("CueTheCashierMainFrame:IsShown()"), lua.eval("CueTheCashier.MainWindow:Current()"))
+lua.execute("CueTheCashierMinimapButton.__scripts.OnClick(CueTheCashierMinimapButton, 'RightButton')")
+print("minimap right-click opens the Ledger (0.54):", lua.eval("CueTheCashierMainFrame:IsShown()"), lua.eval("CueTheCashier.MainWindow:Current()"))
 lua.execute("ToggleGameMenu = ToggleGameMenu or function() end")
 M.FireEvent("ADDON_LOADED", "Blizzard_GameMenu")
 lua.execute("ToggleGameMenu()")

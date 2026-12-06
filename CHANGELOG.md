@@ -3,6 +3,37 @@
 All notable changes to CueTheCashier: Maximum Profit. Newest first.
 Versions below 1.0 are beta: saved data is kept between versions, but settings and commands can still change.
 
+## 0.54.0
+
+- **Minimap button swapped**: click opens the Control Center, right-click opens the Ledger. The main
+  window is still `/cmp`, or Settings in the Control Center.
+- **Every auction tracked until its mail comes**: each post you make gets its own saved entry (number,
+  item, count, price, when, how long). A sale mail closes the open entry that fits it best (same item,
+  then the same count, then the closest price, oldest first) as sold, and the sale goes into the Ledger
+  as before; an expired or cancelled mail closes it as returned. An auction past its time with no mail
+  yet stays open ("waiting for mail") until the mail comes, so nothing just vanishes. `/cmp posted` shows
+  what is still out, and the last 30 days: sold, expired, cancelled and how long things took to sell.
+  New saved table; the Ledger's old data is not touched. API minor 22: PostedSold, PostedReturned,
+  GetOpenPosts, GetPostStats.
+- Fix: vendor purchases were sometimes missing from the Ledger. Three causes: items that went into the
+  reagent bag weren't seen; when the gold and the items arrived more than a moment apart, the buy was
+  lost (and the gold could even show up as a repair); and buying several different items quickly
+  recorded none of them. Now every bag counts, a buy waits up to a few seconds for its other half, and
+  several items bought together share the gold by their vendor prices.
+- Fix: the Task List could send you to a vendor for things no vendor really sells, such as raw fish.
+  Any item once seen in a merchant's window counted as sold by vendors for good, even when that
+  merchant only had a few in limited stock. Now limited-stock items don't count (no Vendor row, no map
+  pin, no vendor flip; vendor recipes still do), and the addon remembers which vendor sells each item.
+  Items learned by older versions are checked again: they count once you see a vendor that always
+  sells them. Until then, items not on the built-in list (thread, dye and the like are on it) show
+  under the auction house.
+- Fix: picking an alt from the Send Mail arrow put only the first name in the To: box. The surname was
+  never saved (a coding slip kept only the first part of the character's name). Now the full name is
+  saved, and alts saved with only a first name get their surname the next time you log in on them.
+  Until then they show grey ("log in once") and can't be picked, since a first name alone can reach
+  someone else. A first name typed in a Mailing operation's "Send to character" is also sent as that
+  alt's full name when it is known.
+
 ## 0.53.0
 
 - **What to craft**: a new guide in the Guides window, first in the row. Craft suggestions from

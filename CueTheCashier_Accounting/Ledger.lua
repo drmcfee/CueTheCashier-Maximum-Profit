@@ -299,6 +299,7 @@ function Ledger:ScanMail()
         if invoiceType == "seller" then
           self:AddSold(id, itemName, count, bid - (consignment or 0), "AH")
           if API.LotSold then CM.Try("Lot sold", API.LotSold, id, count) end -- 0.46.1
+          if API.PostedSold then CM.Try("Posted sold", API.PostedSold, id, itemName, count, bid, consignment) end -- 0.54.0
           if consignment and consignment > 0 then
             self:AddOther("AH cut", -consignment, ("%d x %s"):format(count, itemName))
           end
@@ -331,6 +332,7 @@ function Ledger:ScanMail()
           Add(d.other, line)
           -- 0.46.1: those units are back, one more failed try when expired.
           if API.LotReturned and itemID then CM.Try("Lot returned", API.LotReturned, itemID, n, kind == "expired") end
+          if API.PostedReturned then CM.Try("Posted returned", API.PostedReturned, itemID, name, n, kind) end -- 0.54.0
         end
       end
     end
@@ -346,10 +348,24 @@ end
 -- items gone + more gold = sold, items added + less gold = bought.
 -- ------------------------------------------------------------------
 local atMerchant, lastBags, lastMoney = false, nil, 0
+-- 0.54.0: a buy whose gold and items haven't both arrived yet waits a bit
+-- (Forever sends them apart, sometimes over a second); BuyMerchantItem
+-- tells us a buy is on its way, so a gold drop alone is not a repair.
+local waits, lastBuyAt = 0, 0
+local MAX_WAITS = 6
+
+-- Every bag the character carries, the reagent bag too (0.54.0: buys that
+-- went into the reagent bag were not seen when the client has no
+-- NUM_TOTAL_EQUIPPED_BAG_SLOTS).
+local function LastBag()
+  local n = NUM_TOTAL_EQUIPPED_BAG_SLOTS or 0
+  local r = Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag
+  return math.max(n, r or 0, NUM_BAG_SLOTS or 4, 5)
+end
 
 local function BagCounts()
   local counts, names = {}, {}
-  for bag = 0, (NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4) do
+  for bag = 0, LastBag() do
     for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
       local info = C_Container.GetContainerItemInfo(bag, slot)
       if info and info.itemID then
@@ -361,8 +377,17 @@ local function BagCounts()
   return counts, names
 end
 
+function Ledger.BuyClicked()
+  lastBuyAt = GetTime and GetTime() or 0
+end
+
+local function BuyRecent()
+  return GetTime and (GetTime() - lastBuyAt) < 5 or false
+end
+
+-- Returns true when it should look again a moment later (half a change).
 function Ledger:MerchantChanged()
-  if not atMerchant or not lastBags then return end
+  if not lastBags then return false end
   local counts, names = BagCounts()
   local money = GetMoney()
   local diff = money - lastMoney
@@ -375,6 +400,19 @@ function Ledger:MerchantChanged()
     local before = lastBags.counts[id] or 0
     if n > before then added[#added + 1] = { id = id, qty = n - before, name = names[id] } end
   end
+  if diff == 0 and #gone == 0 and #added == 0 then return false end
+  -- Half a change: items in but no gold yet, or gold gone right after a buy
+  -- but no items yet. Wait for the other half (up to about 6 seconds).
+  local half = (diff == 0 and #added > 0 and #gone == 0)
+    or (diff < 0 and #added == 0 and #gone == 0 and BuyRecent())
+  if half and atMerchant and waits < MAX_WAITS then
+    waits = waits + 1
+    return true
+  end
+  if half then
+    CM.Debug(("Ledger: merchant change left half done (gold %d, %d items in)."):format(diff, #added))
+  end
+  waits = 0
   if diff > 0 and #gone > 0 then
     -- Sold. One item: the gold change is its exact price; several (Sell
     -- All Junk): each at its vendor price.
@@ -382,38 +420,58 @@ function Ledger:MerchantChanged()
       local money = #gone == 1 and diff or (API.GetVendorSellPrice(g.id) or 0) * g.qty
       self:AddSold(g.id, g.name or ItemNameOf(g.id), g.qty, money, "Vendor")
     end
-  elseif diff < 0 and #added == 1 then
-    local a = added[1]
-    self:AddBought(a.id, a.name or ItemNameOf(a.id), a.qty, -diff, "Vendor")
+  elseif diff < 0 and #added > 0 then
+    -- Bought. Several items at once (quick clicks): the gold is shared by
+    -- their vendor prices (0.54.0; before, those were not recorded).
+    local weights, total = {}, 0
+    for i, x in ipairs(added) do
+      local w = (API.GetVendorBuyPrice and API.GetVendorBuyPrice(x.id) or 0) * x.qty
+      weights[i] = w
+      total = total + w
+    end
+    local left = -diff
+    for i, x in ipairs(added) do
+      local share = i == #added and left
+        or math.floor((total > 0 and weights[i] / total or 1 / #added) * -diff + 0.5)
+      left = left - share
+      self:AddBought(x.id, x.name or ItemNameOf(x.id), x.qty, share, "Vendor")
+    end
   elseif diff < 0 and #added == 0 and #gone == 0 then
     -- Gold gone and no item changed: a repair.
     self:AddOther("Repairs", diff, UnitName("npc"))
   end
-  if diff ~= 0 or #gone > 0 or #added > 0 then
-    lastBags, lastMoney = { counts = counts, names = names }, money
-  end
+  lastBags, lastMoney = { counts = counts, names = names }, money
+  return false
 end
 
 function Ledger.StartMerchant()
-  atMerchant = true
+  atMerchant, waits = true, 0
   local counts, names = BagCounts()
   lastBags, lastMoney = { counts = counts, names = names }, GetMoney()
 end
 
 function Ledger.MerchantClosed()
+  -- What is still on its way is counted as it stands.
+  waits = MAX_WAITS
   Ledger:MerchantChanged()
   atMerchant = false
 end
 
 -- Bags and gold update in separate events: look once both settled.
 local pending = false
+local function Look()
+  pending = false
+  local ok, again = pcall(Ledger.MerchantChanged, Ledger)
+  if not ok then CM.Debug("Ledger merchant: " .. tostring(again)) return end
+  if again and not pending then
+    pending = true
+    C_Timer.After(1, Look)
+  end
+end
 function Ledger.BagsOrMoneyChanged()
   if not atMerchant or pending then return end
   pending = true
-  C_Timer.After(0.3, function()
-    pending = false
-    CM.Try("Ledger merchant", Ledger.MerchantChanged, Ledger)
-  end)
+  C_Timer.After(0.3, Look)
 end
 -- (The events are registered in Module.lua.)
 

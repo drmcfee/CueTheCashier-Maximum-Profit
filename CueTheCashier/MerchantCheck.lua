@@ -13,7 +13,13 @@
 -- (a lower one means a discount we don't know about, e.g. Forever's legacy
 -- system, so it is only logged).
 --
--- Saved: CueTheCashierDB.vendorSold[itemID] = true
+-- Limited-stock items (a vendor has a few, then runs out) don't count: a
+-- vendor that once had some raw fish is not a place to buy it (0.54.0).
+--
+-- Saved: CueTheCashierDB.vendorSold[itemID] = NPC ID of a vendor seen selling it
+--        (since 0.54.0; older entries are just true and are no longer
+--        trusted, because they may come from limited stock: the next visit
+--        to a real vendor learns them again)
 --        CueTheCashierDB.vendorBuy[itemID]  = base price, when higher than the table
 -- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
@@ -28,7 +34,8 @@ local STANDING = { [4] = "Neutral", [5] = "Friendly", [6] = "Honored", [7] = "Re
 -- Base vendor price (copper per item) for a reagent vendors sell, or nil.
 function CM.Data:GetVendorBuyPrice(itemID)
   if not itemID then return nil end
-  local sold = (CM.VendorSold and CM.VendorSold[itemID]) or (CueTheCashierDB.vendorSold or {})[itemID]
+  local learned = (CueTheCashierDB.vendorSold or {})[itemID]
+  local sold = (CM.VendorSold and CM.VendorSold[itemID]) or type(learned) == "number"
   if not sold then return nil end
   local learned = (CueTheCashierDB.vendorBuy or {})[itemID]
   local fromData = CM.VendorBuy and CM.VendorBuy[itemID]
@@ -39,18 +46,21 @@ end
 local function ItemAt(i)
   local id = GetMerchantItemID and GetMerchantItemID(i)
   if not id then return nil end
-  local price, quantity, extended
+  local price, quantity, extended, available
   if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
     local info = C_MerchantFrame.GetItemInfo(i)
     if not info then return nil end
-    price, quantity, extended = info.price, info.stackCount, info.hasExtendedCost
+    price, quantity, extended, available = info.price, info.stackCount, info.hasExtendedCost, info.numAvailable
   elseif GetMerchantItemInfo then
-    local _, _, p, q, _, _, _, ext = GetMerchantItemInfo(i)
-    price, quantity, extended = p, q, ext
+    local _, _, p, q, n, _, _, ext = GetMerchantItemInfo(i)
+    price, quantity, extended, available = p, q, ext, n
   end
   if not price or price <= 0 or extended then return nil end
-  return id, price / math.max(quantity or 1, 1)
+  -- numAvailable is -1 for unlimited; 0 or more means limited stock.
+  local limited = type(available) == "number" and available >= 0
+  return id, price / math.max(quantity or 1, 1), limited
 end
+Merchant.ItemAt = ItemAt
 
 function Merchant:Check()
   if not GetMerchantNumItems then return end
@@ -58,14 +68,23 @@ function Merchant:Check()
   local discount = DISCOUNT[reaction] or 0
   CueTheCashierDB.vendorSold = CueTheCashierDB.vendorSold or {}
   CueTheCashierDB.vendorBuy = CueTheCashierDB.vendorBuy or {}
+  local guid = UnitGUID and UnitGUID("npc")
+  local npc = type(guid) == "string" and tonumber((select(6, strsplit("-", guid))))
   for i = 1, GetMerchantNumItems() do
-    local id, shown = ItemAt(i)
+    local id, shown, limited = ItemAt(i)
+    if limited then
+      -- This vendor only has a few: forget it if this vendor was our proof.
+      if CueTheCashierDB.vendorSold[id] == npc or CueTheCashierDB.vendorSold[id] == true then
+        CueTheCashierDB.vendorSold[id] = nil
+      end
+      id = nil
+    end
     local tablePrice = id and CM.VendorBuy and CM.VendorBuy[id]
     -- Reagents the game data doesn't list (new recipes, other skills) are
     -- learned too: anything the game marks as a crafting reagent.
     local reagent = id and not tablePrice and select(17, C_Item.GetItemInfo(id)) == true
     if id and (tablePrice or (CM.VendorSold and CM.VendorSold[id]) or reagent) then
-      CueTheCashierDB.vendorSold[id] = true
+      CueTheCashierDB.vendorSold[id] = npc or 0
       local base = shown / (1 - discount)
       local known = CM.Data:GetVendorBuyPrice(id) or tablePrice or 0
       -- Shown prices are whole copper after the discount: allow rounding.

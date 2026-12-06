@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Public beta</b> · version 0.53.0 · GPL-3.0 · <code>/cmp</code>
+  <b>Public beta</b> · version 0.54.0 · GPL-3.0 · <code>/cmp</code>
 </p>
 
 ---
@@ -90,10 +90,10 @@ You can turn a module off in the AddOns list if you don't want that feature. Onl
 2. **Open each profession once.** That's how CMP learns your recipes. From then on, every recipe in the
    profession window shows its profit (green) or loss (red).
 3. **Queue some crafts.** In a profession window, click **Craft List** and pick **All profitable
-   recipes**. Then open the **Task List** (right-click the minimap button for the **Control Center**, then
+   recipes**. Then open the **Task List** (click the minimap button for the **Control Center**, then
    Task List) to see what to buy and what to craft. With the chat box closed, **Shift-click** a recipe in
    any profession window (also another addon's) to put one on the Task List.
-4. **Open the main window** with `/cmp` or the minimap button. Start with the Overview, then make a few
+4. **Open the main window** with `/cmp` (or Settings in the Control Center). Start with the Overview, then make a few
    groups when you are ready.
 
 ## Using it
@@ -146,7 +146,7 @@ them yourself with a recipe any of your characters knows.
   the auction house, a merchant, the mailbox or the bank when there is something for you there. At a
   merchant, **Buy Reagents** buys exactly what's missing. Clicking a vendor row puts a map pin on the
   nearest vendor you have visited that sells it.
-- **Control Center** (right-click the minimap button): the Task List and Queue..., groups for every
+- **Control Center** (click the minimap button; right-click opens the Ledger): the Task List and Queue..., groups for every
   profession, one row per profession with Open, **Advertise** and Group, the last full scan with Scan now,
   and Destroy, Ledger, Settings and Log. **Advertise** posts your profession link to Trade chat,
   "looking for work, your mats, tip 5g". Right-click it to change the text and tip.
@@ -276,6 +276,7 @@ you through it and lists every field; `CueTheCashier/SkinDark.lua` is a full exa
 | `/cmp dis` | Your disenchant results compared with the expected table |
 | `/cmp mail` | Mailing report |
 | `/cmp minimap` | Show or hide the minimap button |
+| `/cmp posted` | Your auctions still out, and what sold or came back in the last 30 days |
 | `/cmp skin [name]` | List skins or pick one |
 | `/cmp realm` | Server type and region info |
 | `/cmp debug [verbose]` | Debug mode on or off |
@@ -292,6 +293,7 @@ to hear whether it works for you, even if the answer is just "fine". Step-by-ste
 
 | Feature | Since | What to check |
 |---|---|---|
+| [Minimap clicks, vendor buys](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#minimap-clicks-vendor-buys-posted-auctions-0540) | 0.54.0 | Click the minimap button for the Control Center, right-click for the Ledger; every vendor buy in the Ledger; `/cmp posted` tracks each auction until its mail. |
 | [What to craft, window spots](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#what-to-craft-window-spots-0530) | 0.53.0 | The What to craft guide (suggestions from price history and sale rate), our windows opening beside other addons' windows. |
 | [Crates, vendor recipes](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#crates-vendor-recipes-0520) | 0.52.0 | The Crates guide (costs, click to get, map pin to the turn-in), recipes from vendors in the levelling guide only when you can buy them. |
 | [Guides](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#guides-0510) | 0.51.0 | The Guides window: the profession levelling plan and its steps, unlearned recipes, the Vendor to AH list. |

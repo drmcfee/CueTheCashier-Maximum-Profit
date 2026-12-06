@@ -47,6 +47,11 @@ function Mail.Plan()
   for id, have in pairs(inBags) do
     local name, s = CM.Operations.ForItem(id, "mail")
     local target = name and CM.Operations and tostring(s.target or ""):gsub("^%s+", ""):gsub("%s+$", "")
+    -- 0.54.0: a first name typed here becomes the alt's full name when we
+    -- know it (Forever mail needs first name and surname).
+    if target and target ~= "" and CM.MailTo and CM.MailTo.FullName then
+      target = CM.MailTo.FullName(target) or target
+    end
     if name and target ~= "" and not IsMe(target) then
       local n = have - (tonumber(s.keep) or 0)
       local cap = tonumber(s.send) or 0

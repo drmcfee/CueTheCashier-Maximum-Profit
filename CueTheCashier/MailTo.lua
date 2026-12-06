@@ -33,24 +33,59 @@ local function Store(field)
 end
 
 -- Forever names can have two parts (first name and surname).
+-- UnitFullName("player") gives both (seen in game); early in loading the
+-- second part can still be missing, so we ask again later too.
 local function MyFullName()
-  local first, second = UnitFullName and UnitFullName("player")
+  -- 0.54.0 fix: "UnitFullName and UnitFullName(...)" keeps only the first
+  -- value in Lua, which dropped the surname; call it on its own line.
+  local first, second
+  if UnitFullName then first, second = UnitFullName("player") end
   first = first or UnitName("player")
   if not first then return nil end
   return (second and second ~= "") and (first .. " " .. second) or first, first
 end
 
+local function HasSurname(name) return type(name) == "string" and name:find("%S%s+%S") ~= nil end
+
+-- The full name we know for a first name (or the name itself when it is
+-- already full); nil when we only know the first name.
+function T.FullName(name)
+  name = tostring(name or ""):gsub("^%s+", ""):gsub("%s+$", "")
+  if name == "" then return nil end
+  if HasSurname(name) then return name end
+  local names = Store("mailNames")
+  local full = names[name]
+  if not HasSurname(full) then
+    for first, f in pairs(names) do
+      if first:lower() == name:lower() and HasSurname(f) then full = f break end
+    end
+  end
+  return HasSurname(full) and full or nil
+end
+
+-- 0.54.0: never let a first-name-only answer overwrite a full name.
 local function RememberMe()
   local full, first = MyFullName()
-  if full then Store("mailNames")[first] = full end
+  if not full then return end
+  local names = Store("mailNames")
+  if HasSurname(full) or not HasSurname(names[first]) then names[first] = full end
 end
-CM.RegisterEvent(T, "PLAYER_LOGIN", function() CM.Try("Mail names", RememberMe) end)
+local function RememberSoon() CM.Try("Mail names", RememberMe) end
+CM.RegisterEvent(T, "PLAYER_LOGIN", function()
+  RememberSoon()
+  if C_Timer then C_Timer.After(5, RememberSoon) end
+end)
+CM.RegisterEvent(T, "PLAYER_ENTERING_WORLD", RememberSoon)
 
 local function IsMe(name)
   local me = (UnitName("player") or ""):lower()
   return (tostring(name):lower():match("^(%S+)") or "") == me
 end
 
+-- Alts: { name = full name or first name, known = has the surname }.
+-- An alt whose surname we have not seen yet (not logged in since 0.42.3)
+-- is shown grey and cannot be picked: a first name alone may reach
+-- someone else or nobody.
 local function Alts()
   local out, names = {}, Store("mailNames")
   local gold = CueTheCashierDB.gold and CueTheCashierDB.gold[Key()] or {}
@@ -58,11 +93,12 @@ local function Alts()
   local function Add(first)
     if seen[first] or IsMe(first) then return end
     seen[first] = true
-    out[#out + 1] = names[first] or first
+    local full = T.FullName(first)
+    out[#out + 1] = { name = full or first, known = full ~= nil }
   end
   for first in pairs(names) do Add(first) end
   for first in pairs(gold) do Add(first) end
-  table.sort(out)
+  table.sort(out, function(a, b) return a.name < b.name end)
   return out
 end
 
@@ -132,8 +168,20 @@ local function NameList(root, title, list, empty)
   end
   for _, e in ipairs(list) do
     local name = type(e) == "table" and e.name or e
-    local text = (type(e) == "table" and not e.online) and ("|cff808080" .. name .. "|r") or name
-    sub:CreateButton(text, function() Pick(name) end)
+    if type(e) == "table" and e.known == false then
+      local b = sub:CreateButton("|cff808080" .. name .. " (log in once)|r", function() end)
+      if b.SetEnabled then b:SetEnabled(false) end
+      if b.SetTooltip then
+        b:SetTooltip(function(tooltip)
+          tooltip:AddLine("Surname not known yet", 1, 1, 1)
+          tooltip:AddLine("Log in on " .. name .. " once so we learn the full name. "
+            .. "A first name alone can reach someone else.", nil, nil, nil, true)
+        end)
+      end
+    else
+      local text = (type(e) == "table" and e.known == nil and not e.online) and ("|cff808080" .. name .. "|r") or name
+      sub:CreateButton(text, function() Pick(name) end)
+    end
   end
 end
 
@@ -189,6 +237,7 @@ end
 
 function T.Update()
   HookSend()
+  CM.Try("Mail names", RememberMe)
   CM.Try("Mail To arrow", Make)
 end
 CM.RegisterEvent(T, "MAIL_SHOW", function() C_Timer.After(0.3, T.Update) end)

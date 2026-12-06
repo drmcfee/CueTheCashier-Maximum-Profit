@@ -4,8 +4,29 @@ One list per module. Run a module's list when it is new or changed, tick each li
 anything odd together with the debug log: `/cmp debug` first, then `/cmp log`, Pause, Select All,
 Ctrl+C. Chat can't be copied, the log can.
 
-Before every list: install all seven folders, log in, `/cmp status` shows version 0.53.0 and every
+Before every list: install all seven folders, log in, `/cmp status` shows version 0.54.0 and every
 module, and there is no Lua error box.
+
+## Minimap clicks, vendor buys, posted auctions (0.54.0)
+
+1. Click the minimap button: the Control Center opens (click again closes it). Right-click: the Ledger.
+   Hover: the tooltip says "Click: Control Center. Right-click: Ledger."
+2. At a vendor, buy one thing that goes into your reagent bag (thread, dye): it shows in the Ledger as
+   bought from Vendor.
+3. Buy a normal item, then quickly buy a few different items: each one is in the Ledger, nothing listed
+   as a repair.
+4. Repair your gear: shows as Repairs, as before.
+5. If a buy is still missing: `/cmp debug`, buy again, and send `/cmp log` (look for "Ledger:").
+6. Post a few auctions (one item, a stack of a commodity). `/cmp posted`: they are listed as still out.
+7. When a sale mail comes, open the mailbox: `/cmp posted` has one less out, "1 sold" in the last 30
+   days, and the sale is in the Ledger as before. Part of a commodity stack sold: the rest stays out.
+8. An expired auction's mail: counted as expired. An auction past its time with no mail yet says
+   "(waiting for mail)".
+9. With `/cmp debug` on, the log shows "Posted #N ..." for each post and what closed it.
+10. Fished or gathered reagents (raw fish) are no longer listed under Vendor in the Task List: they
+    show under Auction House, or as "no price" when the auction house has none. Thread, dye and flux
+    move under Auction House until you visit a vendor that sells them once; after that visit they are
+    back under Vendor. `/cmp vendor <item>` says "not sold by vendors as far as we know" for raw fish.
 
 ## What to craft, window spots (0.53.0)
 
@@ -802,6 +823,8 @@ Groups and bank
 - [ ] Mailbox > Send Mail: no big Send Mail button; a small down arrow sits right of the To: box (left of Postage).
 - [ ] Click it: Send by Mailing operations (n), then Alts, Recently mailed, Friends, Guild. Hover the first line: what goes to whom.
 - [ ] Pick an alt: To: gets the full name (log that alt in once with 0.42.3 so its surname is known), the cursor moves to Subject.
+- [ ] (0.54.0 fix) Log in on each alt once, then on another character open Send Mail > arrow > Alts: every alt shows first name and surname, and picking one puts the full name in To:. An alt not logged in since this version shows grey "(log in once)" and can't be picked.
+- [ ] (0.54.0 fix) A Mailing operation with only a first name in "Send to character": Send by Mailing operations mails that alt's full name.
 - [ ] Send a mail by hand to someone, open the menu again: they are first under Recently mailed.
 - [ ] Send by Mailing operations sends like the old button did. The Inbox tab still shows Open Mail.
 

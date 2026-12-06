@@ -67,6 +67,9 @@ function Module:OnEnable()
   self:RegisterEvent("MERCHANT_CLOSED", function() Try("Ledger merchant", Ledger.MerchantClosed) end)
   self:RegisterEvent("BAG_UPDATE_DELAYED", Ledger.BagsOrMoneyChanged)
   self:RegisterEvent("PLAYER_MONEY", Ledger.BagsOrMoneyChanged)
+  -- 0.54.0: a gold drop right after a buy click waits for its items.
+  if BuyMerchantItem then hooksecurefunc("BuyMerchantItem", function() Ledger.BuyClicked() end) end
+  if BuybackItem then hooksecurefunc("BuybackItem", function() Ledger.BuyClicked() end) end
 
   -- Postage (0.36): Blizzard's SendMail is only watched, never replaced.
   if SendMail then hooksecurefunc("SendMail", function(to) Try("Ledger postage", Ledger.MailSending, to) end) end
