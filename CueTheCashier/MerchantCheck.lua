@@ -6,7 +6,7 @@
 -- sold by vendors: the list in VendorPrices.lua plus every reagent you see
 -- at a merchant (also reagents missing from the table, since 0.15.0).
 --
--- The check (Kim's rule): at a merchant, the price shown has your
+-- The check (a tester's rule): at a merchant, the price shown has your
 -- reputation discount in it (Friendly 0%, Honored 10%, Revered 15%,
 -- Exalted 20%). We undo it and compare with the table. If the result is
 -- higher than the table, the higher price is saved and used from then on
@@ -15,7 +15,7 @@
 --
 -- Saved: CueTheCashierDB.vendorSold[itemID] = true
 --        CueTheCashierDB.vendorBuy[itemID]  = base price, when higher than the table
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 
 local Merchant = {}

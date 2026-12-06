@@ -9,7 +9,7 @@
 --
 -- Value of an item = sum over materials of chance x average count x the
 -- material's price (7-day market average, else the last scan).
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 
 local DE = {}

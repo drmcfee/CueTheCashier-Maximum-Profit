@@ -1,4 +1,4 @@
--- CueTheCashier Crafting: the profession levelling guide (0.51.0, Kim).
+-- CueTheCashier Crafting: the profession levelling guide (0.51.0).
 --
 -- For each skill point from where you are to your current maximum, the
 -- recipe with the lowest cost per skill point:
@@ -19,7 +19,7 @@
 -- those steps say where to learn them first. A trainer recipe's required
 -- skill is not in the game data: it is guessed as yellow minus the
 -- yellow-to-gray span (right for most 2004-era recipes, a few may be off).
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 local API = CM.API
@@ -93,7 +93,7 @@ function V.CraftCost(id)
 end
 
 -- Recipe items for sale at vendors you visited that this character can
--- buy (0.52.0, Kim: gold price, and its reputation requirement met).
+-- buy (0.52.0, a tester: gold price, and its reputation requirement met).
 -- { [recipe item] = { vendor, price } }, read once per plan.
 local vendorRecipes
 function V.VendorRecipes()

@@ -1,4 +1,4 @@
--- CueTheCashier Travel: the module object (0.49.0, Kim).
+-- CueTheCashier Travel: the module object (0.49.0).
 --
 -- Finding the way: vendors you have visited and map pins to them. It was
 -- part of CueTheCashier_Crafting (Vendors.lua) up to 0.48.0 and got its own
@@ -11,7 +11,7 @@
 -- Saved: CueTheCashierTravelDB = { vendors = { [npcID] = vendor } }.
 -- The vendors CueTheCashier_Crafting saved before (CueTheCashierCraftingDB
 -- .vendors) are copied in once; the old copy is left where it was.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local ADDON_NAME, ns = ...
 local CM = CueTheCashier
 

@@ -11,7 +11,7 @@
 --         mailbox" right away (they arrive by mail) until you open it.
 -- Saved per character: chars[key].inv = { bags = {[itemID]=n}, bank = {...},
 --   mail = {...}, bagsT, bankT, mailT }.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 

@@ -376,7 +376,7 @@ lua.execute("""
   local rg = ns.db.recipes[ids[1]].reagents[1].id
   ns.CraftList.SupplySeen(rg, 0)
   _GONE = tostring(q[ids[1]])
-  -- 0.50.0 (Kim): "All" once, then +1 by hand does not ask again
+  -- 0.50.0: "All" once, then +1 by hand does not ask again
   f:Hide()
   ns.CraftList.Add(ids[1], 2)
   local all
@@ -389,14 +389,14 @@ lua.execute("""
   ns.CraftList.Add(ids[1], 5)
   _ONCE = _ONCE .. ' | after clearing asks again: ' .. tostring(f:IsShown())
   f:Hide(); wipe(q); ns.CraftList.Refresh()
-  -- 0.50.0 (Kim): answered 'Only 1' the first time, adding more never asks
+  -- 0.50.0: answered 'Only 1' the first time, adding more never asks
   ns.CraftList.Add(ids[1], 2)
   for _, bb in ipairs(f.buttons) do if bb:IsShown() and (bb:GetText() or ''):find('^Only') then bb.__scripts.OnClick(bb) end end
   f:Hide()
   ns.CraftList.Add(ids[1], 1)
   _MORE = tostring(f:IsShown()) .. ' queued ' .. tostring(q[ids[1]])
   f:Hide(); wipe(q); ns.CraftList.Refresh()
-  -- 0.50.0 (Kim): reagent top price may pass the ceiling while the craft keeps its minimum profit
+  -- 0.50.0: reagent top price may pass the ceiling while the craft keeps its minimum profit
   q[ids[1]] = 1
   API.SetGroupOperation(0, 'craft', 'Twenty')
   local t = {}
@@ -718,7 +718,7 @@ lua.execute("""
     for _, row in ipairs(blk.rows) do out[#out+1] = row.c.name end
   end
   _ORD2 = table.concat(out, ',')
-  -- order stays when a reagent craft is done (Kim, 28 Nov): 165 first because of its chain, then 197
+  -- order stays when a reagent craft is done (28 Nov): 165 first because of its chain, then 197
   ns.CraftList.OrderTable().prof = nil
   local B2 = { id = 2, name = 'Boots', skill = 165, count = 1 }
   local R2 = { id = 3, name = 'Bolt', skill = 165, count = 2, forReagent = true, makes = 77, needed = 4, usedBy = { A } }
@@ -1027,6 +1027,52 @@ lua.execute("""
 """)
 print("0.52 vendor recipe record (want true nil | recipe true req Thorium Brotherhood Honored canBuy false | at Honored: true):", lua.eval("_G52R"))
 check(lua, "0.52 crates, vendor recipes")
+lua.execute("""
+  local ns = _MOCK.addons.CueTheCashier_Crafting.ns
+  local API = CueTheCashier.API
+  local out = {}
+  -- 0.53: What to craft. One known recipe made profitable with fake prices.
+  local rid, item
+  for id in pairs(ns.Char().known) do local r = ns.db.recipes[id]; if r and r.out and #r.reagents > 0 then rid, item = id, r.out break end end
+  local real = API.GetPrice
+  local tbl = { ['auction.market'] = 100000, ['auction.market.30d'] = 80000, ['sale.rate'] = 0.6, ['sale.perday'] = 3 }
+  API.GetPrice = function(id, key)
+    if id == item then return tbl[key] end
+    if key == 'auction.market' then return 10 end
+  end
+  ns.Costs.Changed()
+  ns.Guides.Show('craft')
+  local g = CueTheCashierGuidesFrame
+  local first
+  for _, r in ipairs(g.rows) do if r:IsShown() and r.line and r.line.onClick then first = r.line break end end
+  out[#out+1] = 'top row item ok ' .. tostring(first and first.itemID == item) .. ': ' .. tostring(first and first.left)
+  local s = ns.GuideCraft.Rate(rid)
+  out[#out+1] = ('uses 30d %s, count %s, daily>0 %s'):format(tostring(s and s.sells == 80000), tostring(s and s.count), tostring(s and s.daily > 0))
+  local before = ns.CraftList.Count(rid)
+  first.onClick('LeftButton')
+  local held = ns.CraftList.waiting and ns.CraftList.waiting.ids and ns.CraftList.waiting.ids[rid]
+  out[#out+1] = 'queued +' .. tostring(ns.CraftList.Count(rid) - before) .. ' or held ' .. tostring(held)
+  ns.CraftList.Add(rid, -(ns.CraftList.Count(rid) - before))
+  ns.CraftList.waiting = nil
+  CueTheCashierTaskListFrame:Hide()
+  tbl['sale.rate'] = 0.1; ns.Costs.Changed()
+  out[#out+1] = 'rarely sells: ' .. tostring(select(2, ns.GuideCraft.Rate(rid)))
+  tbl['sale.rate'] = nil; tbl['sale.perday'] = nil; ns.Costs.Changed()
+  local s2 = ns.GuideCraft.Rate(rid)
+  out[#out+1] = 'no sales: guess ' .. tostring(s2 and s2.guess)
+  API.GetPrice = real
+  ns.Costs.Changed()
+  g:Hide()
+  -- empty Task List line fits: the left text takes the whole row
+  ns.CraftList.Clear()
+  ns.TaskList.Show()
+  local row = CueTheCashierTaskListFrame.rows[1]
+  out[#out+1] = 'empty: ' .. tostring(row.line and row.line.left)
+  CueTheCashierTaskListFrame:Hide()
+  _G53 = table.concat(out, ' | ')
+""")
+print("0.53 what to craft:", lua.eval("_G53"))
+check(lua, "0.53 what to craft")
 print("0.51 guides:", lua.eval("_G51"))
 print("  levelling rows:", lua.eval("_G51ROWS"))
 print("  vendor to AH:", lua.eval("_G51FLIP"))
@@ -1037,8 +1083,8 @@ print("globals added:", leaked(lua))
 lua, M = new_runtime()
 startup(lua, M)
 lua.execute("""
-  local d = { bought = { { t = _MOCK.now - 3600, id = 2318, name = 'Light Leather', qty = 10, money = 500, source = 'AH', char = 'Malaeiel' } },
-    sold = { { t = _MOCK.now - 60, id = 2318, name = 'Light Leather', qty = 4, money = 800, source = 'AH', char = 'Malaeiel' } }, mails = {} }
+  local d = { bought = { { t = _MOCK.now - 3600, id = 2318, name = 'Light Leather', qty = 10, money = 500, source = 'AH', char = 'Mainchar' } },
+    sold = { { t = _MOCK.now - 60, id = 2318, name = 'Light Leather', qty = 4, money = 800, source = 'AH', char = 'Mainchar' } }, mails = {} }
   CueTheCashierAccountingDB = { ledger = { ['EU Normal - Alliance'] = d } }
   CueTheCashierDB.gold = { ['EU Normal - Alliance'] = { Altie = 50000 } }
 """)
@@ -1545,7 +1591,7 @@ lua.execute("""
   Lots.Returned(2318, 5, true); bags[2318] = 10
   local v, why, n = API.GetRepostAdvice(2318)
   _V1 = tostring(v) .. ' / ' .. tostring(n) .. ' / ' .. tostring(why)
-  -- 10940 (worth 500): Kim's case: 20 made, 10 posted, 4 sold, 6 back expired, 3 times over
+  -- 10940 (worth 500): a tester's case: 20 made, 10 posted, 4 sold, 6 back expired, 3 times over
   API.CreateOperation('vendor', 'Repost')
   API.SetOperationValue('vendor', 'Repost', 'repostLimit', 3)
   local rg = API.CreateGroup('Repost')
@@ -1891,8 +1937,8 @@ lua.execute("""
   local H = CueTheCashier.GoldHistory
   local key = CueTheCashier:GetAuctionKey()
   local today = H.DayStart()
-  H.Record(key, 'Malaeiel', 100000)
-  CueTheCashierDB.goldHistory[key]['Malaeiel'][today - 2 * 86400] = 50000
+  H.Record(key, 'Mainchar', 100000)
+  CueTheCashierDB.goldHistory[key]['Mainchar'][today - 2 * 86400] = 50000
   CueTheCashierDB.goldHistory[key]['Altie'] = { [today - 1 * 86400] = 20000 }
   local s = H.Series(4)
   local t = {} for _, p in ipairs(s) do t[#t+1] = tostring(p.copper) end
@@ -2037,6 +2083,51 @@ lua.execute("""
 """)
 print("placement (want spot 2 free true | spot 1 free true | spot 2 free true):", lua.eval("_PL"))
 check(lua, "0.40 placement")
+lua.execute("""
+  local function F(name, l, b, w, h, parent)
+    local f = { name = name, l = l, b = b, w = w, h = h, parent = parent, kids = {}, shown = true }
+    function f:GetRect() return self.l, self.b, self.w, self.h end
+    function f:GetEffectiveScale() return 1 end
+    function f:GetEffectiveAlpha() return 1 end
+    function f:IsVisible() return self.shown end
+    function f:IsShown() return self.shown end
+    function f:IsMouseEnabled() return true end
+    function f:IsObjectType() return false end
+    function f:GetParent() return self.parent end
+    function f:GetName() return self.name end
+    function f:GetChildren() return unpack(self.kids) end
+    function f:ClearAllPoints() end
+    function f:SetPoint(p, rel, rp, x, y)
+      -- CENTER / LEFT / RIGHT / TOPLEFT / TOPRIGHT of the screen
+      local W, H = 2000, 1200
+      if p == 'CENTER' then self.l, self.b = W / 2 + x - self.w / 2, H / 2 + y - self.h / 2
+      elseif p == 'LEFT' then self.l, self.b = x, H / 2 + y - self.h / 2
+      elseif p == 'RIGHT' then self.l, self.b = W + x - self.w, H / 2 + y - self.h / 2
+      elseif p == 'TOPLEFT' then self.l, self.b = x, H + y - self.h
+      elseif p == 'TOPRIGHT' then self.l, self.b = W + x - self.w, H + y - self.h end
+    end
+    if parent then table.insert(parent.kids, f) end
+    return f
+  end
+  local oldUI = UIParent
+  local ui = F('UIParent', 0, 0, 2000, 1200)
+  UIParent = ui
+  local layer = F('ElvUIParent', 0, 0, 2000, 1200, ui) -- full-screen layer: its children count
+  local theirs = F('ProfAddonWindow', 1150, 350, 500, 500, layer) -- where spot 1 (center +300) opens
+  local ours = F('CueTheCashierTaskListFrame', 0, 0, 360, 450, ui)
+  local i, free = CueTheCashier.Place.Window(ours, { name = 'Task List' })
+  _PW = 'spot ' .. tostring(i) .. ' free ' .. tostring(free)
+  theirs.shown = false
+  i, free = CueTheCashier.Place.Window(ours, { name = 'Task List' })
+  _PW = _PW .. ' | closed: spot ' .. tostring(i) .. ' free ' .. tostring(free)
+  theirs.shown = true; theirs.l, theirs.b, theirs.w, theirs.h = 0, 0, 1000, 1150 -- left half
+  F('OtherWindow', 1000, 0, 1000, 1150, layer) -- right half
+  i, free = CueTheCashier.Place.Window(ours, { name = 'Task List' })
+  _PW = _PW .. ' | no room: free ' .. tostring(free)
+  UIParent = oldUI
+""")
+print("window placement (want spot 2 free true | spot 1 free true | no room: free false):", lua.eval("_PW"))
+check(lua, "0.53 window placement")
 # ---------- 0.41: old saved variable names are adopted ----------
 lua, M = new_runtime(legacy="""
 CraftMarketDB = { dbVersion = 3, realms = { ["EU Normal - Alliance"] = { lastScan = 1699990000, items = {
@@ -2091,7 +2182,7 @@ lua.execute("""
 lua.execute("""
   SendMailFrame = _MOCK.NewWidget('Frame', 'SendMailFrame'); SendMailFrame:Show()
   SendMailNameEditBox = _MOCK.NewWidget('EditBox', 'SendMailNameEditBox')
-  CueTheCashierDB.gold = { [CueTheCashier:GetAuctionKey()] = { Altie = 5, Malaeiel = 9 } }
+  CueTheCashierDB.gold = { [CueTheCashier:GetAuctionKey()] = { Altie = 5, Mainchar = 9 } }
   SendMail = SendMail or function() end
   CueTheCashier.MailTo.Update()
   _MT1 = tostring(CueTheCashierMailToButton ~= nil)

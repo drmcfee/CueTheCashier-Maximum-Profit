@@ -10,7 +10,7 @@
 -- an ID or a name in the Add item box, by shift-clicking an item anywhere
 -- while this tab is open, or by dropping an item on a list. Pick items on
 -- the right to change this group's rank for them (bottom left: box, Up, Down, Make 1st).
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 local API = CM.API
 local G = CM.Groups
@@ -87,7 +87,7 @@ end
 
 local Refresh, Select, BuildOps
 
--- New rows without jumping back to the top (0.42.0, Kim): a click on an
+-- New rows without jumping back to the top (0.42.0): a click on an
 -- item redraws the lists, and they should stay where they were.
 local function SetRows(box, rows, keep) CM.SetRows(box, rows, keep and true or false) end
 
@@ -282,7 +282,7 @@ local function SortName(itemID) return (C_Item.GetItemInfo(itemID)) or ("~" .. i
 
 -- Items that sit in a sub-group: { [itemID] = sub-group name } for the
 -- groups below `id` (not `id` itself, and not `skip`). Shown greyed with
--- "in <name>" so they don't look forgotten (0.42.1, Kim).
+-- "in <name>" so they don't look forgotten (0.42.1).
 local function InSubGroups(id, skip)
   local out = {}
   for _, sid in ipairs(G.Descendants(id)) do

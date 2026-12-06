@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Public beta</b> · version 0.52.0 · GPL-3.0 · <code>/cmp</code>
+  <b>Public beta</b> · version 0.53.0 · GPL-3.0 · <code>/cmp</code>
 </p>
 
 ---
@@ -154,7 +154,7 @@ them yourself with a recipe any of your characters knows.
   cheapest way to level a profession up to your current maximum, step by step (click a step to put it on
   the Task List). Turn on **Also suggest recipes I haven't learned** in Settings > Crafting to include
   trainer recipes and recipes sold by vendors you have visited. The **Vendor to AH** guide lists items
-  from vendors you have visited that sell for more on the auction house. The **Crates** guide lists every
+  from vendors you have visited that sell for more on the auction house. **What to craft** suggests crafts by profit a day, from price history and how fast they sell. The **Crates** guide lists every
   Waylaid Crate by what the crate plus its cheapest bundle cost you, cheapest first; click one to put it on the Task List, which then lists what to buy or craft for it.
 - **Restock**: under a recipe, set **Keep in stock** and **Min profit** to keep that many on hand
   across all your characters.
@@ -292,6 +292,7 @@ to hear whether it works for you, even if the answer is just "fine". Step-by-ste
 
 | Feature | Since | What to check |
 |---|---|---|
+| [What to craft, window spots](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#what-to-craft-window-spots-0530) | 0.53.0 | The What to craft guide (suggestions from price history and sale rate), our windows opening beside other addons' windows. |
 | [Crates, vendor recipes](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#crates-vendor-recipes-0520) | 0.52.0 | The Crates guide (costs, click to get, map pin to the turn-in), recipes from vendors in the levelling guide only when you can buy them. |
 | [Guides](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#guides-0510) | 0.51.0 | The Guides window: the profession levelling plan and its steps, unlearned recipes, the Vendor to AH list. |
 | [Control Center, Shift-click, anti-bait, still up](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#control-center-shift-click-anti-bait-still-up-0500) | 0.50.0 | The Control Center on minimap right-click, Shift-click a recipe to queue it, bait rules in Posting operations, Still up on the Auctions tab. |

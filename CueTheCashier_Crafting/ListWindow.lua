@@ -6,7 +6,7 @@
 --   w:SetLines({ { header = "Auction House", right = "1g" },
 --                { left = "3 x Light Leather", right = "1s 20c", itemID = 2318,
 --                  tip = { "Click to buy it" }, onClick = function(button) end } })
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 
@@ -97,6 +97,12 @@ function W.New(name, title, width, height, bottom)
   f.AddButton, f.SetLines = W.AddButton, W.SetLines
   f.SavePosition, f.LoadPosition = W.SavePosition, W.LoadPosition
   f:Hide()
+  -- Opens where it covers no other window, until you drag it (0.53.0).
+  f:HookScript("OnShow", function(self)
+    if self.userPlaced or not (CM.Place and CM.Place.Window) then return end
+    local ok, err = pcall(CM.Place.Window, self, { name = title })
+    if not ok then CM.Debug("Placement: " .. tostring(err)) end
+  end)
   return f
 end
 
@@ -138,6 +144,12 @@ function W.SetLines(f, lines)
       row.left:SetText(line.left or "")
     end
     row.right:SetText(line.right or "")
+    -- A line with nothing on the right gets the whole row (0.53.0: the
+    -- Task List's one-line messages were cut off).
+    row.left:ClearAllPoints()
+    row.left:SetPoint("LEFT", 4, 0)
+    if (line.right or "") == "" then row.left:SetPoint("RIGHT", row, "RIGHT", -4, 0)
+    else row.left:SetPoint("RIGHT", row.right, "LEFT", -6, 0) end
     row:Show()
     y = y + ROW_HEIGHT + (line.header and 4 or 0)
   end
@@ -153,6 +165,7 @@ end
 function W.SavePosition(f, t, key)
   local point, _, rel, x, y = f:GetPoint(1)
   if point then t[key] = { point = point, rel = rel or point, x = x, y = y } end
+  f.userPlaced = true
 end
 
 function W.LoadPosition(f, t, key)
@@ -160,5 +173,6 @@ function W.LoadPosition(f, t, key)
   if type(p) ~= "table" or not p.point then return false end
   f:ClearAllPoints()
   f:SetPoint(p.point, UIParent, p.rel or p.point, tonumber(p.x) or 0, tonumber(p.y) or 0)
+  f.userPlaced = true
   return true
 end

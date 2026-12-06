@@ -21,7 +21,7 @@
 -- things below the title bar (the portrait takes the top left corner).
 -- Opening the window sends CM_MAIN_WINDOW_SHOW, so load-on-demand modules
 -- that list it in their .toc load first and add their tabs.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 local API = CM.API
 

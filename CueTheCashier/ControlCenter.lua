@@ -1,4 +1,4 @@
--- CueTheCashier: the Control Center (0.50.0, Kim).
+-- CueTheCashier: the Control Center (0.50.0).
 --
 -- Right-click the minimap button: one small window with the everyday
 -- tools, so nothing has to live in the profession window (other addons
@@ -14,7 +14,7 @@
 -- rows() is called every time the window is drawn (on show, once a second,
 -- and on API.RefreshControlCenter()), so it always shows the current state.
 -- Rows keep their place: the window only grows or shrinks at the bottom.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 local API = CM.API
 
@@ -67,7 +67,7 @@ local function Build()
   local elapsed = 0
   f:SetScript("OnUpdate", function(_, dt)
     elapsed = elapsed + dt
-    -- 0.51.0 (Kim: buttons needed two or three clicks): never redraw while
+    -- 0.51.0 (buttons needed two or three clicks): never redraw while
     -- a mouse button is held, a click in progress would be lost.
     if elapsed >= 1 and not (IsMouseButtonDown and IsMouseButtonDown()) then elapsed = 0; C.Refresh() end
   end)

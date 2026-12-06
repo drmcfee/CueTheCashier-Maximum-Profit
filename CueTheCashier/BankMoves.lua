@@ -11,7 +11,7 @@
 -- one should move). Items go into empty slots; the reagent bag is left out.
 -- GUESS: Forever's bank uses either the classic bank bags or the newer
 -- character bank tabs; both are looked for.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 local API = CM.API
 
@@ -202,8 +202,8 @@ local function MakeButton()
   local b = CreateFrame("Button", "CueTheCashierBankButton", BankFrame, CM.Skins:Get().buttonTemplate)
   b:SetSize(110, 22)
   -- Bottom right of the bank window, right of Purchase and above the gold
-  -- (Kim's spot, 0.42.0; the top right covered the search box). GUESS:
-  -- offsets read from Kim's screenshot. Else just under or above the window.
+  -- (a tester's spot, 0.42.0; the top right covered the search box). GUESS:
+  -- offsets read from a tester's screenshot. Else just under or above the window.
   CM.Place.Attach(b, BankFrame, {
     { "BOTTOMRIGHT", BankFrame, "BOTTOMRIGHT", -30, 36 },
     { "TOPRIGHT", BankFrame, "BOTTOMRIGHT", -30, -2 },

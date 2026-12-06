@@ -11,7 +11,7 @@
 -- Bait and Tackle, Smelting). Which spell opened a window is learned when
 -- you open it (the spell you cast just before TRADE_SKILL_SHOW). The spell
 -- IDs below are only a fallback for windows you haven't opened yet.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 
@@ -19,7 +19,7 @@ local P = {}
 ns.Professions = P
 
 -- Fallback: skill line -> spell that opens its recipe window on Forever.
--- Tanning, Bait and Tackle and Gardening seen in game (Kim); Smelting 2656
+-- Tanning, Bait and Tackle and Gardening seen in game; Smelting 2656
 -- is on Mining's skill line in Forever's game data (wago.tools).
 local KNOWN_OPENERS = { [393] = 1278068, [356] = 1278067, [182] = 1278062, [186] = 2656 }
 P.KNOWN_OPENERS = KNOWN_OPENERS

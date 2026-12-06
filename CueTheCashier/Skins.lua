@@ -6,7 +6,7 @@
 -- the fields you want to change; everything else comes from the Blizzard
 -- skin below. SkinDark.lua is a complete example, and SKINS.md explains
 -- every field. Pick a skin in Settings > General > Skin (or /cmp skin).
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 
 local Skins = { registry = {} }
@@ -17,7 +17,7 @@ Skins.registry.Blizzard = {
   buttonTemplate = "UIPanelButtonTemplate",
   -- Small windows (Crafting List, Task List, debug log, Destroy, questions).
   -- Since 0.42.1 the same frame as the auction house and main window, without
-  -- the portrait, so the whole addon has one look (Kim). Their lists sit on
+  -- the portrait, so the whole addon has one look. Their lists sit on
   -- an inset like the auction house's.
   windowTemplate = "PortraitFrameTemplate",
   -- GUESS: Blizzard's auction house window is built on PortraitFrameTemplate.

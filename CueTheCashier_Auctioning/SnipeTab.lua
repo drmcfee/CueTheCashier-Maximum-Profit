@@ -8,7 +8,7 @@
 -- The first round after starting only learns the current prices. Leaving
 -- the tab or closing the auction house stops it. Searching only reads the
 -- auction house; every purchase is still your click.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 local API = CM.API

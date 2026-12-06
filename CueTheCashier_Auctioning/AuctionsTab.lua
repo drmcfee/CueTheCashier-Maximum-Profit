@@ -4,7 +4,7 @@
 --   Bids:     auctions you have bid on, with Bid and Buyout.
 -- The left list has "All ..." plus each item, to filter the right list.
 -- Positions are in UI units, measured from screenshots of Blizzard's page.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 local API = CM.API
@@ -206,7 +206,7 @@ function AuctionsTab:Refresh()
   for i, r in ipairs(rows) do r.index = i end
   CM.SetRows(tab.list, rows)
   local sum, n = 0, 0
-  -- 0.50.0 (Kim): also what the auctions still up bring if they all sell,
+  -- 0.50.0: also what the auctions still up bring if they all sell,
   -- after the auction house cut. GUESS: an active auction's buyoutAmount
   -- is per item (Forever shows per item prices), so it is times quantity;
   -- check against the Blizzard window in game.

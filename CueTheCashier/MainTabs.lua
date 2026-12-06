@@ -5,7 +5,7 @@
 --   Prices      in PricesTab.lua
 --   Settings    every setting of the core and the modules on one page
 -- The Ledger tab comes from CueTheCashier_Accounting.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 local API = CM.API
 local MW = CM.MainWindow
@@ -27,7 +27,7 @@ end
 
 -- ------------------------------------------------------------------
 -- Gold on every character (account-wide, per server and faction).
--- CueTheCashierDB.gold["EU Normal - Alliance"]["Malaeiel"] = copper
+-- CueTheCashierDB.gold["EU Normal - Alliance"]["Mainchar"] = copper
 -- ------------------------------------------------------------------
 local function SaveGold()
   if not (CueTheCashierDB and GetMoney) then return end
@@ -444,13 +444,13 @@ local function BuildProfileRow(page)
   box:SetScript("OnEnterPressed", Make)
   box:SetScript("OnEscapePressed", function(b) b:ClearFocus() end)
   row.Update = function()
-    choose:SetText(CM.Profiles.Current()) -- 0.49.0 (Kim): no "(change)", the name fits
+    choose:SetText(CM.Profiles.Current()) -- 0.49.0: no "(change)", the name fits
   end
   page.profileRow, page.profileChoose, page.profileBox, page.profileNew = row, choose, box, new
   return row
 end
 
--- 0.49.0 (Kim): two tabs, "Settings" (the everyday ones) and "Advanced"
+-- 0.49.0: two tabs, "Settings" (the everyday ones) and "Advanced"
 -- (a setting with advanced = true: debug, server choice, one-key keys ...).
 local function BuildSettingsTabs(page)
   local skin = Skin()
@@ -501,7 +501,7 @@ local function ShowSettings(page)
   if not page.basicTab then BuildSettingsTabs(page) end
   SelectSettingsTab(page)
   local advanced = page.settingsView == "advanced"
-  -- 0.47.0 (Kim): more settings than fit, so the groups scroll (the
+  -- 0.47.0: more settings than fit, so the groups scroll (the
   -- profile row stays put). Mouse wheel or the scroll bar on the right.
   local content = page.settingsContent
   if not content then
@@ -605,7 +605,7 @@ local TOOLTIP_LINES = {
   { "groups", "Groups", "The groups the item is in. With several, they are listed by rank, the winner (rank 1) first, in green." },
 }
 
--- How much item tooltips show (0.49.0, Kim; asked once in the first-run
+-- How much item tooltips show (0.49.0, a tester; asked once in the first-run
 -- setup): "short", "normal" or "full". Sets the toggles below, which can
 -- still be changed one by one.
 local TOOLTIP_DETAIL = {
@@ -665,7 +665,7 @@ API.RegisterSettings("auction", { title = "Auction house", order = 30, settings 
     options = { { "off", "Off" }, { "CTRL", "Ctrl" }, { "ALT", "Alt" }, { "SHIFT", "Shift" } },
     get = function() return CM.OneKey and CM.OneKey.WheelModifier() or "off" end,
     set = function(v) if CM.OneKey then CM.OneKey.SetWheelModifier(v) end end },
-  -- 0.49.0 (Kim): advanced players can put the one-key step on a key of
+  -- 0.49.0: advanced players can put the one-key step on a key of
   -- their own instead of (or as well as) the scroll wheel.
   { type = "key", label = "One-key: your own key", advanced = true,
     tooltip = "Click, then press the key (with Ctrl, Alt or Shift if you like) that should do the next step, the same as the one-key macro. Right-click to clear it. While it is set, that key only does CueTheCashier steps: what the game had on it is off until you clear it (pick a key you don't use for anything else).",

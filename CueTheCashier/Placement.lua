@@ -18,7 +18,16 @@
 -- may be a function (returns a frame, or nil to skip that spot).
 -- opts.also: more of our frames that move with it (counted in its area).
 -- opts.name: shown in the log. opts.delay: seconds to wait (default 0.3).
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+--
+-- CM.Place.Window(frame, opts) (0.53.0) for our free-standing windows
+-- (Task List, Guides): when one opens and you haven't dragged it anywhere
+-- yet, it goes to the first spot on the screen that covers no other open
+-- window, theirs or ours (side panels, bags, another addon's profession
+-- window, a chat box). Wide things (bars, a full-screen layer like ElvUI's)
+-- are looked into, not counted. Once you drag it, your spot always wins.
+-- When nothing is free it takes the spot that covers the least, and says
+-- so once per session in chat, quietly (gray, no popup).
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 
 local P = {}
@@ -204,6 +213,88 @@ function P.Fit(frame, host, spots, opts)
   else
     Later()
   end
+end
+
+-- ------------------------------------------------------------------
+-- Free-standing windows (0.53.0)
+-- ------------------------------------------------------------------
+P.WINDOW_SPOTS = {
+  { "CENTER", nil, "CENTER", 300, 0 },
+  { "CENTER", nil, "CENTER", -300, 0 },
+  { "RIGHT", nil, "RIGHT", -40, 40 },
+  { "LEFT", nil, "LEFT", 40, 40 },
+  { "TOPRIGHT", nil, "TOPRIGHT", -40, -120 },
+  { "TOPLEFT", nil, "TOPLEFT", 40, -120 },
+  { "CENTER", nil, "CENTER", 0, 0 },
+}
+local MIN_SIDE = 100 -- smaller than this either way: a button or a bar
+local told = {}
+
+-- Open windows on the screen that frame must not cover.
+local function Windows(frame)
+  local screen = Rect(UIParent)
+  local big = screen and Area(screen) * 0.5 or math.huge
+  local out = {}
+  local function Look(f, depth)
+    if f == frame or Inside(f, frame) or not Visible(f) then return end
+    local r = Rect(f)
+    if not r then return end
+    if Area(r) >= big then
+      -- A layer over the whole screen (ElvUI's parent frame): its children count.
+      if depth < 2 then
+        for _, c in ipairs({ Call(f, "GetChildren") }) do if type(c) == "table" then Look(c, depth + 1) end end
+      end
+      return
+    end
+    if (r[3] - r[1]) >= MIN_SIDE and (r[4] - r[2]) >= MIN_SIDE and Call(f, "IsMouseEnabled") then
+      out[#out + 1] = r
+    end
+  end
+  for _, c in ipairs({ Call(UIParent, "GetChildren") }) do
+    if type(c) == "table" then Look(c, 0) end
+  end
+  return out
+end
+
+local function Covered(r, obstacles)
+  local sum = 0
+  for _, o in ipairs(obstacles) do
+    if Overlap(r, o) then
+      sum = sum + (math.min(r[3], o[3]) - math.max(r[1], o[1])) * (math.min(r[4], o[4]) - math.max(r[2], o[2]))
+    end
+  end
+  return sum
+end
+
+-- Returns the spot number used and whether it was free.
+function P.Window(frame, opts)
+  opts = opts or {}
+  local spots = opts.spots or P.WINDOW_SPOTS
+  local obstacles = Windows(frame)
+  local best, bestCover
+  for i, spot in ipairs(spots) do
+    SetSpot(frame, { spot[1], UIParent, spot[3], spot[4], spot[5] })
+    local r = Rect(frame)
+    if not r then return 1, true end -- no layout yet (or not in the game): keep spot 1
+    if OnScreen(r) then
+      local cover = Covered(r, obstacles)
+      if cover == 0 then
+        if i > 1 then CM.Debug(("%s opened at spot %d (spot 1 covers another window)."):format(opts.name or "Window", i)) end
+        return i, true
+      end
+      if not bestCover or cover < bestCover then best, bestCover = i, cover end
+    end
+  end
+  best = best or 1
+  local spot = spots[best]
+  SetSpot(frame, { spot[1], UIParent, spot[3], spot[4], spot[5] })
+  CM.Debug(("%s: no free spot on the screen, using spot %d."):format(opts.name or "Window", best))
+  local key = opts.name or "Window"
+  if not told[key] and CM.Print then
+    told[key] = true
+    CM.Print(("|cff808080%s: no free spot on the screen, so it covers part of another window. Drag it where you like; it stays there.|r"):format(key))
+  end
+  return best, false
 end
 
 -- A part that lives on a window: placed every time the window opens.

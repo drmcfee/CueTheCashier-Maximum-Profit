@@ -1,5 +1,5 @@
 -- CueTheCashier: region and server type by hand, the first-run check, and
--- a report to copy when the game told us something else (0.48.0, Kim).
+-- a report to copy when the game told us something else (0.48.0).
 --
 -- The region and server type are read from the game (Core.lua). In case
 -- that is ever wrong, Settings > Advanced has Region and Server type, both
@@ -11,7 +11,7 @@
 --
 -- First run: once per account, a small window says what was read and
 -- where to change it.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 local API = CM.API
 
@@ -137,7 +137,7 @@ API.RegisterSettings("general", { settings = {
     set = function(v) S().serverType = v ~= "auto" and v or nil; Changed() end },
 } })
 
--- First run, part 2 (0.49.0, Kim): how much item tooltips show. Asked
+-- First run, part 2 (0.49.0): how much item tooltips show. Asked
 -- once per account, also to players who saw part 1 in an older version.
 local function TooltipQuestion()
   local s = S()

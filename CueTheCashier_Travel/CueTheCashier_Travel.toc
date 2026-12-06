@@ -2,8 +2,8 @@
 ## Title: CueTheCashier - Travel
 ## Notes: CueTheCashier's way-finding module: remembers the vendors you visit and puts a map pin on the nearest one that sells what you need.
 ## IconTexture: Interface\AddOns\CueTheCashier\Media\icon
-## Author: Kim
-## Version: 0.52.0
+## Author: drmcfee
+## Version: 0.53.0
 ## X-License: GPL-3.0-or-later
 ## Dependencies: CueTheCashier
 ## LoadOnDemand: 1

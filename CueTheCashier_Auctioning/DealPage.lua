@@ -18,7 +18,7 @@
 --    price first), single items one auction at a time, cheapest first.
 --    Every purchase comes from your click (Blizzard rule) and is refused
 --    when it would not be a profit.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 local API = CM.API

@@ -3,7 +3,7 @@
 -- disenchanting it is expected to give (see Disenchant.lua; the table is
 -- the classic one and still needs testing on Forever). The search, list
 -- and buying code is shared with the Vendor and Snipe tabs (DealPage.lua).
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 local API = CM.API

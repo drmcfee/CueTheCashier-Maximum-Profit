@@ -4,8 +4,22 @@ One list per module. Run a module's list when it is new or changed, tick each li
 anything odd together with the debug log: `/cmp debug` first, then `/cmp log`, Pause, Select All,
 Ctrl+C. Chat can't be copied, the log can.
 
-Before every list: install all seven folders, log in, `/cmp status` shows version 0.52.0 and every
+Before every list: install all seven folders, log in, `/cmp status` shows version 0.53.0 and every
 module, and there is no Lua error box.
+
+## What to craft, window spots (0.53.0)
+
+1. Scan the auction house, then Guides window (Control Center > Guides): a **What to craft** button,
+   first in the row. Rows: "6 x Item - Profession" and a profit a day, best first.
+2. Hover: craft cost, sells for now, 30-day average, profit (and %), sale rate, sold a day, you have.
+   Do the numbers look sane? Items you have plenty of should not be there.
+3. A part "No sales seen yet (guessed 1 a day)" lists items you never sold, last.
+4. Click a row: chat "Task List: N x ..." (or the not-enough-reagents question) and the Task List opens.
+5. Window spots: open your profession addon's window (or bags, or any big window), then open the Task
+   List from the Control Center. It should open beside it, not on top. Same for the Guides window.
+6. Drag the Task List somewhere, close and open it: it stays where you put it.
+7. Fill the screen with windows: one gray chat line "Task List: no free spot ..." once, no popup.
+8. Empty Task List: "Nothing to do. Queue... adds crafts." on one line, not cut off.
 
 ## Crates, vendor recipes (0.52.0)
 
@@ -135,7 +149,7 @@ module, and there is no Lua error box.
    that alt.
 4. Overview: after a full scan, "Full scan ready" counts down every second and ends at "now".
 5. Ledger: Today/7 days/All time profit = received minus spent on the summary line and the Overview box.
-6. Empty Task List: "Nothing to do. Click Queue... to add crafts." fits on one line.
+6. Empty Task List: "Nothing to do. Queue... adds crafts." fits on one line (0.53.0).
 
 ## One Task List, crafters, recipes, flips (0.46.0)
 
@@ -206,10 +220,10 @@ Bug fixes
 
 ## Shared commodity prices (0.44.0)
 
-- [ ] `/cmp status` shows 0.44.0. Full scan on Malaeiel.
+- [ ] `/cmp status` shows 0.44.0. Full scan on Mainchar.
 - [ ] `/cmp region Light Leather` has a line "EU Commodities (all server types)" with today's price.
 - [ ] Log in a character on another server type. Hover Light Leather before scanning there: it shows
-      Malaeiel's price (not "(old)" from an older scan there). A sword or other gear shows nothing new.
+      Mainchar's price (not "(old)" from an older scan there). A sword or other gear shows nothing new.
 - [ ] Settings > Auction house: untick "Share commodity prices across server types". Light Leather now
       shows that server's own price (or none). Tick it again: the shared price is back.
 - [ ] Shared AH check still wanted: scan Light Leather on two server types a few minutes apart and send me
@@ -224,7 +238,7 @@ Bug fixes
 - [ ] Prices tab: type an item you sold in Item. `salerate` shows as a percent, `soldperday` as a
       number, `saleavg` as money. Try `market * salerate` in Try: a price, no error.
 - [ ] Log in a character on another server type (PvP, Roleplay, ...), full scan there, open its mailbox.
-      Back on Malaeiel: hovering an item both scanned shows "Region market value (2 servers)".
+      Back on Mainchar: hovering an item both scanned shows "Region market value (2 servers)".
 - [ ] `/cmp region Light Leather` lists both servers with lowest, market and how long ago.
 - [ ] Shared AH check: scan Light Leather on two server types within a few minutes. Send me both
       `/cmp region Light Leather` lines: the same lowest/market on both = one shared commodity AH.
@@ -628,44 +642,44 @@ Other characters
 
 # Known bugs
 
-Found in game, to look at later (Kim decides when).
+Found in game, to look at later (a tester decides when).
 
-- BUILT in 0.49.0, needs testing (Kim, 1 Dec, bug): an equipped bag (Light Leather Reagent Bag in the reagent bag slot) counted as stock, so "craft 5" queued 4. The game's item count includes worn items and equipped bags; all stock counts now go through CM.ItemCount (Core.lua), which takes those off. Test: equip the bag as reagent bag, restock/queue 5, expect 5; one in your bags still counts.
-- BUILT in 0.49.0, needs testing (Kim, 1 Dec, bug): Vendor search (any deal tab), buying an auction you can't afford says
+- BUILT in 0.49.0, needs testing (1 Dec, bug): an equipped bag (Light Leather Reagent Bag in the reagent bag slot) counted as stock, so "craft 5" queued 4. The game's item count includes worn items and equipped bags; all stock counts now go through CM.ItemCount (Core.lua), which takes those off. Test: equip the bag as reagent bag, restock/queue 5, expect 5; one in your bags still counts.
+- BUILT in 0.49.0, needs testing (1 Dec, bug): Vendor search (any deal tab), buying an auction you can't afford says
   "Not bought: that auction is no longer a good price." Cause: DealPage.lua Buy checks price and GetMoney() in
   one condition. Fix: separate message "Not bought: you don't have enough gold (costs X, you have Y)."; the
   stack (commodity) path returns silently when cost > GetMoney(), give it the same message.
-- LATER BUILD (Kim, 28 Nov, Monday or Tuesday): our own dotted route line to the vendor map pin (feature).
-  The dotted lines in Kim's 28 Nov screenshot came from another addon of Kim's, not CMP.
-- BUILT in 0.47.0, needs testing (Kim, 27 Nov, 0.46.x): Overview tab "Full scan ready" timer doesn't count down; it keeps showing
+- LATER BUILD (28 Nov, Monday or Tuesday): our own dotted route line to the vendor map pin (feature).
+  The dotted lines in a tester's 28 Nov screenshot came from another addon of a tester's, not CMP.
+- BUILT in 0.47.0, needs testing (27 Nov, 0.46.x): Overview tab "Full scan ready" timer doesn't count down; it keeps showing
   the time from when the window opened. It needs to update while the tab is shown.
-- BUILT in 0.47.0, needs testing (Kim, 27 Nov, Task List): 1) sort the normal queued craft rows (not only Profession crafts) by profession, so going top to
+- BUILT in 0.47.0, needs testing (27 Nov, Task List): 1) sort the normal queued craft rows (not only Profession crafts) by profession, so going top to
   bottom opens each profession window once (fewer two-click opens); 2) move the Profession crafts section to the
   bottom of the Task List; 3) crafts that another queued recipe needs (reagents you craft yourself) get their own
   "craft first" step, listed above the recipe that uses them in the same profession block, with the amount needed.
-- BUILT in 0.47.0, needs testing (Kim, 27 Nov, feature): Crafter inherits. When the Crafting operation that applies to an item has
+- BUILT in 0.47.0, needs testing (27 Nov, feature): Crafter inherits. When the Crafting operation that applies to an item has
   no Crafter, use the Crafter of the nearest parent group's Crafting operation (then the Base Group's).
-  Kim's case: a general Crafting operation on a parent group, a sub-group "Leatherworking" whose operation
+  a tester's case: a general Crafting operation on a parent group, a sub-group "Leatherworking" whose operation
   names the leatherworker. (Operations themselves have no parents; the group tree gives the order.)
-- BUILT in 0.47.0, needs testing (Kim, 27 Nov): Ledger "Today" line shows profit = received (spent 88s 88c, received 1g 52s 52c,
+- BUILT in 0.47.0, needs testing (27 Nov): Ledger "Today" line shows profit = received (spent 88s 88c, received 1g 52s 52c,
   profit 1g 52s 52c). Profit must be received minus spent (here 63s 64c).
-- BUILT in 0.47.0, needs testing (Kim, 28 Nov, feature): craft finished alert. Settings: a sound picked from a list (with a
+- BUILT in 0.47.0, needs testing (28 Nov, feature): craft finished alert. Settings: a sound picked from a list (with a
   preview button, and Off) and a visual alert (native raid-warning style text), each can be turned off on
   its own. Fires when the craft run you started (the whole batch) finishes, not per unit (reading to confirm
-  with Kim).
-- BUILT in 0.47.0, needs testing (Kim, 27 Nov, 0.46.0): empty Task List message reads "Not to do. Queue..." (probably cut off in
+  with a tester).
+- BUILT in 0.47.0, needs testing (27 Nov, 0.46.0): empty Task List message reads "Not to do. Queue..." (probably cut off in
   the narrow window); shorten it to fit one line.
 
-- LESSON (25 Nov, 0.40/0.41 rename): Kim's settings, groups, operations and ledger were lost; prices came back
+- LESSON (25 Nov, 0.40/0.41 rename): a tester's settings, groups, operations and ledger were lost; prices came back
       only from a new scan, history survived. Rules for any future rename or data move: it must be automatic
       (no file steps for the player), and a new empty database must never win over old data. Before shipping,
       test it with a copy of real saved files in every order (old files only, new empty file present, both).
       The in-addon move (CM.AdoptOldSaved) still has the flaw that it won't replace a non-empty fresh DB.
-- NEEDS TESTING (Kim has one character, 25 Nov): sending mail to a two-part name. "This character" fills in
-  the full name ("Malaeiel Nightwalker"); check that Send Mail reaches that character, and whether a
+- NEEDS TESTING (a tester has one character, 25 Nov): sending mail to a two-part name. "This character" fills in
+  the full name ("Mainchar Lastname"); check that Send Mail reaches that character, and whether a
   first name alone also works.
 
-- Probably fixed by the Escape taint fix in 0.19.6 (Kim, 25 Nov): Shift-click search from a profession
+- Probably fixed by the Escape taint fix in 0.19.6 (25 Nov): Shift-click search from a profession
   left the AH item unclickable and X not closing the AH (0.16.0).
 - Fixed in 0.17.1, check: recipes with a skill-up arrow (orange, yellow, green) showed no profit in the
   recipe list, only in the details (25 Nov, 0.17.0).
@@ -759,7 +773,7 @@ Groups and bank
 - [ ] Groups tab, a long item list: scroll down, click an item (or Add/Remove): the list stays where it was. Picking another group starts at the top.
 - [ ] Bank: Bank Moves sits bottom right, right of Purchase and above the gold, not over the search box.
 
-## Fixes after Kim's 0.42.0 test (0.42.1)
+## Fixes after a tester's 0.42.0 test (0.42.1)
 
 - [ ] Post Scan lists every sellable item in your bags (Earthroot, skinning knife...), grouped or not, with "Base".
       A group set to Posting "None, not even the Base Group's" keeps its items out. Soulbound items stay out.

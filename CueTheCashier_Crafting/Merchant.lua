@@ -4,7 +4,7 @@
 -- items), a **Buy Reagents** button shows on the merchant window. It asks
 -- first (the box lists what and the total cost), then buys exactly the
 -- missing amounts. /cmp prof buy does the same.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 local API = CM.API
@@ -56,7 +56,7 @@ end
 function M.BuyItem(itemID) M.BuyAll(itemID) end
 
 -- ------------------------------------------------------------------
--- Vendor flip (0.46.0, Kim): with a reputation discount at this merchant
+-- Vendor flip (0.46.0): with a reputation discount at this merchant
 -- (Honored 10%, Revered 15%, Exalted 20%), buy cheap and post on the
 -- auction house a little higher. Only shown when it really pays after the
 -- AH cut and the deposit, and the post price stays under the full vendor

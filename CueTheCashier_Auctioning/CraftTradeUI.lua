@@ -7,7 +7,7 @@
 -- Blizzard's window is never really closed while Craft Trade is shown,
 -- because closing it ends the auction house session. Instead it is made
 -- invisible and moved off screen, the same trick TSM uses.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 local API = CM.API

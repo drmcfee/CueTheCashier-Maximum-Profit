@@ -22,7 +22,7 @@
 -- queued; the Craft List button's menu, the minimap button (right-click)
 -- or /cmp prof tasks opens it any time. Saved settings keep their old names (shopPos,
 -- shopAuto) so nothing is lost.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 local API = CM.API
@@ -43,7 +43,7 @@ local function Build()
   -- Opens where you last dragged it (0.42.0).
   f:LoadPosition(ns.db.settings, "shopPos")
   f.OnMoved = function(self) self:SavePosition(ns.db.settings, "shopPos") end
-  -- The Crafting List's buttons (0.46.0, Kim: one list).
+  -- The Crafting List's buttons (0.46.0, a tester: one list).
   f:AddButton("Clear", 60, function() ns.CraftList.Clear() end, "Takes every craft off the list.")
   local queue = f:AddButton("Queue...", 90, function(self, button)
     if button == "RightButton" then ns.CraftList.QueueMenu(self) else ns.GroupPicker.Show() end
@@ -54,7 +54,7 @@ local function Build()
 end
 
 -- ------------------------------------------------------------------
--- Old auction data (0.48.0, Kim): with crafts queued and the last scan
+-- Old auction data (0.48.0): with crafts queued and the last scan
 -- older than an hour, a bar over the list says so, with "Scan now" (a full
 -- scan; only with the auction house open) and "Ignore" (hidden until the
 -- next scan).
@@ -98,7 +98,7 @@ function SL.BuildStaleBar(f)
   scan:SetSize(90, 20)
   scan:SetPoint("BOTTOMLEFT", 0, 2)
   scan:SetText("Scan now")
-  -- Kim (29 Nov): the list waits for this choice. Scan now clears the queued
+  -- A test (29 Nov): the list waits for this choice. Scan now clears the queued
   -- crafts (they were worked out with old prices) and scans; queue again
   -- afterwards. Ignore shows the queued crafts as they are.
   scan:SetScript("OnClick", function()
@@ -195,10 +195,10 @@ end
 
 local RED, GREEN = "|cffff4040", "|cff40ff40"
 
--- Crafts in the order to make them (0.47.0, Kim): one block per
+-- Crafts in the order to make them (0.47.0): one block per
 -- profession, so working top to bottom opens each profession window once.
 -- Inside a block the crafts keep the list's own order (rows keep their
--- spots, Kim's rule), and a reagent craft ("craft first") sits right above
+-- spots, a tester's rule), and a reagent craft ("craft first") sits right above
 -- the craft that uses it. A block whose crafts are reagents for another
 -- profession's crafts comes before that profession's block.
 -- Returns { { skill, rows = { { c = craft, first = parent or nil, depth }, ... } }, ... }.
@@ -236,7 +236,7 @@ function SL.CraftOrder(crafts)
     if x.rank ~= y.rank then return x.rank > y.rank end
     return x.first < y.first
   end)
-  -- 0.47.0 (Kim): once a profession has its place it keeps it, so crafting
+  -- 0.47.0: once a profession has its place it keeps it, so crafting
   -- (which takes reagent crafts off the list) never moves the blocks. New
   -- professions go after the ones already there; places of professions no
   -- longer on the list are forgotten.
@@ -385,7 +385,7 @@ local function Lines(sec, crafts)
       lines[#lines + 1] = { left = ("%s: %d x %s"):format(o.x.who, o.x.count, Name(o.id)), itemID = o.id, tip = tip }
     end
   end
-  -- Crates (0.52.0, Kim): what they ask for is bought or crafted below.
+  -- Crates (0.52.0): what they ask for is bought or crafted below.
   local crates = {}
   for crateID, c in pairs(ns.CraftList.Crates()) do crates[#crates + 1] = { id = crateID, c = c } end
   table.sort(crates, function(a, b) return tostring(a.c.name) < tostring(b.c.name) end)
@@ -494,10 +494,10 @@ local function Lines(sec, crafts)
       end
     end
   end
-  -- Profession crafts last (0.47.0, Kim): first get the reagents, then craft.
+  -- Profession crafts last (0.47.0): first get the reagents, then craft.
   CraftLines(lines, Header, crafts or {})
   if #lines == 0 then
-    lines[1] = { left = GRAY .. "Nothing to do. Click Queue... to add crafts.|r" }
+    lines[1] = { left = GRAY .. "Nothing to do. Queue... adds crafts.|r" }
   end
   return lines
 end
@@ -507,7 +507,7 @@ function SL.Refresh(summary)
   summary = summary or ns.CraftList.Summary()
   local sec = SL.Sections(summary)
   if UpdateStaleBar(summary) then
-    -- The queued crafts wait until you pick Scan now or Ignore (Kim).
+    -- The queued crafts wait until you pick Scan now or Ignore.
     local n = 0
     for _, c in ipairs(summary.crafts) do if not c.forReagent then n = n + c.count end end
     window:SetLines({ { left = GRAY .. ("%d crafts queued. Pick Scan now or Ignore first.|r"):format(n) } })
@@ -516,7 +516,7 @@ function SL.Refresh(summary)
   end
   local lines = Lines(sec, summary.crafts)
   -- Crafts held back by the "not enough on the auction house" question
-  -- (0.49.0, Kim): not queued until you answer it.
+  -- (0.49.0): not queued until you answer it.
   local held = ns.CraftList.WaitingCount and ns.CraftList.WaitingCount() or 0
   if held > 0 then
     if #lines == 1 and not lines[1].onClick and not lines[1].itemID then table.remove(lines, 1) end
@@ -542,7 +542,7 @@ function SL.Hide()
 end
 
 -- Opens by itself at a place where the list has something to do, and
--- stays open after you leave (Kim, 0.19.1); close it yourself.
+-- stays open after you leave (0.19.1); close it yourself.
 local PLACES = {
   AUCTION_HOUSE_SHOW = "auction",
   MERCHANT_SHOW = "vendor",

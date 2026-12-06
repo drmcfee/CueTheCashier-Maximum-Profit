@@ -9,7 +9,7 @@
 -- "/click CueTheCashierOneKeyButton") and put it on your bars or a key.
 -- Settings > Advanced > One-key scroll wheel: hold Ctrl, Alt or Shift
 -- and scroll to press it (account wide; /cmp macro wheel toggles Alt).
--- Settings > Advanced > One-key: your own key (0.49.0, Kim): any key,
+-- Settings > Advanced > One-key: your own key (0.49.0): any key,
 -- e.g. CTRL-F, presses it too.
 --
 -- What a press does, first match wins:
@@ -18,7 +18,7 @@
 --      cancels its next line; a deal tab buys the selected item; the
 --      Destroy list disenchants its top item.
 -- In combat the key does nothing (Blizzard locks the button then).
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 local API = CM.API
 

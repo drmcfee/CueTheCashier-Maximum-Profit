@@ -14,7 +14,7 @@
 --   reagents = { { id = itemID, qty = n, alt = { other itemIDs that fit } }, ... },
 --   t = time read }
 -- Only required reagents are kept; optional/finishing ones are skipped.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 

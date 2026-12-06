@@ -21,7 +21,7 @@
 -- The core reads that at startup, loads the module when one of those events
 -- or messages happens (it then gets that same event), or when you type one
 -- of its /cmp commands.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 
 local Module = {}

@@ -1,4 +1,4 @@
--- CueTheCashier Crafting: the Guides window (0.51.0, Kim).
+-- CueTheCashier Crafting: the Guides window (0.51.0).
 --
 -- Step-by-step help for one goal at a time. A guide is a small table:
 --   ns.Guides.Register(key, { title = "...", order = 10,
@@ -8,10 +8,11 @@
 -- and when prices or your skill change, so a guide is always worked out
 -- from what you have now. New guides only need a Register call.
 --
--- Guides in 0.51.0: "Profession levelling" (GuideLevel.lua) and
--- "Vendor to AH" (GuideFlip.lua). Opened from the Control Center
+-- Guides: "What to craft" (GuideCraft.lua, 0.53.0), "Profession levelling"
+-- (GuideLevel.lua), "Vendor to AH" (GuideFlip.lua), "Cheapest crates"
+-- (GuideCrates.lua, 0.52.0). Opened from the Control Center
 -- (Crafting > Guides) or /cmp guides.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 
@@ -58,7 +59,7 @@ local function Build()
   local list = Sorted()
   for i = #list, 1, -1 do
     local g = list[i]
-    local b = f:AddButton(g.button or g.title, 110, function() G.Select(g.key) end, "Show the " .. g.title .. " guide.")
+    local b = f:AddButton(g.button or g.title, 100, function() G.Select(g.key) end, "Show the " .. g.title .. " guide.")
     f.guideButtons[g.key] = b
   end
   local t = ns.db.settings

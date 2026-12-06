@@ -2,7 +2,7 @@
 -- house: full scan, the Craft Trade window and its Buy, Sell,
 -- Auctions, Post, Vendor, Snipe, Disenchant and Shopping tabs, and buying.
 -- Loaded by the core when the auction house opens (see the .toc).
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local ADDON_NAME, ns = ...
 local CM = CueTheCashier
 -- 0.42.5: lists keep their scroll spot through CM.SetRows (core Widgets.lua,
@@ -48,7 +48,7 @@ function Module:OnEnable()
   end)
 
   -- The debug test scan (/cmp test) and /cmp fullscan force were removed
-  -- in 0.49.0 (Kim): no longer needed.
+  -- in 0.49.0: no longer needed.
   self:RegisterCommand("fullscan", function() ns.Scanner:Start() end, "/cmp fullscan")
   self:RegisterCommand("button", function(_, rest)
     -- /cmp button width|height|raise <number>, or /cmp button reset.

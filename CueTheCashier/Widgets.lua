@@ -1,9 +1,9 @@
 -- CueTheCashier: small UI pieces shared by the core and every module.
 -- (Fonts, templates and colours come from the skin, see Skins.lua.)
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 
--- Our windows come to the front when you click them (0.45.0, Kim): they all
+-- Our windows come to the front when you click them (0.45.0): they all
 -- share Blizzard's own window layer (MEDIUM, like the auction house and
 -- profession windows) and are "top level", so the one you click is drawn
 -- over the others, ours and Blizzard's alike. Before, each had its own
@@ -56,7 +56,7 @@ function CM.ShowItemTooltip(owner, what)
 end
 
 -- A question with up to three answers, in a small window of our own (no
--- new StaticPopupDialogs entry; Kim's rule). Not for purchases: those need
+-- new StaticPopupDialogs entry; a tester's rule). Not for purchases: those need
 -- Blizzard's popup (CM.Confirm).
 --   CM.Choose("Text", { { "None", fn }, { "10", fn }, { "All 20", fn } })
 -- Escape or the X picks nothing.
@@ -120,7 +120,7 @@ function CM.Choose(text, answers)
 end
 
 -- New rows for a list (a Blizzard ScrollBox) without jumping back to the
--- top (Kim, 0.42.4: no list should jump when you click in it). Every list
+-- top (0.42.4: no list should jump when you click in it). Every list
 -- in the addon goes through here. keepScroll = false starts at the top
 -- (e.g. another group picked).
 function CM.SetRows(box, rows, keepScroll)

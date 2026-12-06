@@ -4,7 +4,7 @@
 -- VendorBuy: copper per single item, before any discount.
 -- VendorSold: reagents known to be sold by vendors (the addon adds
 -- more when you see them at a merchant).
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 
 CM.VendorBuy = {

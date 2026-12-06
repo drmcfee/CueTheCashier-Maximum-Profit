@@ -17,7 +17,7 @@
 -- Saved per character: CueTheCashierDB.toVendor["Name - <server key>"] =
 --   { items = { [itemID] = { n = count, pending = bought, not yet seen in the mailbox } },
 --     mail = { [itemID] = count in the mailbox when last read } }
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 local API = CM.API
 
@@ -103,7 +103,7 @@ local function SellPrice(id)
 end
 
 -- ------------------------------------------------------------------
--- "Vendor it" after too many reposts (0.46.0, Kim; per unit since 0.46.1)
+-- "Vendor it" after too many reposts (0.46.0, a tester; per unit since 0.46.1)
 -- What the auction house earns over a vendor, per item: the expected sale
 -- after the cut minus the vendor sell price. Each expired auction lost its
 -- deposit (5% of the vendor price per 2 hours, 0.48.0). Units that failed so

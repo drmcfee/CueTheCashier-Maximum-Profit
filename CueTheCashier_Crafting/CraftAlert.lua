@@ -1,4 +1,4 @@
--- CueTheCashier Crafting: craft finished alert (0.47.0, Kim).
+-- CueTheCashier Crafting: craft finished alert (0.47.0).
 --
 -- When a craft run you started is done (the whole batch: Create All, our
 -- Task List click, Create with a count; a single craft counts as a batch
@@ -11,7 +11,7 @@
 -- batch's recipe).
 -- GUESS: the sound kit numbers below are the game's own (SOUNDKIT names are
 -- used when the client has them); needs a listen on Forever.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 

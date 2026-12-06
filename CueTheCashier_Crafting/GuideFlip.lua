@@ -1,4 +1,4 @@
--- CueTheCashier Crafting: the "Vendor to AH" guide (0.51.0, Kim).
+-- CueTheCashier Crafting: the "Vendor to AH" guide (0.51.0).
 --
 -- Items sold by vendors you have visited that sell for more on the
 -- auction house: buy at the vendor, post on the auction house. The same
@@ -8,7 +8,7 @@
 -- The price paid is what the vendor asked when you last visited it
 -- (recorded since 0.51.0), else the item's base vendor price. Click a row:
 -- map pin to the vendor and the plan in chat.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 local API = CM.API

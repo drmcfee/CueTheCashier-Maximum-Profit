@@ -1,4 +1,4 @@
--- CueTheCashier Crafting: queue timer on the cast bar (0.42.0, Kim).
+-- CueTheCashier Crafting: queue timer on the cast bar (0.42.0).
 --
 -- When you craft several at once (our Craft button, Blizzard's Create or
 -- Create All: anything that calls C_TradeSkillUI.CraftRecipe with a
@@ -11,7 +11,7 @@
 -- The label sits on Blizzard's player cast bar. When that bar isn't
 -- shown (another addon draws its own), the label stands alone just above
 -- the middle of the screen's bottom instead. No rules per addon.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 
@@ -97,7 +97,7 @@ end
 
 local function Build()
   frame = CreateFrame("Frame", "CueTheCashierCraftTimer", UIParent)
-  -- 0.48.0 (Kim): HIGH drew under some cast bars (other addons draw their
+  -- 0.48.0: HIGH drew under some cast bars (other addons draw their
   -- own, often at HIGH with a higher level), so the label was hidden. It
   -- draws above them now, with an outline so it reads on any bar.
   frame:SetFrameStrata("DIALOG")

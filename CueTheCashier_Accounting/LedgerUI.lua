@@ -7,7 +7,7 @@
 --   Profit  - one line per item: average buy and sell price, resale
 --             profit per item, and profit, for today, 7 days or all time
 --   Other   - repairs, postage, AH cut, lost deposits and trades (0.36)
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 local API = CM.API

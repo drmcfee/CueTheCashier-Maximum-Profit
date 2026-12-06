@@ -93,7 +93,7 @@
 -- you have visited, with what you paid there (Travel module).
 -- Minor 21 (0.52.0): GetVendorItems entries of recipes say recipe, req
 -- (reputation needed) and canBuy (for this character).
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 
 local API = { VERSION = 1, MINOR = 21 }

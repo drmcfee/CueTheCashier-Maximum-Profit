@@ -8,7 +8,7 @@
 --
 -- Positions are in UI units and were measured from a screenshot of
 -- Blizzard's window, so the two windows line up.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 local API = CM.API

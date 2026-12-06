@@ -9,7 +9,7 @@
 -- (## X-CueTheCashier-LoadOn in their .toc). When one of those happens the
 -- module is loaded first and then gets the same event, so it never misses
 -- the event that woke it up (e.g. AUCTION_HOUSE_SHOW, MAIL_SHOW).
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 
 local frame = CreateFrame("Frame")

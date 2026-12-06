@@ -29,7 +29,7 @@
 --   0 means "not known" (a name search only gives min).
 --   Without the CueTheCashier_History folder, history is kept in
 --   CueTheCashierDB.history instead and moved over once it is installed.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 
 local Data = {}
@@ -471,7 +471,7 @@ end
 -- It is rebuilt from the ledger each time, so nothing is lost if it goes.
 -- ------------------------------------------------------------------
 Data.MIN_AUCTIONS = 2 -- auctions needed before a sale rate is shown
--- "Low data" (0.45.0, Kim): sale numbers that rest on fewer sold + expired
+-- "Low data" (0.45.0): sale numbers that rest on fewer sold + expired
 -- auctions than this get a "(low data)" mark in the tooltip, so a rate from
 -- 2 auctions isn't trusted like one from 200. Settings > Item tooltips can
 -- change the number (CM.ProfileSettings().lowDataAt).

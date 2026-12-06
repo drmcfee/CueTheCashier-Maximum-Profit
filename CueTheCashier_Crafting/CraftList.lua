@@ -8,13 +8,13 @@
 --   * Restock items: what your restock rules ask for (Restock.lua).
 -- What to craft is shown on the Task List (TaskList.lua), in its
 -- "Profession crafts" section; since 0.46.0 there is no separate Crafting
--- List window (Kim: one list). A reagent that is cheapest to craft
+-- List window (one list). A reagent that is cheapest to craft
 -- yourself becomes a craft of its own ("for reagents", made first). Each
 -- finished craft is taken off the list. The list is saved per character.
 --
 -- Seen in game (0.45.0): C_TradeSkillUI.CraftRecipe works from a click on
 -- our list while the profession window is open.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 local API = CM.API
@@ -30,7 +30,7 @@ local function Queue()
   return c.queue
 end
 
--- Crates on the Task List (0.52.0, Kim): the empty Waylaid Crate and the
+-- Crates on the Task List (0.52.0): the empty Waylaid Crate and the
 -- bundle it is filled with go on the list like a craft's reagents, so the
 -- Task List buys (or crafts) them.
 -- ns.Char().crates[crateItemID] = { name, item = bundle itemID, count }.
@@ -255,7 +255,7 @@ function L.Summary()
     end
   end
   -- Reagent crafts first (they are made first), then each keeps the spot
-  -- it got when it came on the list (0.42.0, Kim): one more or one less
+  -- it got when it came on the list (0.42.0): one more or one less
   -- doesn't move rows around. New ones go last, most profitable first.
   local order = probing and { next = 0, spot = {} } or OrderTable() -- trial counts don't touch the spots
   local fresh = {}
@@ -352,7 +352,7 @@ function L.CraftNext()
 end
 
 -- ------------------------------------------------------------------
--- Crafting from the Task List (0.45.0, Kim)
+-- Crafting from the Task List (0.45.0)
 -- A craft row on the Task List: one click opens the right profession and
 -- starts the craft, but only when every reagent is in your bags; otherwise
 -- nothing opens and the missing reagents are listed.
@@ -409,7 +409,7 @@ function L.CraftFromTask(c)
     StartCraft(c.id, count, c.name)
     return
   end
-  -- Seen in game (0.45.0, Kim): the game only starts a craft from a click
+  -- Seen in game (0.45.0): the game only starts a craft from a click
   -- made while its profession window is open, so the first click opens the
   -- window and the second one crafts.
   local T = C_TradeSkillUI
@@ -446,7 +446,7 @@ end
 local lastPublished
 function L.MaxPercent() return tonumber(ns.db.settings.shopMaxPercent) or 120 end
 
--- The most to pay for one auction reagent, e.top (0.50.0, Kim): the
+-- The most to pay for one auction reagent, e.top (0.50.0): the
 -- usual ceiling (list price x /cmp prof max), or more when every queued
 -- craft using it still makes its minimum profit (the Crafting operation's
 -- Lowest profit) at that price. A craft's room above its minimum profit is
@@ -523,7 +523,7 @@ function L.BuyReagent(e)
 end
 
 -- ------------------------------------------------------------------
--- Enough on the auction house? (0.42.0, Kim) When a recipe goes on the
+-- Enough on the auction house? (0.42.0) When a recipe goes on the
 -- list N times but the reagents to buy aren't all for sale at or under the
 -- Shopping tab's top price (list price x /cmp prof max), ask: none, what is
 -- for sale, or all N. Counts come from the last full scan (0.42.0 or newer
@@ -591,7 +591,7 @@ local function Set(id, n)
   Queue()[id] = n > 0 and n or nil
 end
 
--- Recipes queued with "Only N" / "What's for sale" (0.49.0, Kim): if the
+-- Recipes queued with "Only N" / "What's for sale" (0.49.0): if the
 -- reagents are gone when you buy, they come off the list (L.SupplySeen).
 local function Limited()
   local c = ns.Char()
@@ -599,7 +599,7 @@ local function Limited()
   return c.queueLimited
 end
 
--- 0.49.0 (Kim): while the "not enough on the auction house" question is
+-- 0.49.0: while the "not enough on the auction house" question is
 -- open, the short recipes are NOT on the list (nothing gets bought or
 -- crafted for them). L.waiting = { ask = function, ids = { [id] = n } }
 -- until you answer; the Task List shows a line to ask again.
@@ -624,14 +624,14 @@ end
 
 -- One recipe went from `before` to its count now (Add to list, +1 clicks).
 -- [recipeID] = true: you said "All" for it, so adding more doesn't ask
--- again (0.50.0, Kim: one warning is enough) until it is made or taken off
+-- again (0.50.0, a tester: one warning is enough) until it is made or taken off
 -- the list. Saved per character, so a /reload doesn't ask again.
 local function Accepted()
   local c = ns.Char()
   c.queueAccepted = type(c.queueAccepted) == "table" and c.queueAccepted or {}
   return c.queueAccepted
 end
--- 0.50.0 (Kim): only when a recipe first goes on the list. Adding more to
+-- 0.50.0: only when a recipe first goes on the list. Adding more to
 -- one already queued never asks, whatever the first answer was.
 function L.CheckSupply(id, before)
   local want = Queue()[id] or 0
@@ -662,7 +662,7 @@ end
 
 -- A whole list was made (Craft List button): one question for all the
 -- recipes that are short, most profitable first.
--- What the supply check saw, into the log (0.47.0, Kim's Cured Light Hide
+-- What the supply check saw, into the log (0.47.0, a tester's Cured Light Hide
 -- case: 20 queued, 6 Light Hide for sale, no question asked).
 local function LogSupply(summary)
   for _, e in ipairs(summary.reagents) do
@@ -711,7 +711,7 @@ function L.CheckSupplyAll()
   end
   local text = ("%d recipes on the list need more reagents than the auction house has at prices that keep your minimum profit (or up to %d%% of the list price):\n\n%s\n\n%s\n\nQueue them?")
     :format(#short, L.MaxPercent(), table.concat(lines, "\n"), ShortText(list))
-  -- Not queued until you answer (0.49.0, Kim).
+  -- Not queued until you answer (0.49.0).
   local held = {}
   for _, id in ipairs(short) do Set(id, 0); held[id] = full[id] end
   local function Ask()
@@ -735,7 +735,7 @@ function L.CheckSupplyAll()
   Ask()
 end
 
--- The Shopping tab looked an item up (0.49.0, Kim): forSale under the top
+-- The Shopping tab looked an item up (0.49.0): forSale under the top
 -- price. Recipes queued with "What's for sale" / "Only N" that now lack it
 -- (someone bought it first) are made smaller or taken off, with a chat line.
 function L.SupplySeen(itemID, forSale)
@@ -794,7 +794,7 @@ function L.Add(recipeID, n)
   local r = ns.db.recipes[recipeID]
   local held = L.waiting and L.waiting.ids and L.waiting.ids[recipeID]
   if held then
-    -- 0.50.0 (Kim's log said "0 x" here): it waits for your answer.
+    -- 0.50.0 (a tester's log said "0 x" here): it waits for your answer.
     CM.Print(("Task List: %s waits for your answer (not enough on the auction house)."):format(r and r.name or ("recipe " .. recipeID)))
   else
     CM.Print(("Task List: %d x %s."):format(q, r and r.name or ("recipe " .. recipeID)))
@@ -805,7 +805,7 @@ end
 function L.Count(recipeID) return Queue()[recipeID] or 0 end
 
 -- ------------------------------------------------------------------
--- One list (0.46.0, Kim): the Crafting List window is gone. Its crafts are
+-- One list (0.46.0): the Crafting List window is gone. Its crafts are
 -- the Task List's "Profession crafts" section, and the Task List has its
 -- Queue... and Clear buttons. The queue itself (ns.Char().queue) is the
 -- same saved table as before, so nothing queued is lost.
@@ -991,7 +991,7 @@ function L.HookButton(page)
   end)
   listButton:SetScript("OnLeave", function() GameTooltip:Hide() end)
 
-  -- Make Group and Advertise moved to the Control Center in 0.50.0 (Kim:
+  -- Make Group and Advertise moved to the Control Center in 0.50.0 (a tester:
   -- other addons replace this window and hid them).
   -- Above the page's own art, so it can't hide behind it.
   if page.GetFrameLevel then

@@ -11,7 +11,7 @@
 --
 -- Whole stacks only: when only part of a stack may go, it stays (split it
 -- by hand). Soulbound items are never sent.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 local API = CM.API
 
@@ -197,7 +197,7 @@ function Mail.UpdateButton()
     button:SetScript("OnLeave", function() GameTooltip:Hide() end)
   end
   if queue or not OnInbox() then
-    -- Send Mail tab: no big button any more (0.42.3, Kim). Sending by
+    -- Send Mail tab: no big button any more (0.42.3). Sending by
     -- Mailing operations is in the small arrow menu next to To: (MailTo.lua).
     button.mode = "send"
     button:Hide()

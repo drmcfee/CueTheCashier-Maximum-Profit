@@ -3,9 +3,26 @@
 All notable changes to CueTheCashier: Maximum Profit. Newest first.
 Versions below 1.0 are beta: saved data is kept between versions, but settings and commands can still change.
 
+## 0.53.0
+
+- **What to craft**: a new guide in the Guides window, first in the row. Craft suggestions from
+  price history and sale rate: every recipe you know that makes at least 30% over its cost, best profit
+  a day first. The price is today's market value, or the 30-day average when that is lower, so a price
+  that just jumped up is not trusted. Profit a day = profit each x how many sell a day (yours, else your
+  region's) x the sale rate. Items that rarely sell (under 25%) are left out; items with no sales seen
+  yet come last, guessed at 1 a day. It suggests about two days of sales, minus what you already have.
+  Hover for cost, price now and the 30-day average, profit, sale rate and sold a day. Click: on the Task List.
+- **Out of other addons' way**: the Task List and the Guides window now open where they cover no
+  other open window, another addon's or ours (a profession addon's window, bags, side panels; ElvUI's
+  full-screen layer is looked into). Once you drag one, your spot always wins. When no spot is free it
+  takes the one that covers the least and says so once, quietly in chat. Our buttons on Blizzard windows
+  already moved out of the way since 0.40.
+- Fix: one-line messages in the Task List and Guides windows use the whole row, and the empty Task List
+  says "Nothing to do. Queue... adds crafts." (it was cut off since 0.46.0).
+
 ## 0.52.0
 
-- **Cheapest crates** (Kim): a new guide in the Guides window (**Crates** button). All 30 Waylaid Crates
+- **Cheapest crates**: a new guide in the Guides window (**Crates** button). All 30 Waylaid Crates
   (Apprentice, Journeyman, Expert, Artisan) with what one costs you now: the empty crate from the auction
   house plus the cheapest bundle to fill it (what you still need, bags and bank count, at the cheapest way
   to get it: auction house, vendor or your own craft), cheapest first, next to about what the crate pays.
@@ -13,7 +30,7 @@ Versions below 1.0 are beta: saved data is kept between versions, but settings a
   bundle go on the Task List (a "Crates" part at the top), and the Task List lists what to buy or craft,
   like a craft's reagents. Right-click a crate (in the guide, or click it on the Task List): map pin to the
   Supply Officer (Marcy Baker or Dokimi). Right-click it on the Task List after you turn it in to take it off.
-- **Vendor recipes** (Kim): at a merchant, CueTheCashier now remembers which recipes it sells, their gold
+- **Vendor recipes**: at a merchant, CueTheCashier now remembers which recipes it sells, their gold
   price and the reputation they need ("Requires Thorium Brotherhood - Honored"). Your own reputation and
   what the game lets each character buy stay on your computer only. The levelling guide (with "Also suggest
   recipes I haven't learned") only suggests a vendor recipe this character can buy now, shows its price
@@ -22,7 +39,7 @@ Versions below 1.0 are beta: saved data is kept between versions, but settings a
 
 ## 0.51.0
 
-- **Guides** (Kim): a new window with step-by-step help, opened from the Control Center (Crafting >
+- **Guides**: a new window with step-by-step help, opened from the Control Center (Crafting >
   **Guides**) or `/cmp guides`. New guides can be added later without changing the window.
 - **Profession levelling guide**: pick a profession and it shows the cheapest way from your skill to
   your current maximum, in steps like "54-74: 21 x Embossed Leather Gloves", with the cost. It picks, for
@@ -39,103 +56,103 @@ Versions below 1.0 are beta: saved data is kept between versions, but settings a
   Click a row: map pin to the vendor and the plan in chat. Vendors now remember what they charge you
   (from your next visit), so this works away from the vendor too.
 
-- **Never post** (Kim): right-click an item in the Post Scan list and pick **Never post this**. It is left
+- **Never post**: right-click an item in the Post Scan list and pick **Never post this**. It is left
   out of every Post Scan from then on, on all your characters. The **Ignored (N)** button on the Post tab
   lists them; click one there to post it again.
-- **Fix: Control Center buttons needed two or three clicks** (Kim): the window redrew itself every second
+- **Fix: Control Center buttons needed two or three clicks**: the window redrew itself every second
   by hiding and showing all its buttons, which dropped a click that fell on a redraw. Buttons now stay
   put, and it never redraws while a mouse button is held.
-- **Quieter log** (Kim): with debug on, the merchant and bag watchers no longer write "-> nothing" every
+- **Quieter log**: with debug on, the merchant and bag watchers no longer write "-> nothing" every
   few seconds, and the profession window's recipe lines are only written when they change.
 
 ## 0.50.0
 
-- **Control Center** (Kim): right-click the minimap button (it used to open the Task List). One small
+- **Control Center**: right-click the minimap button (it used to open the Task List). One small
   window with the Task List and Queue..., **Update all** (a group for every profession, from the recipes
   CueTheCashier has read, no profession window needed), one row per profession with **Open**,
   **Advertise** and **Group**, the last full scan with **Scan now** (at the auction house), and Destroy,
   Ledger, Settings and Log.
-- **Make Group and Advertise left the profession window** (Kim: other profession addons replace that
+- **Make Group and Advertise left the profession window** (other profession addons replace that
   window). They are in the Control Center now. The Craft List button stays.
-- **Shift-click to add** (Kim): with the chat box closed, Shift-click a recipe in any profession window,
+- **Shift-click to add**: with the chat box closed, Shift-click a recipe in any profession window,
   also another addon's, and one goes on the Task List (chat says so). With the chat box open it links
   as always. Each Shift-click is written to `/cmp log` for now, so we can see what other addons send.
-- **Anti-bait** (Kim): Posting operations have **Bait: % under the next price** (50 by default, 0 = off)
+- **Anti-bait**: Posting operations have **Bait: % under the next price** (50 by default, 0 = off)
   and **When the cheapest is bait**: post against the next price (default) or don't post. The cheapest
   auction counts as bait when it is one stack or less (1 for gear) and that far under the next price.
   Cancel Scan doesn't cancel your auctions because of bait.
-- **Asked once** (Kim): "not enough on the auction house" is only asked when a recipe first goes on the Task List. Adding more of a recipe already on it never asks again, whatever you answered.
-- **Minimum profit decides** (Kim): reagents may cost more than the usual top price (list price x /cmp prof max) as long as every craft using them still makes its minimum profit (the Crafting operation's Lowest profit). The Shopping tab buys up to that price too, and you're only warned when the crafts would fall below their minimum profit.
-- **Still up** (Kim): the Auctions tab shows, next to Sold, what your auctions still up bring if they all
+- **Asked once**: "not enough on the auction house" is only asked when a recipe first goes on the Task List. Adding more of a recipe already on it never asks again, whatever you answered.
+- **Minimum profit decides**: reagents may cost more than the usual top price (list price x /cmp prof max) as long as every craft using them still makes its minimum profit (the Crafting operation's Lowest profit). The Shopping tab buys up to that price too, and you're only warned when the crafts would fall below their minimum profit.
+- **Still up**: the Auctions tab shows, next to Sold, what your auctions still up bring if they all
   sell at their buyout, after the auction house cut.
 
 ## 0.49.0
 
 Clean-up and bug fixes.
 
-- **Settings has two tabs** (Kim): **Settings** for everyday choices and **Advanced** for debug mode,
+- **Settings has two tabs**: **Settings** for everyday choices and **Advanced** for debug mode,
   Region and Server type, shared commodity prices and the one-key keys.
 - **One-key: your own key** (Advanced): click it and press any key (with Ctrl, Alt or Shift if you
   like). That key then does the next one-key step, like the macro or the scroll wheel. Right-click clears it.
 - **Tooltip question** in the first-run setup: Short, Normal or Full item tooltips. Players who already
   saw the welcome window get it once too. Single lines can still be changed in Settings > Item tooltips.
-- **The log is always on and saved** (Kim): `/cmp log` now keeps every CueTheCashier chat message
+- **The log is always on and saved**: `/cmp log` now keeps every CueTheCashier chat message
   (scan started, scan done with how many items, bought, crafts queued ...) even with debug mode off,
   keeps the last 250 lines, and keeps them after `/reload`. The same line many times in a row is
   written once with a count, like "... x312".
-- **Crafts wait for your answer** (Kim): when the auction house doesn't have enough reagents for what
+- **Crafts wait for your answer**: when the auction house doesn't have enough reagents for what
   you queue, those crafts are not on the Task List until you choose None, What's for sale or All. If
   you close the question, the Task List shows a line to answer it.
-- **Gone before you buy** (Kim): crafts you queued with "What's for sale" (or "Only N") get smaller or
+- **Gone before you buy**: crafts you queued with "What's for sale" (or "Only N") get smaller or
   come off the Task List when the Shopping tab finds the reagents are gone, with a chat line saying so.
 - **New folder CueTheCashier_Travel**: the vendors you have visited and the map pins to them moved
   out of Crafting into their own folder, which loads only when needed. Install all seven folders. Your
   saved vendors are copied over by themselves. `/cmp vendors` lists them.
-- The Profile button on the Settings tab shows just the profile name (no "(change)"), so it fits (Kim).
+- The Profile button on the Settings tab shows just the profile name (no "(change)"), so it fits.
 - **Removed**: the debug test scan (`/cmp test`) and `/cmp fullscan force`. They were for development.
-- **Fix** (Kim): a bag you have equipped (for example a Light Leather Reagent Bag in the reagent bag slot)
+- **Fix**: a bag you have equipped (for example a Light Leather Reagent Bag in the reagent bag slot)
   no longer counts as one you own, so crafting 5 makes 5, not 4. Only bags and bank count as stock.
-- **Fix** (Kim): the deal tabs said "no longer a good price" when you didn't have enough gold. They now
+- **Fix**: the deal tabs said "no longer a good price" when you didn't have enough gold. They now
   say "you don't have enough gold (costs X, you have Y)", also when buying a stack.
 
 ## 0.48.0
 
-- **Old auction data warning** (Kim): with crafts on the Task List and your last scan more than an hour
+- **Old auction data warning**: with crafts on the Task List and your last scan more than an hour
   old, the Task List shows only a bar first, with **Scan now** and **Ignore**. Scan now clears the queued
   crafts (they were worked out with old prices) and starts a full scan, so you queue again with fresh
   prices; it is greyed out until the auction house is open, and its tooltip says so. Ignore keeps the
   queue and shows the list (the bar comes back once your next scan is an hour old).
-- **Region and server type by hand** (Kim): Settings > General has **Region** and **Server type**, both
+- **Region and server type by hand**: Settings > General has **Region** and **Server type**, both
   "Auto" (what the game says). Pick something else only if CueTheCashier got it wrong; it takes effect after
   /reload. Each server type keeps its own prices, and nothing is moved or deleted, so Auto brings the old
   ones back. When your pick differs from what the game said, a window shows a ready-made report to copy
   into a bug report. The first time you log in, a small window says what was detected and where to change it.
-- **Advertise in Trade chat** (Kim): an **Advertise** button in the profession window posts
+- **Advertise in Trade chat**: an **Advertise** button in the profession window posts
   "[Profession] looking for work, your mats, tip 5g" to Trade chat, with the game's clickable profession
   link. Right-click it to change the text and tip (per profession). For a macro or key binding:
   `/cmp prof advert <profession>`. Works in cities (Trade chat), at most once a minute per profession.
-- **Deposit fix** (Kim): the deposit is 5% of the vendor sell price per 2 hours (2 hours 5%, 8 hours 20%,
+- **Deposit fix**: the deposit is 5% of the vendor sell price per 2 hours (2 hours 5%, 8 hours 20%,
   24 hours 60%), 5 times that at a neutral auction house, following the item's Posting operation duration.
   It was a flat 20%. Profit, "Vendor it", vendor flips and the ledger's lost deposits use it.
-- **Default duration 2 hours** (Kim) for Posting operations and the Sell tab (was 8 hours). Durations you
+- **Default duration 2 hours** for Posting operations and the Sell tab (was 8 hours). Durations you
   set yourself in an operation are kept.
-- Fix (Kim): the craft timer next to the cast bar was hidden under the cast bar. It now draws on top, with an
+- Fix: the craft timer next to the cast bar was hidden under the cast bar. It now draws on top, with an
   outline.
 - API minor 17: GetAuctionDeposit / GetAuctionDepositRate take a duration, GetAuctionDataAge,
   GetServerChoice / SetServerChoice.
 
 ## 0.47.0
 
-- **Task List in working order** (Kim): the Profession crafts come last, after the places to get reagents
+- **Task List in working order**: the Profession crafts come last, after the places to get reagents
   (first get everything, then craft). They are grouped by profession, one block each, so going top to bottom
   opens each profession window once. A reagent you craft yourself is a **Craft first** step right above the
   craft that uses it, with how many are needed ("Craft first: 2 x Bolt of Linen Cloth (4 needed)"). A
   profession whose crafts are reagents for another profession's crafts comes first. The order is set when crafts are queued and stays put while you craft.
-- **Crafting done alert** (Kim): when a craft run you started is finished (the whole batch, not each
+- **Crafting done alert**: when a craft run you started is finished (the whole batch, not each
   item), CueTheCashier plays a sound and shows "Crafting done" in the middle of the screen, raid warning
   style. Settings > Crafting: pick the sound (picking one plays it) or Off, and turn the screen message on
   or off. A run that stops early gives no alert.
-- **Crafter follows the group tree** (Kim): a sub-group's Crafting operation with an empty Crafter uses the
+- **Crafter follows the group tree**: a sub-group's Crafting operation with an empty Crafter uses the
   Crafter of its parent group's operation, and so on up to the Base Group. API minor 16:
   `API.GetInheritedOperationValue(itemID, kind, key)`.
 - Fix: the Overview's "Full scan ready" countdown now ticks while the window is open.
@@ -149,7 +166,7 @@ Clean-up and bug fixes.
 
 ## 0.46.1
 
-- Fix (Kim): "Vendor it" counted every expired auction since the last sale for the whole item, so freshly
+- Fix: "Vendor it" counted every expired auction since the last sale for the whole item, so freshly
   crafted Kaldorei Spider Kabobs got "3 failed posts, vendor it" although some had sold. Now every post is
   tracked as a lot: when it went up, how many came back expired and how many sold. Units that come back carry
   their failed tries with them; fresh crafts start at 0 and sales never count as fails. "Vendor it" names only

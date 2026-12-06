@@ -19,7 +19,7 @@
 --   openers = { [skillLine] = spellID that opened its recipe window },
 --   settings = { detailsX, detailsY },
 -- }
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local ADDON_NAME, ns = ...
 local CM = CueTheCashier
 -- 0.42.5: lists keep their scroll spot through CM.SetRows (core Widgets.lua,

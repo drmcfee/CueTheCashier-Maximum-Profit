@@ -4,7 +4,7 @@
 -- to its tooltip through the CM_MINIMAP_TOOLTIP message. Drag it around
 -- the edge of the minimap; the spot is saved.
 -- /cmp minimap hides or shows it.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 
 local ICON = CM.ICON_ROUND
@@ -63,7 +63,7 @@ local function Build()
 
   button:SetScript("OnClick", function(_, b)
     if b == "RightButton" then
-      CM.ControlCenter.Toggle() -- 0.50.0 (Kim): was the Task List
+      CM.ControlCenter.Toggle() -- 0.50.0: was the Task List
     else
       CM.Try("Main window", CM.MainWindow.Toggle, CM.MainWindow)
     end

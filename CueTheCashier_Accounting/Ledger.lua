@@ -29,7 +29,7 @@
 --   other  = { {t, kind, money (+ income, - cost), note, char}, ... }
 -- }
 -- (Before 0.14.0 this was CueTheCashierDB.ledger; Module.lua moves it once.)
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 local API = CM.API
@@ -234,7 +234,7 @@ function Ledger:Summary(since)
     total.profit = total.profit + it.profit
     if it.boughtQty > 0 or it.soldQty > 0 then list[#list + 1] = it end
   end
-  -- 0.47.0 (Kim): the period's profit is what came in minus what went out
+  -- 0.47.0: the period's profit is what came in minus what went out
   -- (received - spent), so the summary line adds up. The per-item numbers
   -- above still compare a sale with the average price paid for that item;
   -- their sum stays in total.itemProfit.

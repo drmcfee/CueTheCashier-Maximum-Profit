@@ -6,10 +6,10 @@
 -- what it sells. Shared by all your characters (CueTheCashierTravelDB.vendors).
 -- The Task List then pins the nearest known vendor that sells a reagent,
 -- with Blizzard's own map pin (C_Map.SetUserWaypoint + super tracking).
--- GUESS: Forever has retail's map pin API (Kim sees map pins in game).
+-- GUESS: Forever has retail's map pin API (a tester sees map pins in game).
 -- Until an outside vendor list is added, only vendors you have visited
 -- are known.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 
@@ -60,7 +60,7 @@ local function MerchantPrice(i)
 end
 
 -- ------------------------------------------------------------------
--- Vendor recipes (0.52.0, Kim): what a vendor needs before it sells you a
+-- Vendor recipes (0.52.0): what a vendor needs before it sells you a
 -- recipe (a reputation standing), saved with the vendor; that part could
 -- be shared later. What this character has (its reputation, and whether
 -- the game let it buy the recipe) is saved per character and stays on

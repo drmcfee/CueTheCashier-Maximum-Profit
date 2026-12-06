@@ -16,7 +16,7 @@
 -- (Blizzard_Professions: ProfessionsFrame.CraftingPage with RecipeList and
 -- SchematicForm), since its addon API is the retail one. If it isn't
 -- there, /cmp prof says so in the log.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 local API = CM.API

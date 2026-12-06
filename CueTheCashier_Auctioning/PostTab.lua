@@ -19,14 +19,14 @@
 --   cheapest other auction     post that much minus "undercut by"
 --   ... above highest price    post at highest price
 --   ... below lowest price     as set: don't post / lowest / normal / highest
---   ... looks like bait        as set (0.50.0, Kim): post against the next
+--   ... looks like bait        as set (0.50.0): post against the next
 --                              price, or don't post. Bait = at most one
 --                              stack and "baitGap" % under the next price.
--- Never post (0.51.0, Kim): right-click an item in the Post Scan list and
+-- Never post (0.51.0): right-click an item in the Post Scan list and
 -- pick "Never post this". Ignored items are left out of every Post Scan,
 -- on all your characters (CueTheCashierDB.settings.postIgnore). The
 -- "Ignored (N)" button lists them; click one there to post it again.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 local API = CM.API
@@ -182,7 +182,7 @@ end
 -- ------------------------------------------------------------------
 local function OpPrice(r, key) return API.GetOperationPrice("post", r.op, key, r.itemID) end
 
--- Is the cheapest other auction bait? (0.50.0, Kim) true when it is at
+-- Is the cheapest other auction bait? (0.50.0) true when it is at
 -- most one stack (1 for gear) and baitGap % or more under the next price.
 function PostTab.IsBait(r, s)
   local gap = tonumber(s and s.baitGap) or 50
@@ -199,7 +199,7 @@ end
 -- Works out the post price and quantity of a post row.
 local function DecidePost(r)
   local s = r.settings
-  -- 0.46.0 (Kim): expired so often that the deposits lost have eaten what
+  -- 0.46.0: expired so often that the deposits lost have eaten what
   -- the auction house earns over a vendor: sell it to a vendor instead.
   if API.GetRepostAdvice then
     -- 0.46.1: only the units that failed that often; the rest still post.
@@ -448,7 +448,7 @@ local function SortRows()
   table.sort(state.rows, function(a, b) return a.name < b.name end)
 end
 
--- Bag items the game hasn't loaded yet. Kim's first Post Scan of a
+-- Bag items the game hasn't loaded yet. a tester's first Post Scan of a
 -- session (0.41) found 4 items to post and the next one 10: until an item
 -- is loaded, Blizzard's sell check and commodity status can say "no" or
 -- "unknown", so such items were left out. Now we ask for them first and

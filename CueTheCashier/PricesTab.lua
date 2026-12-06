@@ -5,7 +5,7 @@
 --   Right: every price source, with its short name and its value for the
 --          item in the Item box.
 -- Formulas are explained in Formulas.lua.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 local API = CM.API
 local F = CM.Formula

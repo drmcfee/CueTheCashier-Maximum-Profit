@@ -10,7 +10,7 @@
 -- Shopping operation and lists only the ones on sale at or under the
 -- operation's highest price, up to its "buy up to" amount.
 -- Uses the shared code in DealPage.lua.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 local API = CM.API
@@ -103,7 +103,7 @@ ns.ShoppingTab = ns.DealPage.New({
     return "The shopping list is empty. Make a Craft List in a profession window first."
   end,
   boughtText = "Bought for the craft list.",
-  -- 0.49.0 (Kim): less for sale than the list needs (someone bought it
+  -- 0.49.0: less for sale than the list needs (someone bought it
   -- first)? Crafts queued with "What's for sale" shrink or come off.
   OnLoaded = function(page, r)
     if page.state.mode ~= "shop" or not r.need or (r.qty or 0) >= r.need then return end

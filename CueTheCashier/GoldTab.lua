@@ -2,10 +2,10 @@
 --
 -- Every character's gold is saved once a day (the last amount of the day
 -- counts), per server and faction:
---   CueTheCashierDB.goldHistory["EU Normal - Alliance"]["Malaeiel"] = { [dayStart] = copper }
+--   CueTheCashierDB.goldHistory["EU Normal - Alliance"]["Mainchar"] = { [dayStart] = copper }
 -- Kept for 400 days. The tab shows one bar per day for all characters
 -- together or one character, over 30 days, 90 days or a year.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 local API = CM.API
 

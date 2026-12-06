@@ -1,11 +1,11 @@
--- CueTheCashier Crafting: its parts of the Control Center (0.50.0, Kim).
+-- CueTheCashier Crafting: its parts of the Control Center (0.50.0).
 --
 -- "Crafting": the Task List and Queue..., and Update all groups (a group
 -- per profession from the saved recipes, no profession window needed).
 -- "Professions": one row per profession of this character with Open,
 -- Advertise (Trade chat; right-click to change the text) and Group.
 -- The Control Center itself is in the core (ControlCenter.lua).
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 local API = CM.API

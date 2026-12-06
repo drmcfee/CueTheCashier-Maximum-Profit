@@ -7,7 +7,7 @@
 -- Prices tab); with an item in Test item, each price shows its value for
 -- that item. Changes are saved when you press Enter or leave the box.
 -- Groups pick operations in the Groups tab, Operations view.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 local API = CM.API
 local G = CM.Groups

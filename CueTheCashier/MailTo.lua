@@ -1,4 +1,4 @@
--- CueTheCashier: the small arrow next to Send Mail's To: box (0.42.3, Kim).
+-- CueTheCashier: the small arrow next to Send Mail's To: box (0.42.3).
 --
 -- Replaces the big "Send Mail (n)" button. Click the arrow for a menu:
 --   * Send by Mailing operations (n)  sends your group items, as the old
@@ -7,10 +7,10 @@
 --   * Recently mailed  the last people you sent mail to,
 --   * Friends / Guild  online first.
 -- Picking a name puts it in the To: box. The button sits right of the box
--- (Kim's spot); if something else is there it goes just above the box.
+-- (a tester's spot); if something else is there it goes just above the box.
 -- Saved: CueTheCashierDB.mailNames[server key] = { full names by first name },
 --        CueTheCashierDB.recentMail[server key] = { name, ... } (newest first).
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 
 local T = {}

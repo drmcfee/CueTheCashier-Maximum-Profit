@@ -130,8 +130,8 @@ function GetBuildInfo() return "1.60.1", "71037", "", 16001 end
 function GetRealmName() return "" end
 function GetCurrentRegionName() return "EU" end
 function UnitFactionGroup() return "Alliance" end
-function UnitName() return "Malaeiel" end
-function UnitFullName() return "Malaeiel", "Nightwalker" end
+function UnitName() return "Mainchar" end
+function UnitFullName() return "Mainchar", "Lastname" end
 function UnitReaction() return 4 end
 function GetMoney() return M.money or 100000 end
 function IsLoggedIn() return M.loggedIn end

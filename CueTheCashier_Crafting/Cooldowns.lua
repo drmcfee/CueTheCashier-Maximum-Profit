@@ -4,8 +4,8 @@
 -- again; crafting one reads it again. The Overview shows them for every
 -- character on this server, and at login a chat line lists the ready ones.
 -- Saved per character: chars[key].cooldowns = { [recipeID] = { name, readyAt } }
--- Kim has no cooldown recipe yet: untested in game.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- a tester has no cooldown recipe yet: untested in game.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 local API = CM.API

@@ -1,4 +1,4 @@
--- CueTheCashier Crafting: the Queue window (0.42.2, Kim).
+-- CueTheCashier Crafting: the Queue window (0.42.2).
 --
 -- Opened by the Queue... button on the Task List. It lists your
 -- groups with a tick box each; Queue fills the Task List with the
@@ -8,7 +8,7 @@
 -- (ns.db.settings.queueGroups). The list is replaced, like the Craft
 -- List button's choices; then the auction house check asks if reagents
 -- are short.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 local API = CM.API

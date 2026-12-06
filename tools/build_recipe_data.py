@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+# Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 """Builds CueTheCashier_Crafting/RecipeData.lua: every profession recipe's
 skill levels (when it turns yellow and gray), what it makes, its reagents
 and where it is learned (trainer or recipe item), from the game's own data
@@ -96,7 +96,7 @@ def main(folder, out_file, build):
         f.write("-- [recipeID] = { skill line, yellow at, gray at, item made (0 = enchant), number made,\n")
         f.write('--   "reagent:count ...", learned from ("t" trainer, "i" recipe item, "a" with the\n')
         f.write('--   profession, "?" unknown), recipe item, its required skill, its base vendor price }\n')
-        f.write("-- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.\n")
+        f.write("-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.\n")
         f.write("local _, ns = ...\n\nns.RecipeData = {\n")
         f.write("\n".join(lines))
         f.write("\n}\n")

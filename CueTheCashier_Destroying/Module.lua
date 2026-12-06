@@ -3,7 +3,7 @@
 -- table can be checked on WoW Forever. Room for milling and prospecting
 -- later. The table and the disenchant values live in the core (a price
 -- source); this module only reads them through CueTheCashier.API.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local ADDON_NAME, ns = ...
 local CM = CueTheCashier
 

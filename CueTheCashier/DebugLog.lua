@@ -2,10 +2,10 @@
 -- When debug mode is on (/cmp debug), every CueTheCashier chat message plus
 -- detailed diagnostics go into a log. /cmp log opens a window where the text
 -- can be selected and copied (click in the text, Ctrl+A, Ctrl+C).
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 
--- 0.49.0 (Kim): the log keeps only the newest 250 lines (fps and load
+-- 0.49.0: the log keeps only the newest 250 lines (fps and load
 -- speed), oldest dropped first, and is saved, so it survives a /reload or
 -- a crash. Outside debug mode it still records what the player does and
 -- sees: every CueTheCashier chat message (scan started, scan done with N
@@ -35,7 +35,7 @@ local NOISY = {
   ITEM_KEY_ITEM_INFO_RECEIVED = true, REPLICATE_ITEM_LIST_UPDATE = true, AUCTION_HOUSE_THROTTLED_SYSTEM_READY = true,
   AUCTION_HOUSE_THROTTLED_MESSAGE_SENT = true, AUCTION_HOUSE_THROTTLED_MESSAGE_RESPONSE_RECEIVED = true,
 }
--- 0.51.0: the merchant and bag watchers too (Kim's log was full of them).
+-- 0.51.0: the merchant and bag watchers too (a tester's log was full of them).
 local function IsNoisyLabel(label)
   return label:find("Search") or label:find("Browse") or label:find("RequestMore")
     or label == "Vendor count down" or label == "Vendor sell button" or label == "Ledger merchant"

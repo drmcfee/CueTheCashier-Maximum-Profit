@@ -1,5 +1,5 @@
 -- CueTheCashier: adds saved auction prices to item tooltips.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 
 local LABEL = { 1, 1, 1 }       -- white, like Blizzard's own tooltip lines

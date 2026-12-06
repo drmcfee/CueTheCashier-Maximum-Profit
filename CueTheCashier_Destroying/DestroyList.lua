@@ -12,7 +12,7 @@
 -- Forever has no Prospecting or Milling (classic era professions), so
 -- disenchanting is the only kind of destroying for now.
 -- Saved: CueTheCashierDestroyingDB.ignore = { [itemID] = true }
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 local API = CM.API

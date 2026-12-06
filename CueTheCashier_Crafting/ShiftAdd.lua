@@ -1,7 +1,7 @@
 -- CueTheCashier Crafting: Shift-click a recipe to put it on the Task List
--- (0.50.0, Kim).
+-- (0.50.0).
 --
--- Kim's profession addon draws its own window without our Add to list
+-- a tester's profession addon draws its own window without our Add to list
 -- button. Every profession window, Blizzard's or another addon's, links a
 -- recipe when you Shift-click it: it hands the link to the game's chat
 -- link code (ChatEdit_InsertLink). We watch that code (a post-hook; the
@@ -15,7 +15,7 @@
 -- skipped (that splits a stack).
 -- First build: every link seen while a profession window is open is
 -- written to the log (/cmp log), to see what other addons send.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 
@@ -90,7 +90,7 @@ function S.OnLink(link, from)
   S.OnRecipe(recipeID, from)
 end
 
--- 0.50.0 fix (Kim's first test: nothing was logged): newer clients send links
+-- 0.50.0 fix (a tester's first test: nothing was logged): newer clients send links
 -- through ChatFrameUtil.InsertLink and HandleModifiedItemClick, not only
 -- ChatEdit_InsertLink, so all three are watched.
 function S.Hook()

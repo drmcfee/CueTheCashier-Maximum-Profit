@@ -1,7 +1,7 @@
 -- CueTheCashier: auction house fees.
 --
--- Forever (seen by Kim, 25 Nov): the auction house keeps 5% of a sale.
--- Deposit (Kim, 28 Nov, 0.48.0): 5% of the item's vendor sell price for
+-- Forever (seen by a tester, 25 Nov): the auction house keeps 5% of a sale.
+-- Deposit (28 Nov, 0.48.0): 5% of the item's vendor sell price for
 -- every 2 hours the auction runs: 2 hours 5%, 8 hours 20%, 24 hours 60%.
 -- A neutral (goblin) auction house asks 5 times that (25% per 2 hours).
 -- Its cut of 15% is the classic rate and still a guess.
@@ -11,7 +11,7 @@
 --
 -- Price sources: auction.cut (market value x cut) and auction.deposit
 -- (vendor sell price x deposit rate), per item.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 
 local Fees = {}

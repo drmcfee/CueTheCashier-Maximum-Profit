@@ -1,8 +1,8 @@
--- CueTheCashier: posted lots and failed attempts per unit (0.46.1, Kim).
+-- CueTheCashier: posted lots and failed attempts per unit (0.46.1).
 --
 -- 0.46.0 counted "failed posts" per item: every expired auction since the
 -- last sale. Freshly crafted items then inherited old expirations, and a
--- sale read from the same mailbox visit didn't reset it (Kim's Kaldorei
+-- sale read from the same mailbox visit didn't reset it (a tester's Kaldorei
 -- Spider Kabobs: "3 failed, vendor it" although some sold).
 --
 -- Now each post is a lot: when it was posted and how many. Mail tells what
@@ -21,7 +21,7 @@
 --   open = { { t = posted, n = units still out, tries = { [failedBefore] = units } }, ... },
 --   back = { [failed] = units back in your bags that failed that many times } }
 -- Lots older than 3 days with nothing heard back are dropped.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 local API = CM.API
 

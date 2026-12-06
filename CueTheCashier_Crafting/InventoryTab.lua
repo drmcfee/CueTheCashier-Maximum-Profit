@@ -4,7 +4,7 @@
 -- are the ones the craft list already keeps (Inventory.lua): bags always,
 -- the bank and mailbox as they were when you last opened them, auctions
 -- as of your last visit to the auction house. Value = count x market value.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 local API = CM.API

@@ -3,7 +3,7 @@
 -- vendor pays for them. Buy them here, sell them to any vendor, keep the
 -- difference. The search, list and buying code is shared with the Snipe
 -- tab and lives in DealPage.lua.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 local API = CM.API

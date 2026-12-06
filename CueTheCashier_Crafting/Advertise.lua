@@ -1,4 +1,4 @@
--- CueTheCashier Crafting: advertise a profession in Trade chat (0.48.0, Kim).
+-- CueTheCashier Crafting: advertise a profession in Trade chat (0.48.0).
 --
 -- Advertise (Control Center, one per profession; 0.50.0, before that a
 -- button in the profession window) posts a profession to Trade, for example:
@@ -14,7 +14,7 @@
 -- bound to that macro, not by itself. Trade chat is only joined in cities.
 -- To keep it from spamming (a scroll-wheel macro), one advert per
 -- profession per 60 seconds.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 

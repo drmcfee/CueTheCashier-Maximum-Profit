@@ -27,7 +27,7 @@
 -- Custom prices are saved in the profile, CM.Profile().customPrices
 -- ([name] = formula). Names are letters, digits and _, starting with a
 -- letter, and can't be a source, short name or function.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 local API = CM.API
 

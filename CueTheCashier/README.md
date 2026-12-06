@@ -250,4 +250,4 @@ Marked GUESS in the code:
 - Scan button position on the auction house window.
 - Saved prices survive a full game restart (broken in the Forever beta).
 - Forever uses the retail-style profession window (`ProfessionsFrame`).
-- The neutral auction house cut (15%) and deposit (20%); the faction rates (5%, 20%) were seen by Kim.
+- The neutral auction house cut (15%) and deposit (20%); the faction rates (5%, 20%) were seen by a tester.

@@ -2,7 +2,7 @@
 --
 -- Groups form a tree (groups and sub-groups). Unlike other auction addons,
 -- one item can be in several groups. Each item ranks its groups 1, 2, 3...
--- with no two groups on the same rank (0.39.0, Kim's design): rank 1 wins.
+-- with no two groups on the same rank (0.39.0, a tester's design): rank 1 wins.
 -- A group that newly gets the item goes to the bottom. Moving a group to
 -- rank N pushes the ones from N down one step, so ranks stay unique.
 -- (Before 0.39 groups had a priority 1-100; the first load turns those
@@ -26,7 +26,7 @@
 --       items = { [itemID] = true }, operations = { [kind] = name } } },
 --     ranks = { [itemID] = { groupID, ... } } -- rank 1 first; only items in 2+ groups need one
 --     rankVersion = 1 }
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 
 local G = {}

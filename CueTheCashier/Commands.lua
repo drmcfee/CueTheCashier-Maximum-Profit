@@ -3,7 +3,7 @@
 -- The core and every module register their own /cmp commands here. A
 -- command of a load-on-demand module that isn't loaded yet (listed in its
 -- .toc as ## X-CueTheCashier-Commands) loads the module first.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 
 local commands, order = {}, {}

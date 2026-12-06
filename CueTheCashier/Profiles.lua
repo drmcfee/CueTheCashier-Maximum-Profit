@@ -12,7 +12,7 @@
 --        CueTheCashierDB.profileOf["Name - <server key>"] = profile name
 -- Message: CM_PROFILE_CHANGED (also sends CM_GROUPS_CHANGED,
 -- CM_OPERATIONS_CHANGED and CM_PRICES_CHANGED so every view refreshes).
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 
 local P = {}

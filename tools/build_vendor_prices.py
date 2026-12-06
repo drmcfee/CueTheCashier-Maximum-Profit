@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+# Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 """Builds CueTheCashier/VendorPrices.lua: the base vendor buy price (no
 discounts) of every reagent used by a profession recipe, from the game's
 own data tables as published by wago.tools.
@@ -74,7 +74,7 @@ def main(folder, out, build):
         f.write("-- VendorBuy: copper per single item, before any discount.\n")
         f.write("-- VendorSold: reagents known to be sold by vendors (the addon adds\n")
         f.write("-- more when you see them at a merchant).\n")
-        f.write("-- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.\n")
+        f.write("-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.\n")
         f.write("local _, CM = ...\n\nCM.VendorBuy = {\n")
         for i in sorted(buy):
             f.write(f"  [{i}] = {buy[i]}, -- {names[i]}\n")

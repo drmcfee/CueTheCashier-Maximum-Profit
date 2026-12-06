@@ -1,5 +1,5 @@
 -- CueTheCashier Crafting: which character crafts, and who should learn a
--- recipe (0.46.0, Kim).
+-- recipe (0.46.0).
 --
 -- Crafter per Crafting operation: a Crafting operation can name a
 -- character ("Crafter"). The Task List then queues that operation's crafts
@@ -22,8 +22,8 @@
 -- use it, the tooltip says so (sell it). Defaults for the open questions:
 -- skill level isn't checked (the recipe data has no required skill), and
 -- the mailing list isn't fed yet.
--- GUESS: name matching needs testing on Forever (Kim's 0.46.0 test list).
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- GUESS: name matching needs testing on Forever (a tester's 0.46.0 test list).
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 
@@ -74,7 +74,7 @@ end
 -- list), and a note when another character stands in.
 function C.WhoCrafts(itemID, settings)
   local typed = settings and settings.crafter
-  -- 0.47.0 (Kim): empty here = the Crafter of the parent group's Crafting
+  -- 0.47.0: empty here = the Crafter of the parent group's Crafting
   -- operation, and so on up to the Base Group (core API minor 16).
   if (not typed or tostring(typed):match("^%s*$")) and CM.API.GetInheritedOperationValue then
     typed = CM.API.GetInheritedOperationValue(itemID, "craft", "crafter")

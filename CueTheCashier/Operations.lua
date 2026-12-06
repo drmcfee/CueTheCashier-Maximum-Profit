@@ -14,7 +14,7 @@
 --
 -- Saved in the profile (Profiles.lua): CM.Profile().operations[kind][name] = { field = value, ... }
 -- Missing fields use the default.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 local API = CM.API
 local G = CM.Groups
@@ -42,14 +42,14 @@ O.FIELDS = {
       tooltip = "How many of the item you want up on the auction house at once." },
     { key = "keep", type = "number", label = "Keep in bags", default = 0, min = 0, max = 5000,
       tooltip = "Never post these last ones." },
-    -- Forever's auction durations are 2, 8 and 24 hours (Kim, 25 Nov).
-    -- Default 2 hours since 0.48.0 (Kim): the deposit grows with the hours.
+    -- Forever's auction durations are 2, 8 and 24 hours (25 Nov).
+    -- Default 2 hours since 0.48.0: the deposit grows with the hours.
     { key = "duration", type = "choice", label = "Duration", default = "short",
       tooltip = "Longer auctions cost more deposit: 5% of the vendor sell price per 2 hours (2 hours 5%, 8 hours 20%, 24 hours 60%; 5 times that at a neutral auction house).",
       options = { { "short", "2 hours" }, { "medium", "8 hours" }, { "long", "24 hours" } } },
     { key = "cancelUndercut", type = "toggle", label = "Cancel when undercut", default = true,
       tooltip = "A cancel scan takes back your auctions that someone posted under, to post them again." },
-    -- Anti-bait (0.50.0, Kim): one item or a small stack far under the
+    -- Anti-bait (0.50.0): one item or a small stack far under the
     -- rest is often bait, put up so others undercut it and sell cheap.
     { key = "baitGap", type = "number", label = "Bait: % under the next price (0 = off)", default = 50, min = 0, max = 99,
       tooltip = "The cheapest auction counts as bait when it is at most one stack (1 for gear) and this many percent under the next cheaper price. 50 = half the price of the next one or less." },
@@ -70,7 +70,7 @@ O.FIELDS = {
       tooltip = "Craft until you have this many (bags, bank, mail, auctions). 0 = don't restock." },
     { key = "maxCraft", type = "number", label = "Most to craft at once", default = 5, min = 1, max = 1000,
       tooltip = "How many crafts the Task List queues for this item." },
-    -- 0.46.0 (Kim): which character crafts these items.
+    -- 0.46.0: which character crafts these items.
     { key = "crafter", type = "text", label = "Crafter (empty = any)", default = "",
       tooltip = "The character who crafts these items (first name is enough). Your other characters see these crafts under \"Crafted by other characters\" on the Task List. If the crafter doesn't know the recipe, the next character who does crafts it." },
   },
@@ -85,7 +85,7 @@ O.FIELDS = {
     { key = "sellBelow", type = "price", label = "When auction value is under", default = "vendor * 120%",
       tooltip = "Sell to a vendor when the item is worth less than this on the auction house." },
     { key = "keep", type = "number", label = "Keep in bags", default = 0, min = 0, max = 100000 },
-    -- 0.46.0 (Kim): vendor it after too many reposts. 0 = the automatic rule.
+    -- 0.46.0: vendor it after too many reposts. 0 = the automatic rule.
     { key = "repostLimit", type = "number", label = "Vendor after failed posts (0 = auto)", default = 0, min = 0, max = 1000,
       tooltip = "Say \"Vendor it\" once this many auctions in a row have expired without a sale. 0 = automatic: when the deposits lost reach what the auction house earns over the vendor price." },
     { key = "repostDepositPct", type = "number", label = "Or deposits lost reach % of vendor price (0 = auto)", default = 0, min = 0, max = 10000,
@@ -99,7 +99,7 @@ O.FIELDS = {
   },
 }
 
--- Base operations (0.42.0, Kim): every kind gets one called "Base", set on
+-- Base operations (0.42.0): every kind gets one called "Base", set on
 -- the Base Group, once per profile. Only adds: an operation or a Base Group
 -- choice you already have is never changed, and one you delete later
 -- doesn't come back (p.baseOpsMade).
@@ -306,7 +306,7 @@ end
 -- Kinds that move, sell or mail items: the Base Group's operation only
 -- covers items that are in at least one group of yours (your groups
 -- without their own operation of that kind). Items in no group are left
--- alone. Posting and Crafting cover every item (0.42.1, Kim: Post Scan
+-- alone. Posting and Crafting cover every item (0.42.1, a tester: Post Scan
 -- lists everything sellable in your bags unless a group says "None").
 O.GROUPED_ONLY = { shop = true, mail = true, vendor = true, bank = true }
 
@@ -321,7 +321,7 @@ function O.ForItem(itemID, kind)
 end
 
 -- A field that may be left empty in a sub-group's operation and then comes
--- from further up the group tree (0.47.0, Kim: a sub-group's Crafting
+-- from further up the group tree (0.47.0, a tester: a sub-group's Crafting
 -- operation with no Crafter uses its parent group's operation's Crafter,
 -- and so on up to the Base Group). Walks from the group that wins the item
 -- for this kind: each group's own operation of the kind, then the parent's,

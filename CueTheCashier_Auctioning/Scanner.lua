@@ -2,7 +2,7 @@
 -- Uses C_AuctionHouse.ReplicateItems, which asks the server for a snapshot of
 -- every auction at once. Blizzard allows this about once per 15 minutes per
 -- account, so we track the cooldown ourselves.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 local API = CM.API
@@ -55,7 +55,7 @@ end
 -- (0.49.0: the debug-only "force" that skipped our 15 minute timer is gone.)
 function Scanner:Start()
   local force = false
-  -- The log no longer opens by itself (0.42.0, Kim): /cmp log shows it.
+  -- The log no longer opens by itself (0.42.0): /cmp log shows it.
   CM.Debug("--- Full scan" .. (force and " (forced, our timer skipped)" or "") .. " ---")
   local ok, why = self:CanScan(force)
   if not ok then CM.Print(why); return false end

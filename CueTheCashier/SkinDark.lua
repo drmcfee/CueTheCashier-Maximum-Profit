@@ -3,7 +3,7 @@
 -- Skins.lua and SKINS.md). This file uses nothing but the public
 -- CueTheCashier.Skins:Register, so a skin addon can be made the same way:
 --   ## Dependencies: CueTheCashier   in its .toc, and this code in its .lua.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local Skins = CueTheCashier.Skins
 
 Skins:Register("Dark", {

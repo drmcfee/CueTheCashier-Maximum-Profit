@@ -1,4 +1,4 @@
--- CueTheCashier Crafting: the "Cheapest crates" guide (0.52.0, Kim).
+-- CueTheCashier Crafting: the "Cheapest crates" guide (0.52.0).
 --
 -- Waylaid Crates: you buy an empty "Waylaid Crate: ..." on the auction
 -- house, fill it with one bundle from its list (for example 20 Thorium Ore)
@@ -9,11 +9,11 @@
 -- vendor or your own craft, like the Task List), cheapest first, next to
 -- the gold the crate pays (about; from players, not from the game data).
 -- Click a crate: the crate and its bundle go on the Task List, which then
--- lists what to buy or craft (Kim). Right-click: map pin to the turn-in.
+-- lists what to buy or craft. Right-click: map pin to the turn-in.
 --
 -- The crates and bundles come from the game data (crate item -> its Use
 -- spell's text). Fixed 4 Dec: the first build used an older per-item list.
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
 local API = CM.API
@@ -58,7 +58,7 @@ K.CRATES = {
   { id = 248713, tier = 4, name = "Artisan Parts", bundles = { { 15994, 5 }, { 18631, 5 }, { 16000, 2 } } }, -- 5 Thorium Widget, 5 Truesilver Transformer, 2 Thorium Tube
 }
 
--- Gold a filled crate pays per tier (about; Kim's list, from players).
+-- Gold a filled crate pays per tier (about; a tester's list, from players).
 K.TIERS = {
   { name = "Apprentice", level = "10-19", payout = { 10000, 20000 } },
   { name = "Journeyman", level = "20-29", payout = { 20000, 35000 } },
@@ -66,7 +66,7 @@ K.TIERS = {
   { name = "Artisan", level = "40-49", payout = { 50000, 80000 } },
 }
 
--- Who takes the crates (Kim's list; GUESS until seen in game).
+-- Who takes the crates (a tester's list; GUESS until seen in game).
 K.TURN_IN = {
   Alliance = { name = "Marcy Baker", where = "Redridge Mountains, Three Corners", map = 1433, x = 0.095, y = 0.710 },
   Horde = { name = "Dokimi", where = "The Barrens, near the Crossroads", map = 1413, x = 0.500, y = 0.292 },
@@ -112,7 +112,7 @@ local function HowText(how)
   return "auction house"
 end
 
--- Puts the crate on the Task List (0.52.0, Kim): the empty crate and the
+-- Puts the crate on the Task List (0.52.0): the empty crate and the
 -- cheapest bundle count like a craft's reagents, so the Task List buys
 -- them (auction house, vendor) or puts the crafts on the list, minus what
 -- you have.

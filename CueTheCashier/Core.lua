@@ -7,12 +7,12 @@
 -- module system (Modules.lua), the event bus (Events.lua) and the API.
 -- The global `CueTheCashier` is the only name the suite puts in _G (apart
 -- from saved variables, the slash command and named frames).
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local ADDON_NAME, CM = ...
 _G.CueTheCashier = CM
 
 CM.ADDON_NAME = ADDON_NAME
-CM.version = "0.52.0"
+CM.version = "0.53.0"
 CM.NAME = "CueTheCashier: Maximum Profit"
 -- Icons (TGA, power of two). Folder names stay CueTheCashier* so saved data keeps working.
 CM.ICON = "Interface\\AddOns\\CueTheCashier\\Media\\icon128"
@@ -56,7 +56,7 @@ end
 
 -- How many of an item you own in your bags (and bank, withBank = true).
 -- The game's count also has what you wear and the bags in your bag slots
--- (0.49.0, Kim: a Light Leather Reagent Bag used as the reagent bag made
+-- (0.49.0, a tester: a Light Leather Reagent Bag used as the reagent bag made
 -- "craft 5" only craft 4). Those are taken off: they aren't stock.
 local function Equipped(itemID, withBank)
   if not GetInventoryItemID then return 0 end
@@ -99,7 +99,7 @@ end
 -- "EU Normal". Since 0.37 the type comes from the server's rule flags
 -- (C_GameRules.IsGameRuleActive with the Hardcore, RP and PvP rulesets):
 -- Hardcore, Roleplay PvP, Roleplay, PvP or Normal. The server's number
--- (C_GameRules.GetForeverExperiencePreset, 1 = Normal on Kim's server) is
+-- (C_GameRules.GetForeverExperiencePreset, 1 = Normal on a tester's server) is
 -- saved with the name it had, in CueTheCashierDB.servers, so the number can
 -- name the server later without asking for the rules.
 local PRESET_NAMES = { [1] = "Normal" }
@@ -142,7 +142,7 @@ local function LearnedName(region, id)
   return e and e.type
 end
 
--- Region and server type picked by hand (0.48.0, Kim): Settings > Advanced,
+-- Region and server type picked by hand (0.48.0): Settings > Advanced,
 -- "Auto" (the default) = what the game says. Saved account-wide in
 -- settings.serverRegion / settings.serverType. A pick only changes which
 -- saved prices are used (each server type keeps its own); nothing is moved

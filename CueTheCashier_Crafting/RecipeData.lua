@@ -4,7 +4,7 @@
 -- [recipeID] = { skill line, yellow at, gray at, item made (0 = enchant), number made,
 --   "reagent:count ...", learned from ("t" trainer, "i" recipe item, "a" with the
 --   profession, "?" unknown), recipe item, its required skill, its base vendor price }
--- Copyright (C) 2026 Kim. Licensed under the GNU GPL v3 or later; see LICENSE.
+-- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 
 ns.RecipeData = {
