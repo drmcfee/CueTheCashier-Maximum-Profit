@@ -380,7 +380,8 @@ local function Lines(sec, crafts)
   if #others > 0 then
     Header("Crafted by other characters")
     for _, o in ipairs(others) do
-      local tip = { ("Log in on %s to craft it: the Crafting operation \"%s\" names them."):format(o.x.who, tostring(o.x.op)) }
+      local tip = o.x.auto and { ("You don't have this profession; %s does and knows the recipe. Its reagents are bought here and mailed to %s (Mail to %s at the mailbox)."):format(o.x.who, o.x.who, o.x.who) }
+        or { ("Log in on %s to craft it: the Crafting operation \"%s\" names them."):format(o.x.who, tostring(o.x.op)) }
       if o.x.note then tip[#tip + 1] = o.x.note end
       lines[#lines + 1] = { left = ("%s: %d x %s"):format(o.x.who, o.x.count, Name(o.id)), itemID = o.id, tip = tip }
     end
@@ -481,6 +482,8 @@ local function Lines(sec, crafts)
         onClick = function() ns.Inventory.TakeFromBank(id) end }
     end
   end
+  -- Alt crafts (0.55.0): mail the reagents to the alt, made items back.
+  if ns.AltCraft then ns.AltCraft.Lines(lines, Header, SL.lastSummary, Name) end
   local alts = {}
   for name in pairs(sec.alts) do alts[#alts + 1] = name end
   table.sort(alts)
@@ -514,6 +517,7 @@ function SL.Refresh(summary)
     window.totals:SetText("")
     return
   end
+  SL.lastSummary = summary
   local lines = Lines(sec, summary.crafts)
   -- Crafts held back by the "not enough on the auction house" question
   -- (0.49.0): not queued until you answer it.
@@ -553,8 +557,10 @@ local PLACES = {
 local function Opened(event)
   if ns.db.settings.shopAuto == false then return end
   if window and window:IsShown() then return end
-  local sec = SL.Sections(ns.CraftList.Summary())
-  if #sec[PLACES[event]] > 0 then SL.Show() end
+  local summary = ns.CraftList.Summary()
+  local sec = SL.Sections(summary)
+  local altMail = event == "MAIL_SHOW" and ns.AltCraft and next(ns.AltCraft.ForAlts(summary)) ~= nil
+  if #sec[PLACES[event]] > 0 or altMail then SL.Show() end
 end
 
 function SL.Register()

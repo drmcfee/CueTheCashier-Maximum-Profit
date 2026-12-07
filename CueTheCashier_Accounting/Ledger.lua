@@ -85,6 +85,8 @@ end
 
 function Ledger:AddBought(id, name, qty, money, source)
   CM.Debug(("Ledger: bought %d x %s for %d (%s)."):format(qty, tostring(name), money, source))
+  -- 0.55.0: the items bought get this price (item tracking).
+  if id and API.HoldingsBought then CM.Try("Holdings bought", API.HoldingsBought, id, qty, money) end
   Add(self:Data().bought, { id = id, name = name, qty = qty, money = money, source = source })
 end
 
@@ -108,9 +110,12 @@ function Ledger:OtherTotals(since)
   return byKind, income, costs
 end
 
-function Ledger:AddSold(id, name, qty, money, source)
-  CM.Debug(("Ledger: sold %d x %s for %d (%s)."):format(qty, tostring(name), money, source))
-  Add(self:Data().sold, { id = id, name = name, qty = qty, money = money, source = source })
+-- cost (0.55.0): what those very items cost you (item tracking), when known.
+function Ledger:AddSold(id, name, qty, money, source, cost)
+  CM.Debug(("Ledger: sold %d x %s for %d (%s)%s."):format(qty, tostring(name), money, source,
+    cost and (", they cost " .. math.floor(cost + 0.5)) or ""))
+  Add(self:Data().sold, { id = id, name = name, qty = qty, money = money, source = source,
+    cost = cost and math.floor(cost + 0.5) or nil })
 end
 
 -- ------------------------------------------------------------------
@@ -217,12 +222,16 @@ function Ledger:Summary(since)
     if not since or l.t >= since then
       local it = Item(l)
       it.soldQty, it.received = it.soldQty + l.qty, it.received + l.money
+      if l.cost then it.trackedQty, it.trackedCost = (it.trackedQty or 0) + l.qty, (it.trackedCost or 0) + l.cost end
     end
   end
   local list, total = {}, { spent = 0, received = 0, profit = 0 }
   for _, it in pairs(items) do
     local avg = it.avgQty > 0 and it.avgSpent / it.avgQty or 0
-    it.cost = math.floor(avg * it.soldQty + 0.5)
+    -- 0.55.0: sales whose items were tracked use what those items really
+    -- cost (crafted ones: their reagents); the rest the average paid.
+    local tq = math.min(it.trackedQty or 0, it.soldQty)
+    it.cost = math.floor((it.trackedCost or 0) + avg * (it.soldQty - tq) + 0.5)
     it.profit = it.received - it.cost
     -- Per item: average price paid (all time) and received (this period);
     -- resale = what one earns over what one cost (only items you bought).
@@ -297,9 +306,10 @@ function Ledger:ScanMail()
         d.mails[sig .. "|" .. expires] = time()
         local id = API.FindItemID(itemName)
         if invoiceType == "seller" then
-          self:AddSold(id, itemName, count, bid - (consignment or 0), "AH")
+          -- 0.55.0: which post it was, and what those very items cost you.
+          local pe = API.PostedSold and select(2, CM.Try("Posted sold", API.PostedSold, id, itemName, count, bid, consignment))
+          self:AddSold(id, itemName, count, bid - (consignment or 0), "AH", type(pe) == "table" and pe.cost or nil)
           if API.LotSold then CM.Try("Lot sold", API.LotSold, id, count) end -- 0.46.1
-          if API.PostedSold then CM.Try("Posted sold", API.PostedSold, id, itemName, count, bid, consignment) end -- 0.54.0
           if consignment and consignment > 0 then
             self:AddOther("AH cut", -consignment, ("%d x %s"):format(count, itemName))
           end

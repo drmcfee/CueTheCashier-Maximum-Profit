@@ -43,7 +43,10 @@ end
 
 function I.ScanBags()
   local list = {}
-  for bag = 0, (NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4) do list[#list + 1] = bag end
+  -- 0.55.0: the reagent bag (5) too, also when the client has no
+  -- NUM_TOTAL_EQUIPPED_BAG_SLOTS.
+  local last = math.max(NUM_TOTAL_EQUIPPED_BAG_SLOTS or 0, NUM_BAG_SLOTS or 4, 5)
+  for bag = 0, last do list[#list + 1] = bag end
   local inv = Inv()
   inv.bags, inv.bagsT = CountBags(list), time()
 end
@@ -87,6 +90,16 @@ function I.Bought(itemID, n)
   inv.incoming[itemID] = (inv.incoming[itemID] or 0) + n
   CM.Debug(("Bought %d x %s: counted as in the mailbox."):format(n, ns.Costs.ItemName(itemID)))
   ns.CraftList.Refresh()
+end
+
+-- Mail you sent to one of your characters (0.55.0): counted in its
+-- mailbox until it opens the mailbox.
+function I.SentTo(key, itemID, n)
+  local c = key and ns.db.chars[key]
+  if not (c and itemID and n and n > 0) then return end
+  c.inv = c.inv or { bags = {}, bank = {}, mail = {} }
+  c.inv.incoming = c.inv.incoming or {}
+  c.inv.incoming[itemID] = (c.inv.incoming[itemID] or 0) + n
 end
 
 -- Other characters on this server and faction: { { name, bags, bank, mail }, ... }

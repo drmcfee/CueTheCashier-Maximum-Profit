@@ -72,12 +72,46 @@ function P.Discover(why)
   for skillLine in pairs(char.profs) do
     if not found[skillLine] then char.profs[skillLine] = nil end
   end
+  if next(found) then P.ParkDropped(char, found) end
   local parts = {}
   for skillLine, p in pairs(char.profs) do
     parts[#parts + 1] = ("%s %d (%d/%d)"):format(tostring(p.name), skillLine, p.rank or 0, p.max or 0)
   end
   table.sort(parts)
   CM.Debug(("Professions (%s): %s"):format(why, #parts > 0 and table.concat(parts, ", ") or "none"))
+end
+
+-- Recipes of a profession you dropped (0.55.0): they no longer count as
+-- known, so this character stops planning crafts it can't make (and alts
+-- that have the profession get them). Nothing is deleted: they are parked
+-- in char.parked[skillLine] and come back if you learn the profession
+-- again. Only runs when at least one profession was read (an empty read
+-- early at login doesn't park anything).
+function P.ParkDropped(char, found)
+  char.known = char.known or {}
+  char.parked = type(char.parked) == "table" and char.parked or {}
+  local moved, back = 0, 0
+  for id in pairs(char.known) do
+    local r = ns.db.recipes[id]
+    if r and r.skill and not found[r.skill] then
+      char.parked[r.skill] = char.parked[r.skill] or {}
+      char.parked[r.skill][id] = true
+      char.known[id] = nil
+      moved = moved + 1
+    end
+  end
+  for skillLine, list in pairs(char.parked) do
+    if found[skillLine] then
+      for id in pairs(list) do char.known[id] = true; back = back + 1 end
+      char.parked[skillLine] = nil
+    end
+  end
+  if moved + back > 0 then
+    CM.Debug(("Professions: %d recipes of dropped professions set aside, %d back."):format(moved, back))
+    ns.Recipes.BuildIndex()
+    if ns.Costs and ns.Costs.Changed then ns.Costs.Changed() end
+  end
+  return moved, back
 end
 
 function P.SpellCast(spellID)

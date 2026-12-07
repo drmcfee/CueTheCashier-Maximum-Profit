@@ -54,6 +54,7 @@ function P.Add(itemID, qty, unit, duration)
   s.list[id] = { id = id, item = itemID, name = NameOf(itemID), qty = math.max(tonumber(qty) or 1, 1),
     unit = tonumber(unit), t = time(), hours = P.HOURS[tonumber(duration) or 1] or 2, state = "open" }
   CM.Debug(("Posted #%d: %d x %s at %s each."):format(id, s.list[id].qty, s.list[id].name, tostring(unit)))
+  if CM.Holdings then CM.Holdings.Posting(itemID, s.list[id].qty) end -- 0.55.0
   return id
 end
 
@@ -115,13 +116,18 @@ function P.Sold(itemID, name, qty, bid, cut)
     e = part
   end
   Close(e, "sold", bid and (bid - (cut or 0)))
+  -- 0.55.0: what the sold items cost you (their own numbers).
+  if CM.Holdings then e.cost, e.costEst = CM.Holdings.Sold(e.item, e.qty) end
   return e
 end
 
 -- An expired or cancelled mail.
 function P.Returned(itemID, name, qty, kind)
   local e = P.Match(itemID, name, qty, nil)
-  if e then Close(e, kind == "cancelled" and "cancelled" or "expired") end
+  if e then
+    Close(e, kind == "cancelled" and "cancelled" or "expired")
+    if CM.Holdings then CM.Holdings.Returned(e.item, e.qty) end -- 0.55.0
+  end
   return e
 end
 

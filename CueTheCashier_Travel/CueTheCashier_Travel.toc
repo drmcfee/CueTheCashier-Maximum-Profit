@@ -3,7 +3,7 @@
 ## Notes: CueTheCashier's way-finding module: remembers the vendors you visit and puts a map pin on the nearest one that sells what you need.
 ## IconTexture: Interface\AddOns\CueTheCashier\Media\icon
 ## Author: drmcfee
-## Version: 0.54.0
+## Version: 0.55.0
 ## X-License: GPL-3.0-or-later
 ## Dependencies: CueTheCashier
 ## LoadOnDemand: 1

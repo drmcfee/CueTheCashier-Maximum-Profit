@@ -92,7 +92,8 @@ local function Allocate(e)
   end
   local a = { bags = Take(w.bags), mail = Take(w.mail), bank = Take(w.bank), alts = {} }
   for _, alt in ipairs(w.alts) do
-    local t = Take(alt.count)
+    -- 0.55.0: what an alt keeps for its own crafts isn't sent back to you.
+    local t = Take(alt.count - (e.reserved and e.reserved[alt.name] or 0))
     if t > 0 then a.alts[#a.alts + 1] = { name = alt.name, count = t } end
   end
   e.alloc = a
@@ -115,6 +116,54 @@ local function Elsewhere()
 end
 L.Elsewhere = Elsewhere
 
+-- Alt crafting (0.55.0): recipes of a profession this character
+-- doesn't have go to the alt that has it (best skill first) and knows the
+-- recipe, with the same rules as your own crafts (Crafting operation, or
+-- one profitable craft you don't have yet). A Crafter named in the
+-- operation still wins (handled above). Returns how many were routed.
+function L.RouteToAlts(skillLine, onlyItems, done)
+  local mine = ns.Char().profs or {}
+  local n = 0
+  local seen = {}
+  for id, r in pairs(ns.db.recipes) do
+    if r.out and r.skill and not mine[r.skill] and not done[r.out] and not seen[r.out]
+      and (not skillLine or r.skill == skillLine) and (not onlyItems or onlyItems[r.out]) then
+      for _, w in ipairs(ns.Crafters.WithProfession(r.skill)) do
+        local rid = w.c.char.known and w.c.char.known[id] and ns.Crafters.RecipeOf(w.c.char, r.out)
+        -- Already sent: waiting in its mail or on its queue.
+        local busy = rid and ((w.c.char.queue and w.c.char.queue[rid])
+          or (ns.AltCraft and ns.AltCraft.Ordered(w.c.key, r.out)))
+        if busy then
+          seen[r.out] = true
+          break
+        end
+        if rid then
+          seen[r.out] = true
+          local res = ns.Costs.Recipe(rid)
+          local opName, settings = ns.Restock.Operation(r.out)
+          local count = 0
+          if opName then
+            local who = ns.Crafters.WhoCrafts(r.out, settings)
+            if not who or who.key == w.c.key or who.me then
+              count = ns.Restock.FromOperation(r.out, res, opName, settings)
+            end
+          elseif res and res.profit and res.profit > 0 and (ns.Inventory.Where(r.out).total or 0) == 0 then
+            count = 1
+          end
+          if count > 0 then
+            done[r.out] = true
+            Elsewhere()[r.out] = { who = w.c.name, key = w.c.key, count = count, op = opName, recipe = rid, auto = true,
+              note = ("you don't have %s, %s does"):format(tostring(ns.db.recipes[rid] and ns.db.recipes[rid].name or "it"), w.c.name) }
+            n = n + 1
+          end
+          break
+        end
+      end
+    end
+  end
+  return n
+end
+
 function L.Build(skillLine, onlyItems)
   local q = Queue()
   wipe(q)
@@ -135,7 +184,10 @@ function L.Build(skillLine, onlyItems)
           if not done[r.out] then
             done[r.out] = true
             local count = ns.Restock.FromOperation(r.out, res, opName, settings)
-            if count > 0 then Elsewhere()[r.out] = { who = who.name, count = count, note = note, op = opName } end
+            if count > 0 then
+              Elsewhere()[r.out] = { who = who.name, key = who.key, count = count, note = note, op = opName,
+                recipe = ns.Crafters.RecipeOf(who.char, r.out) }
+            end
           end
         elseif not done[r.out] and ns.Restock.MyRecipe(r.out) == id then
           done[r.out] = true
@@ -162,6 +214,7 @@ function L.Build(skillLine, onlyItems)
       end
     end
   end
+  n = n + L.RouteToAlts(skillLine, onlyItems, done)
   CM.Debug(("Craft list built (%s): %d profitable recipes."):format(
     skillLine and ("skill line " .. skillLine) or "all professions", n))
   return n
@@ -220,6 +273,37 @@ function L.Summary()
   for crateID, crate in pairs(Crates()) do
     CrateNeed(crateID, 1, crate.name)
     CrateNeed(crate.item, crate.count or 0, crate.name)
+  end
+  -- Alt crafts (0.55.0): what the alt still needs for them is bought
+  -- here and mailed to it. What the alt already has (bags, bank, mail,
+  -- auctions) is used first and kept for it.
+  for itemID, x in pairs(Elsewhere()) do
+    local res = x.recipe and ns.Costs.Recipe(x.recipe)
+    if res and (x.count or 0) > 0 then
+      for _, p in ipairs(res.parts) do
+        local want = p.qty * x.count
+        local where = ns.Inventory.Where(p.id)
+        local altHas = 0
+        for _, alt in ipairs(where.alts) do if alt.name == x.who then altHas = alt.count end end
+        local e = need[p.id]
+        if not e then
+          e = { id = p.id, need = 0, crafted = 0, each = p.each, how = p.how, have = where.total, where = where }
+          need[p.id] = e
+        end
+        e.reserved = e.reserved or {}
+        local keep = math.min(want, altHas - (e.reserved[x.who] or 0))
+        if keep < 0 then keep = 0 end
+        e.reserved[x.who] = (e.reserved[x.who] or 0) + keep
+        e.have = e.have - keep
+        local short = want - keep
+        if short > 0 then
+          e.need = e.need + short
+          e.forAlt = e.forAlt or {}
+          e.forAlt[x.who] = (e.forAlt[x.who] or 0) + short
+        end
+        e.altCraft = true
+      end
+    end
   end
   -- Reagents to craft yourself (a few rounds: a crafted reagent can need one too).
   for _ = 1, 4 do

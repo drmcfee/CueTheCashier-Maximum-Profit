@@ -92,6 +92,33 @@ function C.WhoCrafts(itemID, settings)
   return named, named and (named.name .. " doesn't know it yet") or nil
 end
 
+-- The cheapest recipe a character knows for an item, or nil (0.55.0).
+function C.RecipeOf(char, itemID)
+  local bestID, best
+  for _, id in ipairs(ns.Recipes.ForOutput(itemID, false)) do
+    if char.known and char.known[id] then
+      local res = ns.Costs.Recipe(id)
+      local each = res and res.perItem
+      if not bestID or (each and (not best or each < best)) then bestID, best = id, each end
+    end
+  end
+  return bestID
+end
+
+-- Alts that have a profession, best skill first (0.55.0).
+function C.WithProfession(skill)
+  local out = {}
+  for _, c in ipairs(C.Here()) do
+    local p = not c.me and c.char.profs and c.char.profs[skill]
+    if p then out[#out + 1] = { c = c, rank = p.rank or 0 } end
+  end
+  table.sort(out, function(a, b)
+    if a.rank ~= b.rank then return a.rank > b.rank end
+    return a.c.name < b.c.name
+  end)
+  return out
+end
+
 -- ------------------------------------------------------------------
 -- Recipe items
 -- ------------------------------------------------------------------

@@ -3,6 +3,27 @@
 All notable changes to CueTheCashier: Maximum Profit. Newest first.
 Versions below 1.0 are beta: saved data is kept between versions, but settings and commands can still change.
 
+## 0.55.0
+
+- **Crafts on your alts, bought on your main**: when this character doesn't have a profession, its
+  crafts go to the alt that has it (best skill first) and knows the recipe, with the same rules as your
+  own (Crafting operation, or one profitable craft you don't have yet). A Crafter named in the Crafting
+  operation still wins. The reagents the alt doesn't already have (bags, bank, mail, auctions) are bought
+  on your main with the rest of the Task List. At the mailbox, "Mail to <alt>" fills in a mail with
+  exactly those reagents; press Send and the crafts are on the alt's Task List at its next login. Once
+  the alt has made them, its Task List shows "Mail back to <main>" at the mailbox, for selling.
+- Fix: a character that dropped a profession still planned its crafts. Its recipes are now set aside
+  (not deleted) and come back if it learns the profession again.
+- **Item tracking**: every item you get has a number of its own (bought, looted, crafted, from mail),
+  kept while it moves between bags, bank, mail to your alts and the auction house, until it leaves. The
+  oldest go first. Alike items are stored as ranges (#1001-#1020) that split when some go another way, so
+  the saved file stays small. A crafted item costs what its very reagents cost, so the Ledger's Profit
+  page shows what a sale really made (other sales still use the average price paid). What changed while
+  the addon wasn't running is booked as "unaccounted for" at login. `/cmp holdings [item]` shows what has
+  a number and what it cost. New saved table; nothing old is touched. API minor 23: GetHoldings,
+  HoldingsBought, HoldingsSold.
+- Fix: items in the reagent bag now count in the Task List's bag counts.
+
 ## 0.54.0
 
 - **Minimap button swapped**: click opens the Control Center, right-click opens the Ledger. The main

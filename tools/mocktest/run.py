@@ -1158,6 +1158,139 @@ lua.execute("""
 """)
 print("0.54 posted auctions:", lua.eval("_GPOST"))
 check(lua, "0.54 posted auctions")
+lua.execute("""
+  local ns = _MOCK.addons.CueTheCashier_Crafting.ns
+  local out = {}
+  local me, myKey = ns.Char()
+  local server = CueTheCashier.API.GetServerKey()
+  -- a leatherworking recipe with reagents that the main knows
+  local rid
+  for id in pairs(me.known) do local r = ns.db.recipes[id]; if r and r.skill == 165 and r.out and #r.reagents > 0 then rid = id break end end
+  local r = ns.db.recipes[rid]
+  local savedProfs, savedKnown, savedQueue = me.profs, {}, me.queue
+  for k, v in pairs(me.known) do savedKnown[k] = v end
+  -- the main drops Leatherworking: its recipes are set aside, not deleted
+  local profs = {}
+  for k, v in pairs(me.profs) do if k ~= 165 then profs[k] = v end end
+  profs[1] = profs[1] or { name = 'Other' }
+  me.profs = profs
+  local found = {}
+  for k in pairs(profs) do found[k] = true end
+  local moved = ns.Professions.ParkDropped(me, found)
+  out[#out+1] = 'parked ' .. tostring(moved > 0) .. ', known now ' .. tostring(me.known[rid]) .. ', kept ' .. tostring(me.parked[165] and me.parked[165][rid])
+  -- an alt with Leatherworking that knows it, and one of the reagents
+  local altKey = 'Crafty - ' .. server
+  local p1 = r.reagents[1]
+  ns.db.chars[altKey] = { profs = { [165] = { name = 'Leatherworking', rank = 150 } }, known = { [rid] = true },
+    inv = { bags = { [p1.id] = 1 }, bank = {}, mail = {} } }
+  ns.Recipes.BuildIndex(); ns.Costs.Changed()
+  local real = CueTheCashier.API.GetPrice
+  CueTheCashier.API.GetPrice = function(id, key)
+    if id == r.out and key == 'auction.market' then return 1000000 end
+    if key == 'auction.market' then return 10 end
+  end
+  ns.Costs.Changed()
+  ns.CraftList.Build()
+  local x = ns.CraftList.Elsewhere()[r.out]
+  out[#out+1] = 'routed to ' .. tostring(x and x.who) .. ' auto ' .. tostring(x and x.auto) .. ' recipe ok ' .. tostring(x and x.recipe == rid)
+  local sum = ns.CraftList.Summary()
+  local e
+  for _, e2 in ipairs(sum.reagents) do if e2.id == p1.id then e = e2 end end
+  out[#out+1] = ('reagent 1: need %s, alt keeps %s, for alt %s'):format(tostring(e and e.need), tostring(e and e.reserved and e.reserved.Crafty), tostring(e and e.forAlt and e.forAlt.Crafty))
+  -- at the mailbox: Mail to Crafty fills a mail; sent -> the crafts are the alt's
+  MailFrame = MailFrame or _MOCK.NewWidget('Frame', 'MailFrame'); MailFrame:Show()
+  SendMailFrame = SendMailFrame or _MOCK.NewWidget('Frame', 'SendMailFrame'); SendMailFrame:Show()
+  SendMailNameEditBox = SendMailNameEditBox or _MOCK.NewWidget('EditBox', 'SendMailNameEditBox')
+  CueTheCashier.MailTo.FullName = function(n) return n .. ' Lastname' end
+  local bag = {}
+  for i, part in ipairs(r.reagents) do bag[i] = { itemID = part.id, stackCount = 50 } end
+  local realC = C_Container
+  local att = {}
+  C_Container = { GetContainerNumSlots = function(b) return b == 0 and #bag or 0 end,
+    GetContainerItemInfo = function(b, s) return b == 0 and bag[s] or nil end,
+    PickupContainerItem = function(b, s) _CURX = bag[s] end,
+    SplitContainerItem = function(b, s, n) _CURX = { itemID = bag[s].itemID, stackCount = n } end }
+  ClickSendMailItemButton = function(i) att[#att+1] = _CURX.itemID .. 'x' .. _CURX.stackCount end
+  ClearSendMail = function() att = {} end
+  ns.TaskList.Show()
+  local tl = {}
+  for _, row in ipairs(CueTheCashierTaskListFrame.rows) do if row:IsShown() and row.line then tl[#tl+1] = row.line.header or row.line.left end end
+  out[#out+1] = 'task list has Mail to Crafty: ' .. tostring(table.concat(tl, '/'):find('Mail to Crafty') ~= nil)
+  ns.AltCraft.MailTo('Crafty')
+  out[#out+1] = 'to ' .. tostring(SendMailNameEditBox:GetText()) .. ': ' .. table.concat(att, '+')
+  ns.AltCraft.MailSent()
+  out[#out+1] = 'orders saved ' .. tostring(ns.db.altOrders[altKey] and #ns.db.altOrders[altKey]) .. ', main no longer plans it ' .. tostring(ns.CraftList.Elsewhere()[r.out] == nil)
+  out[#out+1] = 'alt incoming ' .. tostring(ns.db.chars[altKey].inv.incoming[p1.id])
+  -- log in on the alt: the crafts are on its queue, and the made items go back
+  local realUnit = UnitName
+  UnitName = function(u) if u == 'player' then return 'Crafty' end return realUnit(u) end
+  ns.AltCraft.TakeOrders()
+  local alt = ns.Char()
+  out[#out+1] = 'alt queue ' .. tostring(alt.queue and alt.queue[rid]) .. ', send back to ' .. tostring(alt.sendBack and alt.sendBack[r.out] and alt.sendBack[r.out].to)
+  UnitName = realUnit
+  -- restore
+  C_Container = realC
+  CueTheCashier.API.GetPrice = real
+  ns.db.chars[altKey] = nil
+  ns.db.altOrders = nil
+  me.profs = savedProfs
+  me.known = savedKnown
+  me.parked = nil
+  me.queue = savedQueue
+  wipe(ns.CraftList.Elsewhere())
+  ns.Recipes.BuildIndex(); ns.Costs.Changed()
+  CueTheCashierTaskListFrame:Hide()
+  MailFrame:Hide(); SendMailFrame:Hide()
+  _GALT = table.concat(out, ' | ')
+""")
+print("0.55 alt crafts:", lua.eval("_GALT"))
+check(lua, "0.55 alt crafts")
+lua.execute("""
+  local H = CueTheCashier.Holdings
+  local API = CueTheCashier.API
+  local out = {}
+  local realC, realCount, realPrice = C_Container, C_Item.GetItemCount, API.GetPrice
+  local have = { [2318] = 10 }
+  local ids = { 2318, 15564 }
+  C_Container = { GetContainerNumSlots = function(b) return b == 0 and #ids or 0 end,
+    GetContainerItemInfo = function(b, s) local id = ids[s]; if b == 0 and id and (have[id] or 0) > 0 then return { itemID = id, stackCount = have[id] } end end }
+  C_Item.GetItemCount = function(id) return have[id] or 0 end
+  API.GetPrice = function(id, key) if key == 'auction.market' then return 100 end end
+  CueTheCashierDB.holdings = nil
+  for _, ev in ipairs({ 'MAIL_CLOSED', 'AUCTION_HOUSE_CLOSED', 'MERCHANT_CLOSED' }) do _MOCK.FireEvent(ev) end
+  -- login: 10 Light Leather we never saw come in -> unaccounted
+  H.Check('login')
+  out[#out+1] = 'login rows: ' .. H.Get(2318).count .. ' ' .. H.Get(2318).rows[1].src
+  -- bought 5 more at a merchant; the Ledger says they cost 40 each
+  _MOCK.FireEvent('MERCHANT_SHOW')
+  have[2318] = 15; H.Check('change')
+  H.Bought(2318, 5, 200)
+  _MOCK.FireEvent('MERCHANT_CLOSED')
+  local g = H.Get(2318)
+  out[#out+1] = 'after buy: ' .. g.count .. ' in ' .. #g.rows .. ' ranges, ' .. g.known .. ' priced at ' .. tostring(g.cost)
+  -- craft: 12 leather used, 1 Heavy Armor Kit (id 15564) made
+  _MOCK.FireEvent('UNIT_SPELLCAST_SUCCEEDED', 'player', 'x', 101)
+  have[2318] = 3; have[15564] = 1
+  H.Check('change')
+  _MOCK.now = _MOCK.now + 5
+  H.Check('change')
+  local kit = H.Get(15564)
+  out[#out+1] = ('kit: %d, cost %s (10 old at 100 + 2 at 40 = 1080)'):format(kit.count, tostring(kit.cost))
+  out[#out+1] = 'leather left ' .. H.Get(2318).count .. ' (oldest went first: ' .. H.Get(2318).rows[1].src .. ')'
+  -- post the kit: it moves to the auction house; a sale closes it with its cost
+  CueTheCashier.Posted.Add(15564, 1, 5000, 1)
+  have[15564] = 0; H.Check('change')
+  local pe = API.PostedSold(15564, 'Heavy Armor Kit', 1, 5000, 250)
+  out[#out+1] = 'sold kit, cost ' .. tostring(pe and pe.cost)
+  -- the numbers stay small: ranges
+  local s = H.Store()
+  out[#out+1] = 'next number ' .. s.nextId
+  C_Container, C_Item.GetItemCount, API.GetPrice = realC, realCount, realPrice
+  CueTheCashierDB.holdings = nil
+  _GHOLD = table.concat(out, ' | ')
+""")
+print("0.55 item tracking:", lua.eval("_GHOLD"))
+check(lua, "0.55 item tracking")
 print("0.51 guides:", lua.eval("_G51"))
 print("  levelling rows:", lua.eval("_G51ROWS"))
 print("  vendor to AH:", lua.eval("_G51FLIP"))

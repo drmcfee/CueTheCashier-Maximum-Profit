@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Public beta</b> · version 0.54.0 · GPL-3.0 · <code>/cmp</code>
+  <b>Public beta</b> · version 0.55.0 · GPL-3.0 · <code>/cmp</code>
 </p>
 
 ---
@@ -276,6 +276,7 @@ you through it and lists every field; `CueTheCashier/SkinDark.lua` is a full exa
 | `/cmp dis` | Your disenchant results compared with the expected table |
 | `/cmp mail` | Mailing report |
 | `/cmp minimap` | Show or hide the minimap button |
+| `/cmp holdings [item]` | Items with a number on this character and what they cost |
 | `/cmp posted` | Your auctions still out, and what sold or came back in the last 30 days |
 | `/cmp skin [name]` | List skins or pick one |
 | `/cmp realm` | Server type and region info |
@@ -293,6 +294,7 @@ to hear whether it works for you, even if the answer is just "fine". Step-by-ste
 
 | Feature | Since | What to check |
 |---|---|---|
+| [Alt crafts, item tracking](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#alt-crafts-item-tracking-0550) | 0.55.0 | Crafts routed to the alt with the profession, reagents mailed from the main, made items mailed back; every item numbered with its real cost. |
 | [Minimap clicks, vendor buys](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#minimap-clicks-vendor-buys-posted-auctions-0540) | 0.54.0 | Click the minimap button for the Control Center, right-click for the Ledger; every vendor buy in the Ledger; `/cmp posted` tracks each auction until its mail. |
 | [What to craft, window spots](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#what-to-craft-window-spots-0530) | 0.53.0 | The What to craft guide (suggestions from price history and sale rate), our windows opening beside other addons' windows. |
 | [Crates, vendor recipes](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#crates-vendor-recipes-0520) | 0.52.0 | The Crates guide (costs, click to get, map pin to the turn-in), recipes from vendors in the levelling guide only when you can buy them. |

@@ -146,6 +146,9 @@ function Module:OnEnable()
   UI.Hook() -- in case Blizzard's profession window is already loaded
   ns.Merchant.Register(self)
   ns.TaskList.Register()
+  ns.AltCraft.Register()
+  -- Crafts your other characters sent here (0.55.0).
+  ns.Safe("Alt crafts", ns.AltCraft.TakeOrders)
   -- The saved craft list's shopping list, once bags are read.
   ns.Debounce("Craft list refresh", 2, ns.CraftList.Refresh)
 

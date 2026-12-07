@@ -4,8 +4,29 @@ One list per module. Run a module's list when it is new or changed, tick each li
 anything odd together with the debug log: `/cmp debug` first, then `/cmp log`, Pause, Select All,
 Ctrl+C. Chat can't be copied, the log can.
 
-Before every list: install all seven folders, log in, `/cmp status` shows version 0.54.0 and every
+Before every list: install all seven folders, log in, `/cmp status` shows version 0.55.0 and every
 module, and there is no Lua error box.
+
+## Alt crafts, item tracking (0.55.0)
+
+Alt crafts (needs a main without a profession and an alt that has it; log in on the alt once first
+and open its profession window):
+1. On the main, Queue... (or a Crafting operation): the alt's crafts show under "Crafted by other
+   characters", and the reagents the alt is missing are on the main's Auction House / Vendor lists.
+2. Buy them, take them from the mailbox. A "Mail to <alt>" part shows: click a line, the mail is filled
+   in (alt's full name, the right counts). Press Send.
+3. Log in on the alt: chat "Task List: N crafts sent by your other characters are on your list."
+4. Craft them. At the mailbox, "Mail back to <main>" shows the made items: click, Send.
+5. A character that dropped a profession no longer lists its crafts (`/cmp debug`: "recipes of dropped
+   professions set aside").
+
+Item tracking:
+6. `/cmp holdings`: how many items have a number. The first login says they are "unaccounted" (from
+   before tracking).
+7. Buy something at a vendor: `/cmp holdings <item>` shows a "bought" range with its price.
+8. Craft something from bought reagents: `/cmp holdings <made item>` shows "crafted" at their cost.
+9. Post it and sell it: the Ledger's Profit page uses that cost for the sale.
+10. Mail items to an alt: on the alt, after taking the mail, they keep their cost.
 
 ## Minimap clicks, vendor buys, posted auctions (0.54.0)
 
