@@ -3,6 +3,21 @@
 All notable changes to CueTheCashier: Maximum Profit. Newest first.
 Versions below 1.0 are beta: saved data is kept between versions, but settings and commands can still change.
 
+## 0.56.0
+
+- **One shared Task List for crafts on your other characters** (fixes 0.55.0 alt crafts). A craft made on
+  another character is now one task, saved for the whole account, so every character shows the same
+  list under "Crafts on your characters". Each task moves through its stages: Buy on AH, Pick up from
+  mail, Mail to <crafter>, Craft on <crafter>, Mail back to the character that queued it. Any character
+  can buy the reagents, not only the main.
+- Fix: the task disappeared after the first mail to the crafter even when not all reagents went (full
+  bags). Every mail to the crafter now counts, also mails you fill in yourself, and the mail step is only
+  done when all of it was sent ("8 of 20 sent").
+- Fix: the crafter's Task List was empty. It now shows the task at its stage, and the craft under
+  Profession crafts. Other characters' own queued crafts show greyed out on every character.
+- Queue... and Clear only replace tasks nothing happened to yet; right-click a task to take it off.
+  Crafts handed over with 0.55.0 become tasks at the next login.
+
 ## 0.55.0
 
 - **Crafts on your alts, bought on your main**: when this character doesn't have a profession, its

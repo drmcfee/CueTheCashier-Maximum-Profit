@@ -84,7 +84,9 @@ L.OrderTable = OrderTable -- the Task List keeps its profession order here too (
 -- after what you craft yourself) is bought.
 -- alloc = { bags, mail, bank, alts = { { name, count }, ... } }
 local function Allocate(e)
-  local w, left = e.where, e.need
+  -- 0.56.0: reagents other characters still mail here for shared tasks
+  -- are on their way; they aren't fetched or bought here.
+  local w, left = e.where, math.max(0, e.need - (e.coming or 0))
   local function Take(n)
     local t = math.min(left, n or 0)
     left = left - t
@@ -152,9 +154,11 @@ function L.RouteToAlts(skillLine, onlyItems, done)
           end
           if count > 0 then
             done[r.out] = true
-            Elsewhere()[r.out] = { who = w.c.name, key = w.c.key, count = count, op = opName, recipe = rid, auto = true,
-              note = ("you don't have %s, %s does"):format(tostring(ns.db.recipes[rid] and ns.db.recipes[rid].name or "it"), w.c.name) }
-            n = n + 1
+            -- 0.56.0: one shared task, the same on every character.
+            if ns.AltCraft.Add({ recipe = rid, item = r.out, count = count, crafter = w.c.key, op = opName, auto = true,
+              note = ("you don't have %s, %s does"):format(tostring(ns.db.recipes[rid] and ns.db.recipes[rid].name or "it"), w.c.name) }) then
+              n = n + 1
+            end
           end
           break
         end
@@ -168,6 +172,9 @@ function L.Build(skillLine, onlyItems)
   local q = Queue()
   wipe(q)
   wipe(Elsewhere())
+  -- 0.56.0: shared tasks this character planned start over too, unless
+  -- something happened to them already (mailed, made).
+  ns.AltCraft.DropUnstarted()
   local n = 0
   local done = {} -- output items already queued (one recipe each)
   for id in pairs(ns.Char().known) do
@@ -184,9 +191,15 @@ function L.Build(skillLine, onlyItems)
           if not done[r.out] then
             done[r.out] = true
             local count = ns.Restock.FromOperation(r.out, res, opName, settings)
-            if count > 0 then
-              Elsewhere()[r.out] = { who = who.name, key = who.key, count = count, note = note, op = opName,
-                recipe = ns.Crafters.RecipeOf(who.char, r.out) }
+            local rid = who.char and ns.Crafters.RecipeOf(who.char, r.out)
+            if count > 0 and who.key and ns.AltCraft.Ordered(who.key, r.out) then
+              CM.Debug(("Craft list: %s already on a task for %s."):format(tostring(r.name), tostring(who.name)))
+            elseif count > 0 and rid and who.key then
+              -- 0.56.0: a shared task (reagents bought here, mailed to them).
+              ns.AltCraft.Add({ recipe = rid, item = r.out, count = count, crafter = who.key, op = opName, note = note })
+            elseif count > 0 then
+              -- They don't know the recipe (yet): a reminder only.
+              Elsewhere()[r.out] = { who = who.name, key = who.key, count = count, note = note, op = opName }
             end
           end
         elseif not done[r.out] and ns.Restock.MyRecipe(r.out) == id then
@@ -274,34 +287,51 @@ function L.Summary()
     CrateNeed(crateID, 1, crate.name)
     CrateNeed(crate.item, crate.count or 0, crate.name)
   end
-  -- Alt crafts (0.55.0): what the alt still needs for them is bought
-  -- here and mailed to it. What the alt already has (bags, bank, mail,
-  -- auctions) is used first and kept for it.
-  for itemID, x in pairs(Elsewhere()) do
-    local res = x.recipe and ns.Costs.Recipe(x.recipe)
-    if res and (x.count or 0) > 0 then
-      for _, p in ipairs(res.parts) do
-        local want = p.qty * x.count
-        local where = ns.Inventory.Where(p.id)
-        local altHas = 0
-        for _, alt in ipairs(where.alts) do if alt.name == x.who then altHas = alt.count end end
-        local e = need[p.id]
-        if not e then
-          e = { id = p.id, need = 0, crafted = 0, each = p.each, how = p.how, have = where.total, where = where }
-          need[p.id] = e
+  -- Shared tasks (0.56.0). On the crafter: the craft, with what other
+  -- characters still mail for it counted as on its way. Elsewhere: what is
+  -- still to mail to the crafter is got here (bought, or from the mailbox,
+  -- bank or other characters); the crafter's own stock is kept for it.
+  local _, myKey = ns.Char()
+  for _, t in ipairs(ns.AltCraft.Tasks()) do
+    local res = ns.Costs.Recipe(t.recipe)
+    local left = (t.count or 0) - (t.made or 0)
+    if res and left > 0 then
+      if t.crafter == myKey then
+        AddCraft(t.recipe, left, false)
+        local c = byID[t.recipe]
+        if c then
+          c.tasks = c.tasks or {}
+          c.tasks[#c.tasks + 1] = t
+          c.taskCount = (c.taskCount or 0) + left
         end
-        e.reserved = e.reserved or {}
-        local keep = math.min(want, altHas - (e.reserved[x.who] or 0))
-        if keep < 0 then keep = 0 end
-        e.reserved[x.who] = (e.reserved[x.who] or 0) + keep
-        e.have = e.have - keep
-        local short = want - keep
-        if short > 0 then
-          e.need = e.need + short
-          e.forAlt = e.forAlt or {}
-          e.forAlt[x.who] = (e.forAlt[x.who] or 0) + short
+        for itemID in pairs(t.mail or {}) do
+          local e, n = need[itemID], ns.AltCraft.ToSend(t, itemID)
+          if e and n > 0 then e.coming = (e.coming or 0) + n end
         end
-        e.altCraft = true
+      else
+        for itemID in pairs(t.mail or {}) do
+          local short = ns.AltCraft.ToSend(t, itemID)
+          if short > 0 then
+            local where = ns.Inventory.Where(itemID)
+            local e = need[itemID]
+            if not e then
+              local each, how = ns.Costs.ReagentPrice(itemID)
+              e = { id = itemID, need = 0, crafted = 0, each = each, how = how, have = where.total, where = where }
+              need[itemID] = e
+            end
+            e.reserved = e.reserved or {}
+            if not e.reserved[t.crafterName] then
+              local altHas = 0
+              for _, alt in ipairs(where.alts) do if alt.name == t.crafterName then altHas = alt.count end end
+              e.reserved[t.crafterName] = altHas
+              e.have = e.have - altHas
+            end
+            e.need = e.need + short
+            e.forAlt = e.forAlt or {}
+            e.forAlt[t.crafterName] = (e.forAlt[t.crafterName] or 0) + short
+            e.altCraft = true
+          end
+        end
       end
     end
   end
@@ -515,6 +545,11 @@ function L.PendingCraft() end
 
 -- A craft finished: one off the list. Retail recipe IDs are spell IDs.
 function L.SpellDone(spellID)
+  -- 0.56.0: a shared task this character crafts takes it first.
+  if ns.AltCraft.CraftDone(spellID) then
+    L.Refresh()
+    return
+  end
   local q = Queue()
   if q[spellID] then
     q[spellID] = q[spellID] - 1
@@ -904,6 +939,9 @@ end
 -- Task List buttons.
 function L.Clear()
   wipe(Queue())
+  -- 0.56.0: shared tasks nothing happened to yet; moving ones stay
+  -- (right-click one to take it off).
+  ns.AltCraft.DropUnstarted()
   wipe(Crates())
   wipe(Elsewhere())
   wipe(Accepted())
@@ -947,7 +985,7 @@ end
 -- profession window closes, like at the other places.
 function L.WindowOpened()
   L.Refresh()
-  if ns.db.settings.shopAuto == false or not next(Queue()) then return end
+  if ns.db.settings.shopAuto == false or not (next(Queue()) or #ns.AltCraft.MyCrafts() > 0) then return end
   ns.TaskList.Show()
   ns.TaskList.Refresh()
 end

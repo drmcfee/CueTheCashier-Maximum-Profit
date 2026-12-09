@@ -4,8 +4,29 @@ One list per module. Run a module's list when it is new or changed, tick each li
 anything odd together with the debug log: `/cmp debug` first, then `/cmp log`, Pause, Select All,
 Ctrl+C. Chat can't be copied, the log can.
 
-Before every list: install all seven folders, log in, `/cmp status` shows version 0.55.0 and every
+Before every list: install all seven folders, log in, `/cmp status` shows version 0.56.0 and every
 module, and there is no Lua error box.
+
+## Shared Task List for crafts on other characters (0.56.0)
+
+Needs: one character that queues (the "owner"), one that buys (can be the same, or a bank character),
+and one that crafts (has the profession and knows the recipe). Log in on the crafter once first.
+1. On the owner, Queue...: a "Crafts on your characters" part shows "<crafter>: N x <item>" with its
+   stage on the right ("buy on AH"). Hover: five stage lines (Buy, Pick up, Mail to, Craft, Mail back).
+2. Log in on the buyer: the SAME task shows, and its reagents are on the Auction House list. Buy them.
+   The stage goes to "pick up from mail".
+3. At the mailbox, "Mail to <crafter>" shows "0 of N sent". With full bags, send only part (or fill a
+   mail by hand). After Send the task stays, header shows "X of N sent", stage "mail, X of N sent".
+4. Send the rest in more mails: only when everything was sent does the stage move to "craft".
+5. A mail to someone else with the same items doesn't count.
+6. Log in on the crafter: the task is there (white, "craft, 0 of N made") and the craft is under
+   Profession crafts with "Shared task: N for <owner>" in its tooltip. Craft them: "made" counts up.
+7. At the mailbox on the crafter: "Mail back to <owner>". Click, Send. Chat: "Task done: ...", and the
+   task is gone on every character.
+8. Queue... again on the owner before anything was mailed: the task is replaced, not doubled. After a
+   mail went out, Queue... leaves it alone. Right-click a task: it is taken off on every character.
+9. Every other character's own queued crafts show grey ("its own list") on all characters.
+10. Crafts sent with 0.55.0 (if any were waiting) show up as tasks at the "craft" stage.
 
 ## Alt crafts, item tracking (0.55.0)
 
@@ -686,6 +707,11 @@ Other characters
 
 Found in game, to look at later (a tester decides when).
 
+- BUILT in 0.56.0, needs testing (7 Dec, bug): alt crafts in 0.55.0: the task vanished after the
+  first mail even when not all reagents went (full bags), and the crafter's Task List was empty. Cause:
+  the first mail handed over every craft, the queue was per character with a one-time hand-off at
+  login that only our own filled-in mail triggered. Fix: shared account-wide tasks with stages, every
+  mail to the crafter counted, the same list on every character, made items back to who queued it.
 - BUILT in 0.49.0, needs testing (1 Dec, bug): an equipped bag (Light Leather Reagent Bag in the reagent bag slot) counted as stock, so "craft 5" queued 4. The game's item count includes worn items and equipped bags; all stock counts now go through CM.ItemCount (Core.lua), which takes those off. Test: equip the bag as reagent bag, restock/queue 5, expect 5; one in your bags still counts.
 - BUILT in 0.49.0, needs testing (1 Dec, bug): Vendor search (any deal tab), buying an auction you can't afford says
   "Not bought: that auction is no longer a good price." Cause: DealPage.lua Buy checks price and GetMoney() in

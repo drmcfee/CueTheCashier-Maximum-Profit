@@ -3,6 +3,9 @@
 --
 -- Order since 0.47.0: the places to get reagents first, Profession crafts
 -- last (one block per profession, "Craft first" steps above their user).
+-- Crafts on your characters (0.56.0): every shared task (a craft made on
+--                    another character), at its stage, and what the other
+--                    characters queued themselves; the same on every one.
 -- Profession crafts  what to craft (0.45.0; the Crafting List window is part
 --                    of this since 0.46.0). Click: opens the right
 --                    profession; with it open, a click crafts (the game
@@ -335,6 +338,12 @@ local function CraftRow(c, parent, depth, profs)
     if c.profit then table.insert(tip, 1, { "Profit", ns.ProfitText(c.profit) }) end
     left = ("%s%d x %s"):format(("  "):rep(depth), c.count, c.name)
   end
+  if c.tasks then
+    -- 0.56.0: made here for another character (a shared task).
+    local who = {}
+    for _, t in ipairs(c.tasks) do who[#who + 1] = ("%d for %s"):format((t.count or 0) - (t.made or 0), tostring(t.ownerName)) end
+    table.insert(tip, 1, "Shared task: " .. table.concat(who, ", ") .. ". The made items go back by mail.")
+  end
   tip[#tip + 1] = "Shift-click: one more. Right-click: one less."
   local id = c.id
   return {
@@ -370,7 +379,11 @@ local function Lines(sec, crafts)
     if #lines > 0 then lines[#lines + 1] = { left = " " } end
     lines[#lines + 1] = { header = text, right = right }
   end
-  -- Crafts a Crafting operation gives to another character (0.46.0).
+  -- Shared tasks (0.56.0): every craft made on another character, at its
+  -- stage, the same on every character.
+  ns.AltCraft.TaskLines(lines, Header, Name)
+  -- Crafts a Crafting operation gives to another character who doesn't
+  -- know the recipe yet (0.46.0): a reminder.
   local others = {}
   for itemID, x in pairs(ns.CraftList.Elsewhere()) do others[#others + 1] = { id = itemID, x = x } end
   table.sort(others, function(a, b)
@@ -492,8 +505,13 @@ local function Lines(sec, crafts)
     local me = UnitName("player") or "you"
     for _, name in ipairs(alts) do
       for _, x in ipairs(sec.alts[name]) do
+        -- 0.56.0: reagents for a shared task go straight to its crafter.
+        local to = {}
+        for who in pairs(x.e.forAlt or {}) do if who ~= name then to[#to + 1] = who end end
+        table.sort(to)
+        local dest = #to > 0 and table.concat(to, " or ") or me
         lines[#lines + 1] = { left = ("%s: %d x %s"):format(name, x.count, Name(x.e.id)), itemID = x.e.id,
-          tip = { ("Log in on %s and mail it to %s."):format(name, me) } }
+          tip = { ("Log in on %s and mail it to %s."):format(name, dest) } }
       end
     end
   end
@@ -559,7 +577,7 @@ local function Opened(event)
   if window and window:IsShown() then return end
   local summary = ns.CraftList.Summary()
   local sec = SL.Sections(summary)
-  local altMail = event == "MAIL_SHOW" and ns.AltCraft and next(ns.AltCraft.ForAlts(summary)) ~= nil
+  local altMail = event == "MAIL_SHOW" and ns.AltCraft and ns.AltCraft.HasMailWork()
   if #sec[PLACES[event]] > 0 or altMail then SL.Show() end
 end
 

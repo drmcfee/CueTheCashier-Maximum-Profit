@@ -147,8 +147,8 @@ function Module:OnEnable()
   ns.Merchant.Register(self)
   ns.TaskList.Register()
   ns.AltCraft.Register()
-  -- Crafts your other characters sent here (0.55.0).
-  ns.Safe("Alt crafts", ns.AltCraft.TakeOrders)
+  -- 0.56.0: 0.55.0 alt crafts become shared tasks.
+  ns.Safe("Alt crafts", ns.AltCraft.Migrate)
   -- The saved craft list's shopping list, once bags are read.
   ns.Debounce("Craft list refresh", 2, ns.CraftList.Refresh)
 

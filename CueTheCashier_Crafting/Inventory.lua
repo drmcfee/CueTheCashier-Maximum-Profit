@@ -136,8 +136,9 @@ function I.Where(itemID)
   local alts, altTotal = {}, 0
   for _, alt in ipairs(Alts()) do
     local i = alt.inv
+    -- 0.56.0: what you mailed them counts until they open the mailbox.
     local n = ((i.bags or {})[itemID] or 0) + ((i.bank or {})[itemID] or 0) + ((i.mail or {})[itemID] or 0)
-      + ((i.auctions or {})[itemID] or 0)
+      + ((i.incoming or {})[itemID] or 0) + ((i.auctions or {})[itemID] or 0)
     if n > 0 then
       alts[#alts + 1] = { name = alt.name, count = n }
       altTotal = altTotal + n
