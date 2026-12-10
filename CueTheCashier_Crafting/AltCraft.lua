@@ -23,7 +23,8 @@
 --     keep = { [itemID] = n }   what the crafter already had for it
 --     mail = { [itemID] = n }   what has to be mailed to the crafter
 --     sent = { [itemID] = n }   what was mailed so far
---     back = n }                made items mailed back so far
+--     makes = { [itemID] = n }  reagents the crafter makes first (0.57.0)
+--     back = n, plan = 2 }      made items mailed back so far
 -- Older saved data (0.55.0): db.altOrders and chars[key].sendBack. Orders
 -- become tasks at login; old sendBack rows still show until mailed.
 -- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
@@ -105,34 +106,100 @@ local function CrafterHas(crafterKey, itemID)
     + ((i.incoming or {})[itemID] or 0)
 end
 
+-- What a crafter's other tasks already hold: { [itemID] = n } (kept + sent).
+local function KeptFor(crafterKey, skip)
+  local kept = {}
+  for _, o in ipairs(A.Tasks()) do
+    if o.crafter == crafterKey and o ~= skip then
+      for id, n in pairs(o.keep or {}) do kept[id] = (kept[id] or 0) + n end
+      for id, n in pairs(o.sent or {}) do kept[id] = (kept[id] or 0) + n end
+    end
+  end
+  return kept
+end
+
+-- 0.57.0: a reagent the crafter makes itself (cheapest made, and it knows
+-- the recipe) isn't mailed: its own reagents are, and the crafter makes it
+-- first (a tester's Bolt of Linen: Linen Cloth goes to the tailor).
+local function CrafterMakes(crafterKey, itemID)
+  local c = ns.db.chars[crafterKey]
+  if not c then return nil end
+  local _, how = ns.Costs.ReagentPrice(itemID)
+  if how ~= "craft" then return nil end
+  return ns.Crafters.RecipeOf(c, itemID)
+end
+
+-- Fills t.keep / t.mail / t.makes for `qty` of an item the crafter needs.
+local function Need(t, kept, itemID, qty, depth)
+  local free = math.max(0, CrafterHas(t.crafter, itemID) - (kept[itemID] or 0))
+  local keep = math.min(qty, free)
+  if keep > 0 then
+    kept[itemID] = (kept[itemID] or 0) + keep
+    t.keep[itemID] = (t.keep[itemID] or 0) + keep
+  end
+  local rest = qty - keep
+  if rest <= 0 then return end
+  local rid = depth < 4 and CrafterMakes(t.crafter, itemID)
+  local res = rid and ns.Costs.Recipe(rid)
+  if res and res.parts and #res.parts > 0 then
+    local n = math.ceil(rest / math.max(1, res.made or 1))
+    t.makes[itemID] = (t.makes[itemID] or 0) + n * math.max(1, res.made or 1)
+    for _, p in ipairs(res.parts) do Need(t, kept, p.id, p.qty * n, depth + 1) end
+  else
+    t.mail[itemID] = (t.mail[itemID] or 0) + rest
+  end
+end
+
+-- (Re)plans what a task needs for its crafts still to make: what the
+-- crafter has (and isn't held for its other tasks) is used; the rest is to
+-- mail. Already sent items are in the crafter's stock, so they count.
+local function Plan(t, left)
+  local res = ns.Costs.Recipe(t.recipe)
+  if not res then return false end
+  local kept = KeptFor(t.crafter, t)
+  t.keep, t.mail, t.sent, t.makes = {}, {}, {}, {}
+  for _, p in ipairs(res.parts) do Need(t, kept, p.id, p.qty * left, 0) end
+  t.plan = 2
+  return true
+end
+
+-- 0.57.0: what other characters queued themselves, as plans like tasks
+-- (not saved, worked out again each time from their stock): one per
+-- character, { queue = true, id = "q:<key>", crafter, crafterName,
+-- keep, mail, makes, sent = {} }. Their reagents are bought on any
+-- character and mailed to them, so the shopping list is the same everywhere.
+function A.QueueTasks()
+  local me, out = MyKey(), {}
+  for _, c in ipairs(ns.Crafters.Here()) do
+    if c.key ~= me and type(c.char.queue) == "table" and next(c.char.queue) then
+      local t = { queue = true, id = "q:" .. c.key, crafter = c.key, crafterName = c.name,
+        keep = {}, mail = {}, sent = {}, makes = {}, t = 0 }
+      local kept = KeptFor(c.key)
+      local ids = {}
+      for rid, n in pairs(c.char.queue) do if (n or 0) > 0 then ids[#ids + 1] = rid end end
+      table.sort(ids)
+      for _, rid in ipairs(ids) do
+        local res = ns.Costs.Recipe(rid)
+        for _, p in ipairs(res and res.parts or {}) do Need(t, kept, p.id, p.qty * c.char.queue[rid], 0) end
+      end
+      if next(t.mail) then out[#out + 1] = t end
+    end
+  end
+  return out
+end
+
 -- A new task. f: recipe, item, count, crafter (key), op, auto, note.
--- What the crafter already has (and isn't kept for its other tasks) is
--- used; the rest is to mail.
 function A.Add(f)
   local res = ns.Costs.Recipe(f.recipe)
   local r = ns.db.recipes[f.recipe]
   if not (res and r and (f.count or 0) > 0 and f.crafter) then return nil end
   local s = Store()
-  local kept = {}
-  for _, o in ipairs(A.Tasks()) do
-    if o.crafter == f.crafter then
-      for id, n in pairs(o.keep or {}) do kept[id] = (kept[id] or 0) + n end
-      for id, n in pairs(o.sent or {}) do kept[id] = (kept[id] or 0) + n end
-    end
-  end
   s.nextId = s.nextId + 1
   local t = { id = s.nextId, recipe = f.recipe, item = f.item or r.out, count = f.count, made = 0,
     perCraft = res.made or r.q1 or 1, crafter = f.crafter, crafterName = NameOf(f.crafter),
     owner = f.owner or MyKey(), ownerName = f.ownerName or UnitName("player"), t = time(),
-    op = f.op, auto = f.auto, note = f.note, keep = {}, mail = {}, sent = {}, back = 0 }
-  for _, p in ipairs(res.parts) do
-    local want = p.qty * f.count
-    local free = math.max(0, CrafterHas(t.crafter, p.id) - (kept[p.id] or 0))
-    local keep = math.min(want, free)
-    kept[p.id] = (kept[p.id] or 0) + keep
-    if keep > 0 then t.keep[p.id] = (t.keep[p.id] or 0) + keep end
-    if want - keep > 0 then t.mail[p.id] = (t.mail[p.id] or 0) + want - keep end
-  end
+    op = f.op, auto = f.auto, note = f.note, back = 0 }
+  Plan(t, f.count)
   s.list[t.id] = t
   CM.Debug(("Task %d: %d x %s on %s for %s, %d reagents to mail."):format(t.id, t.count, tostring(r.name),
     t.crafterName, tostring(t.ownerName), Sum(t.mail)))
@@ -154,6 +221,15 @@ function A.DropUnstarted()
   local list = Store().list
   for id, t in pairs(list) do
     if type(t) == "table" and t.owner == me and not A.Started(t) then list[id] = nil; n = n + 1 end
+  end
+  return n
+end
+
+-- Clear (0.57.0): every task on this server goes. Returns how many.
+function A.ClearAll()
+  local list, n = Store().list, 0
+  for id, t in pairs(list) do
+    if type(t) ~= "table" or OnServer(t.crafter) then list[id] = nil; n = n + 1 end
   end
   return n
 end
@@ -321,10 +397,57 @@ local function BagSlots(itemID)
   return list
 end
 
+local function FreeSlots()
+  local list = {}
+  local last = math.max(NUM_TOTAL_EQUIPPED_BAG_SLOTS or 0, NUM_BAG_SLOTS or 4)
+  for bag = 0, last do
+    for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
+      if not C_Container.GetContainerItemInfo(bag, slot) then list[#list + 1] = { bag = bag, slot = slot } end
+    end
+  end
+  return list
+end
+
+-- What the open mail has attached: { [itemID] = n }.
+local function Attached()
+  local items = {}
+  if not GetSendMailItem then return items end
+  for i = 1, MAX_ATTACH do
+    local _, itemID, _, count = GetSendMailItem(i)
+    if itemID then items[itemID] = (items[itemID] or 0) + (count or 1) end
+  end
+  return items
+end
+A.Attached = Attached
+
+-- 0.57.0 (a tester sent 20 Coarse Thread where 9 were asked): after
+-- filling, compare what is attached with what was asked; too many = a
+-- warning in chat (take the extra out before Send).
+local function Verify(want)
+  local got = Attached()
+  local bad = {}
+  for id, n in pairs(got) do
+    if n > (want[id] or 0) then
+      bad[#bad + 1] = ("%d x %s (asked %d)"):format(n, ns.Costs.ItemName(id), want[id] or 0)
+    end
+  end
+  local parts = {}
+  for id, n in pairs(got) do parts[#parts + 1] = n .. " x " .. ns.Costs.ItemName(id) end
+  CM.Log("Mail filled: " .. (#parts > 0 and table.concat(parts, ", ") or "nothing"))
+  if #bad > 0 then
+    CM.Print("|cffff4040Careful:|r this mail has more than needed: " .. table.concat(bad, ", ")
+      .. ". Take the extra out before you press Send.")
+  end
+  return #bad == 0
+end
+A.Verify = Verify
+
 -- Fills the open Send Mail window: to = the character's name,
--- items = { { id, count }, ... }. Whole stacks first, the rest split off.
--- You press Send. Returns how many stacks went in.
-local function Fill(to, items)
+-- items = { { id, count }, ... }. Whole stacks go in at once; a part of a
+-- stack (0.57.0) is first split off into a free bag slot and put in a
+-- moment later, then the mail is checked. You press Send. done(n) is
+-- called with how many stacks went in. Returns the stacks put in now.
+local function Fill(to, items, done)
   if not (SendMailFrame and SendMailFrame:IsShown()) then
     CM.Print("Open the Send Mail tab of the mailbox first.")
     return 0
@@ -336,24 +459,68 @@ local function Fill(to, items)
   end
   if ClearSendMail then ClearSendMail() end
   SendMailNameEditBox:SetText(full)
-  local slot = 0
+  if SendMailSubjectEditBox then SendMailSubjectEditBox:SetText("CueTheCashier: crafting") end
+  local slot, want, later = 0, {}, {}
+  local free = FreeSlots()
   for _, it in ipairs(items) do
+    want[it.id] = (want[it.id] or 0) + it.count
     local left = it.count
     for _, s in ipairs(BagSlots(it.id)) do
-      if left <= 0 or slot >= MAX_ATTACH then break end
+      if left <= 0 or slot + #later >= MAX_ATTACH then break end
       if s.count <= left then
         C_Container.PickupContainerItem(s.bag, s.slot)
         left = left - s.count
+        slot = slot + 1
+        ClickSendMailItemButton(slot)
       else
+        local spot = table.remove(free, 1)
         C_Container.SplitContainerItem(s.bag, s.slot, left)
+        if spot then
+          -- into the free slot; it is put in once the game has made it
+          C_Container.PickupContainerItem(spot.bag, spot.slot)
+          later[#later + 1] = { bag = spot.bag, slot = spot.slot, id = it.id, count = left }
+        else
+          slot = slot + 1
+          ClickSendMailItemButton(slot)
+        end
         left = 0
       end
-      slot = slot + 1
-      ClickSendMailItemButton(slot)
     end
   end
   if GetCursorInfo and GetCursorInfo() then ClearCursor() end
-  if SendMailSubjectEditBox then SendMailSubjectEditBox:SetText("CueTheCashier: crafting") end
+  local function Finish()
+    Verify(want)
+    if done then done(slot) end
+  end
+  if #later == 0 then
+    Finish()
+    return slot
+  end
+  local tries = 0
+  local function PutLater()
+    tries = tries + 1
+    local waiting = false
+    for i = #later, 1, -1 do
+      local x = later[i]
+      local info = C_Container.GetContainerItemInfo(x.bag, x.slot)
+      if info and info.itemID == x.id and not info.isLocked and (info.stackCount or 1) == x.count then
+        C_Container.PickupContainerItem(x.bag, x.slot)
+        slot = slot + 1
+        ClickSendMailItemButton(slot)
+        table.remove(later, i)
+      else
+        waiting = true
+      end
+    end
+    if GetCursorInfo and GetCursorInfo() then ClearCursor() end
+    if waiting and tries < 10 and SendMailFrame:IsShown() then
+      C_Timer.After(0.3, function() ns.Safe("Fill mail", PutLater) end)
+    else
+      if waiting then CM.Print("Some split stacks didn't come in time; add them to the mail by hand.") end
+      Finish()
+    end
+  end
+  C_Timer.After(0.3, function() ns.Safe("Fill mail", PutLater) end)
   return slot
 end
 
@@ -433,10 +600,11 @@ function A.MailTo(who)
     CM.Print(("None of %s's reagents are in your bags yet."):format(who))
     return
   end
-  local n = Fill(who, items)
-  if n > 0 then
-    CM.Print(("Mail to %s filled with %d stacks. Press Send. More mails are fine: the task counts all of them."):format(who, n))
-  end
+  Fill(who, items, function(n)
+    if n > 0 then
+      CM.Print(("Mail to %s filled with %d stacks. Press Send. More mails are fine: the task counts all of them."):format(who, n))
+    end
+  end)
 end
 
 -- "Mail back to <owner>": the made items in your bags.
@@ -453,8 +621,9 @@ function A.MailBack(to)
   for _, it in ipairs(A.BackWork()[to] or {}) do AddItem(it.id, it.count) end
   for itemID, b in pairs(A.OldSendBack()) do if b.to == to then AddItem(itemID, b.count) end end
   if #items == 0 then return end
-  local n = Fill(to, items)
-  if n > 0 then CM.Print(("Mail to %s filled with %d stacks to sell. Press Send."):format(to, n)) end
+  Fill(to, items, function(n)
+    if n > 0 then CM.Print(("Mail to %s filled with %d stacks to sell. Press Send."):format(to, n)) end
+  end)
 end
 
 -- ------------------------------------------------------------------
@@ -464,21 +633,11 @@ end
 -- ------------------------------------------------------------------
 local sending = {} -- in send order: { to = first name, lower case, items = { [itemID] = n } }
 
-local function Attachments()
-  local items = {}
-  if not GetSendMailItem then return items end
-  for i = 1, MAX_ATTACH do
-    local _, itemID, _, count = GetSendMailItem(i)
-    if itemID then items[itemID] = (items[itemID] or 0) + (count or 1) end
-  end
-  return items
-end
-
 function A.Sending(to)
   local first = to and tostring(to):match("^(%S+)")
   if not first then return end
   first = first:gsub("%-.*$", ""):lower()
-  sending[#sending + 1] = { to = first, items = Attachments() }
+  sending[#sending + 1] = { to = first, items = Attached() }
 end
 
 -- Counts a mail that went out. m = { to = lower-case first name, items }.
@@ -514,6 +673,16 @@ function A.Counted(m)
           left = left - k
           changed = true
           if t.owner then ns.Inventory.SentTo(t.owner, itemID, k) end
+        end
+      end
+    end
+    -- 0.57.0: anything else mailed to one of your characters counts in its
+    -- mailbox until it opens it (crafts it queued itself need it).
+    if left > 0 then
+      for _, c in ipairs(ns.Crafters.Here()) do
+        if not c.me and c.name:lower() == m.to then
+          ns.Inventory.SentTo(c.key, itemID, left)
+          changed = true
         end
       end
     end
@@ -568,6 +737,19 @@ function A.Migrate()
     end
     if not next(orders) then ns.db.altOrders = nil end
   end
+  -- 0.57.0: 0.56.0 tasks asked for reagents the crafter makes itself
+  -- (Bolt of Linen). Those still waiting for mail are planned again; what
+  -- was sent is in the crafter's stock, so it counts.
+  for _, t in ipairs(A.Tasks()) do
+    local left = (t.count or 0) - (t.made or 0)
+    if t.plan ~= 2 and left > 0 and SendLeft(t) > 0 then
+      local mailed = Sum(t.sent)
+      if Plan(t, left) then
+        n = n + 1
+        CM.Debug(("Task %d planned again (0.57.0): %d mailed before, %d still to mail."):format(t.id, mailed, SendLeft(t)))
+      end
+    end
+  end
   local me = MyKey()
   local planned = ns.CraftList.Elsewhere()
   for itemID, x in pairs(planned) do
@@ -579,7 +761,7 @@ function A.Migrate()
     end
   end
   Tidy()
-  if n > 0 then CM.Debug(("Alt crafts: %d crafts from 0.55.0 are shared tasks now."):format(n)) end
+  if n > 0 then CM.Debug(("Alt crafts: %d tasks made or planned again from older versions."):format(n)) end
   return n
 end
 A.TakeOrders = A.Migrate -- old name
@@ -587,98 +769,95 @@ A.TakeOrders = A.Migrate -- old name
 -- ------------------------------------------------------------------
 -- Task List lines
 -- ------------------------------------------------------------------
--- "Crafts on your characters": every task, and what the other
--- characters have queued themselves. The same on every character.
-function A.TaskLines(lines, Header, Name)
-  local tasks = A.Tasks()
-  local others = {}
-  for _, c in ipairs(ns.Crafters.Here()) do
-    if not c.me and type(c.char.queue) == "table" then
-      for rid, n in pairs(c.char.queue) do
-        if (n or 0) > 0 then others[#others + 1] = { name = c.name, rid = rid, n = n } end
-      end
-    end
-  end
-  if #tasks == 0 and #others == 0 then return end
-  table.sort(others, function(a, b)
-    if a.name ~= b.name then return a.name < b.name end
-    return a.rid < b.rid
-  end)
-  local me = MyKey()
-  Header("Crafts on your characters")
-  local prog = A.Progress(tasks)
-  for _, t in ipairs(tasks) do
-    local key, short, stages = A.Stage(t, prog[t.id])
-    -- White when the next step is yours on this character, gray when
-    -- it waits for another one.
-    local here
-    if t.crafter == me then here = key == "craft" or key == "back"
-    else here = key == "buy" or key == "mail" or key == "bank" or key == "send" end
-    local col = here and "" or GRAY
-    local r = ns.db.recipes[t.recipe]
-    local tip = { ("Made on %s, for %s."):format(t.crafterName, tostring(t.ownerName)) }
-    for _, s in ipairs(stages) do tip[#tip + 1] = s end
-    local ids = {}
-    for itemID in pairs(t.mail or {}) do ids[#ids + 1] = itemID end
-    table.sort(ids)
-    for _, itemID in ipairs(ids) do
-      tip[#tip + 1] = { "  " .. Name(itemID), ("%d of %d sent"):format((t.sent or {})[itemID] or 0, t.mail[itemID]) }
-    end
-    tip[#tip + 1] = "Right-click: take the task off the list (on every character)."
-    lines[#lines + 1] = { left = ("%s%s: %d x %s|r"):format(col, t.crafterName, t.count, r and r.name or Name(t.item)),
-      right = col .. short .. "|r", itemID = t.item, tip = tip,
-      onClick = function(button) if button == "RightButton" then A.Remove(t.id) end end }
-  end
-  for _, o in ipairs(others) do
-    local r = ns.db.recipes[o.rid]
-    lines[#lines + 1] = { left = ("%s%s: %d x %s|r"):format(GRAY, o.name, o.n, r and r.name or ("recipe " .. o.rid)),
-      right = GRAY .. "its own list|r",
-      tip = { ("Queued on %s itself. Log in on %s to buy for it and craft it."):format(o.name, o.name) } }
-  end
-end
-
--- At the mailbox: "Mail to <crafter>" and "Mail back to <owner>".
+-- Task List parts "Mail: <has it> to <needs it>" (0.57.0, a tester's
+-- wish: say which character has the item, not "0 in bags"). Reagents
+-- for shared tasks, and made items going back. Parts this character sends
+-- first (click at the mailbox fills the mail), then the ones other
+-- characters send (gray). Returns { [holder name] = { [itemID] = n } } of
+-- what other characters were shown sending.
 function A.Lines(lines, Header, _, Name)
-  if not (MailFrame and MailFrame:IsShown()) then return end
-  local work = A.MailWork()
-  local names = {}
-  for who in pairs(work) do names[#names + 1] = who end
-  table.sort(names)
-  for _, who in ipairs(names) do
-    local a = work[who]
-    Header("Mail to " .. who, ("%d of %d sent"):format(a.sent, a.toMail))
-    local tip = { ("Click: fills in a mail to %s with what your bags have of these. Press Send."):format(who),
-      ("Every mail to %s counts, also ones you fill in yourself. The step is done when all of it was sent."):format(who) }
-    for _, it in ipairs(a.items) do
-      local have = CM.ItemCount and CM.ItemCount(it.id, false) or 0
-      lines[#lines + 1] = { left = ("%d x %s %s"):format(it.count, Name(it.id),
-          have >= it.count and "" or (GRAY .. ("(%d in bags)|r"):format(have))),
-        itemID = it.id, tip = tip, onClick = function() A.MailTo(who) end }
+  local me = UnitName("player") or "you"
+  local myKey = MyKey()
+  local groups, order = {}, {}
+  local function Group(from, to)
+    local k = from .. "\0" .. to
+    local g = groups[k]
+    if not g then
+      g = { from = from, to = to, mine = from == me, items = {}, byID = {} }
+      groups[k] = g
+      order[#order + 1] = g
     end
+    return g
   end
-  local back = A.BackWork()
-  for itemID, b in pairs(A.OldSendBack()) do
-    back[b.to] = back[b.to] or {}
-    table.insert(back[b.to], { id = itemID, count = b.count or 0 })
+  local function Item(g, id, n, where)
+    local it = g.byID[id]
+    if not it then it = { id = id, count = 0, where = {} }; g.byID[id] = it; g.items[#g.items + 1] = it end
+    it.count = it.count + n
+    if where then it.where[where] = (it.where[where] or 0) + n end
   end
-  local owners = {}
-  for to in pairs(back) do owners[#owners + 1] = to end
-  table.sort(owners)
-  for _, to in ipairs(owners) do
-    local rows = {}
-    for _, it in ipairs(back[to]) do
-      local have = CM.ItemCount and CM.ItemCount(it.id, false) or 0
-      if have > 0 then rows[#rows + 1] = { id = it.id, count = math.min(have, it.count) } end
-    end
-    if #rows > 0 then
-      Header("Mail back to " .. to, "to sell")
-      for _, it in ipairs(rows) do
-        lines[#lines + 1] = { left = ("%d x %s"):format(it.count, Name(it.id)), itemID = it.id,
-          tip = { ("Made for %s. Click: fills in a mail to %s with them. Press Send."):format(to, to) },
-          onClick = function() A.MailBack(to) end }
+  local tasks = A.Tasks()
+  for _, q in ipairs(A.QueueTasks()) do tasks[#tasks + 1] = q end
+  local prog = A.Progress(tasks)
+  local shown = {}
+  local sent, toMail = {}, {}
+  for _, t in ipairs(tasks) do
+    sent[t.crafterName] = (sent[t.crafterName] or 0) + Sum(t.sent)
+    toMail[t.crafterName] = (toMail[t.crafterName] or 0) + Sum(t.mail)
+    for itemID, x in pairs(prog[t.id] or {}) do
+      if t.crafter ~= myKey then
+        local g
+        if x.bags > 0 then g = g or Group(me, t.crafterName); Item(g, itemID, x.bags, "bags") end
+        if x.mail > 0 then g = g or Group(me, t.crafterName); Item(g, itemID, x.mail, "mail") end
+        if x.bank > 0 then g = g or Group(me, t.crafterName); Item(g, itemID, x.bank, "bank") end
+      end
+      for name, n in pairs(x.other) do
+        Item(Group(name, t.crafterName), itemID, n)
+        shown[name] = shown[name] or {}
+        shown[name][itemID] = (shown[name][itemID] or 0) + n
       end
     end
   end
+  -- made items back to who queued them
+  for to, list in pairs(A.BackWork()) do
+    for _, it in ipairs(list) do Item(Group(me, to), it.id, it.count, "back") end
+  end
+  for itemID, b in pairs(A.OldSendBack()) do
+    if b.to then Item(Group(me, b.to), itemID, b.count or 0, "back") end
+  end
+  table.sort(order, function(a, b)
+    if a.mine ~= b.mine then return a.mine end
+    if a.from ~= b.from then return a.from < b.from end
+    return a.to < b.to
+  end)
+  local atMailbox = SendMailFrame and SendMailFrame:IsShown()
+  for _, g in ipairs(order) do
+    table.sort(g.items, function(x, y) return x.id < y.id end)
+    local right = toMail[g.to] and toMail[g.to] > 0 and ("%d of %d sent"):format(sent[g.to] or 0, toMail[g.to]) or nil
+    Header(("Mail: %s to %s"):format(g.from, g.to), right)
+    for _, it in ipairs(g.items) do
+      local tip, click, note
+      if g.mine then
+        local back = it.where.back
+        tip = { back and ("Made for %s, to sell. Click at the mailbox: fills in a mail to %s with them. Press Send."):format(g.to, g.to)
+          or ("Click at the mailbox: fills in a mail to %s with what your bags have of these. Press Send."):format(g.to),
+          ("Every mail to %s counts, also ones you fill in yourself."):format(g.to) }
+        if (it.where.mail or 0) > 0 then note = "in the mailbox"
+        elseif (it.where.bank or 0) > 0 then note = "in the bank" end
+        if note then tip[#tip + 1] = ("Take it out of the %s first."):format(note == "in the bank" and "bank" or "mailbox") end
+        local to = g.to
+        click = function()
+          if not atMailbox and not (SendMailFrame and SendMailFrame:IsShown()) then
+            CM.Print("Open the Send Mail tab of a mailbox first.")
+          elseif back then A.MailBack(to) else A.MailTo(to) end
+        end
+      else
+        tip = { ("On %s. Log in on %s and mail it to %s."):format(g.from, g.from, g.to) }
+      end
+      lines[#lines + 1] = { left = ("%s%d x %s|r"):format(g.mine and "" or GRAY, it.count, Name(it.id)),
+        right = note and (GRAY .. note .. "|r") or nil, itemID = it.id, tip = tip, onClick = click }
+    end
+  end
+  return shown
 end
 
 function A.Register()

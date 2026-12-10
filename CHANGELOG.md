@@ -3,6 +3,32 @@
 All notable changes to CueTheCashier: Maximum Profit. Newest first.
 Versions below 1.0 are beta: saved data is kept between versions, but settings and commands can still change.
 
+## 0.57.0
+
+- **Task List: one block per profession, for all your characters.** The block's title is the
+  profession and the characters that know its recipes, like "Tailoring: Name1, Name2". Crafts on other
+  characters (shared tasks and what they queued themselves) are in the same block, grayed out, with
+  their stage on the right ("mail, 8 of 20 sent", "craft, 0 of 5 made"); hover for every stage. The
+  separate "Crafts on your characters" and "Crafted by other characters" parts are gone (reminders for a
+  character that doesn't know the recipe yet are gray rows in the block too).
+- **Mail parts say who has it**: "Mail: <has it> to <needs it>", one part per sender and receiver, for
+  reagents of shared tasks, made items going back, and what your crafts need from another character
+  (this replaces "Mail to <alt>", "Mail back to <main>" and "Alts"). Parts you send come first; a click at
+  the mailbox fills the mail. Parts other characters send are gray.
+- **Same shopping list on every character**: crafts a character queued itself now put their missing
+  reagents on the Auction House / Vendor lists of your other characters too, with a "Mail: <buyer> to
+  <crafter>" part. Any mail to one of your characters counts in its mailbox until it opens it, so the
+  list goes down as you send.
+- **Clear empties the whole shared list**, on all your characters: every shared task (also ones already
+  mailed or made) and the other characters' own crafts, with a chat line saying what went.
+- Fix: a shared task asked to mail a reagent the crafter makes itself (Bolt of Linen) instead of what it
+  is made from (Linen Cloth), and the character that bought planned to craft it. Now the crafter gets
+  the raw reagents and makes the in-between item first. Tasks still waiting for mail are planned again
+  at login; what was already mailed counts.
+- Fix: filling a mail with part of a stack could put more in than asked (20 Coarse Thread for 9). The
+  part is now split into a free bag slot first and put in a moment later, and the filled mail is
+  checked: more than asked gives a warning in chat before you press Send.
+
 ## 0.56.0
 
 - **One shared Task List for crafts on your other characters** (fixes 0.55.0 alt crafts). A craft made on

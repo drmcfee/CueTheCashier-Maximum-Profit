@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Public beta</b> · version 0.55.0 · GPL-3.0 · <code>/cmp</code>
+  <b>Public beta</b> · version 0.57.0 · GPL-3.0 · <code>/cmp</code>
 </p>
 
 ---
@@ -134,12 +134,15 @@ them yourself with a recipe any of your characters knows.
   restock rules, or everything from chosen groups. The Task List's **Queue...** button does the same
   (click: from groups; right-click: the other choices). **Clear** empties the list.
 - **Task List** (one list since 0.46.0; it was the Shopping List and the Crafting List): what the list
-  needs that you don't have, by where to get it, then the **Profession crafts** at the bottom, one block per
-  profession, with reagents you craft yourself as a **Craft first** step above the craft that needs them.
+  needs that you don't have, by where to get it, then the crafts at the bottom, one block per
+  profession titled with the characters that know its recipes (like "Tailoring: Name1, Name2"), with reagents you craft yourself as a **Craft first** step above the craft that needs them.
   Click a craft to open its profession to open its profession, then click it again to craft (the game needs
   that second click). It only crafts when every reagent is in your bags, otherwise it tells you what is
   missing. Shift-click: one more, right-click: one less. Reagents worth crafting yourself are added and
-  made first. Also **Crafted by other characters** (see Crafter below) and a **Vendor flip** list at a
+  made first. The list is **the same on every character**: crafts your other characters make show
+  grayed in their profession's block with their stage (buy, pick up, mail, craft, mail back), their
+  reagents are on every character's shopping lists, and **Mail: <has it> to <needs it>** parts say who
+  mails what to whom (every mail to your own characters counts). Also a **Vendor flip** list at a
   merchant where you have a reputation discount. When a craft run is done you hear a sound and see
   "Crafting done" on screen (Settings > Crafting: pick the sound or Off). An auction house reagent that a vendor also sells says "vendor item, AH cheaper"
   when the auction house is at least 5% cheaper. It pops up at
@@ -159,8 +162,11 @@ them yourself with a recipe any of your characters knows.
 - **Restock**: under a recipe, set **Keep in stock** and **Min profit** to keep that many on hand
   across all your characters.
 - **Craft timer**: when you craft several, the cast bar shows time so far and time for the whole batch.
-- **Crafter** (Crafting operation): name the character who crafts those items. Your other characters
-  list them under "Crafted by other characters" instead of queuing them. If the crafter doesn't know the
+- **Crafts on other characters**: a craft your character can't make goes to one of your characters
+  that can, as a shared task: the reagents are bought by whoever is at the auction house, mailed to the
+  crafter (a reagent the crafter makes itself, like Bolt of Linen, is sent as its raw reagents), crafted,
+  and mailed back to the character that queued it. **Crafter** (Crafting operation) names who crafts
+  those items. If the crafter doesn't know the
   recipe, the next character who does takes over and the row says so.
 - **Who should learn a recipe**: a recipe item's tooltip says which character should learn it (your
   main for that profession, the one with the highest skill, or another one when the main knows it) and
@@ -294,6 +300,8 @@ to hear whether it works for you, even if the answer is just "fine". Step-by-ste
 
 | Feature | Since | What to check |
 |---|---|---|
+| [Task List blocks, shared lists](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#task-list-blocks-in-between-reagents-mail-filling-0570) | 0.57.0 | "Tailoring: Name1, Name2" blocks, the same shopping list on every character, "Mail: <has it> to <needs it>" parts, Clear on all characters. |
+| [Shared craft tasks](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#shared-task-list-for-crafts-on-other-characters-0560) | 0.56.0 | One task per craft on another character, moving through buy, mail, craft and mail back; several mails for one task. |
 | [Alt crafts, item tracking](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#alt-crafts-item-tracking-0550) | 0.55.0 | Crafts routed to the alt with the profession, reagents mailed from the main, made items mailed back; every item numbered with its real cost. |
 | [Minimap clicks, vendor buys](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#minimap-clicks-vendor-buys-posted-auctions-0540) | 0.54.0 | Click the minimap button for the Control Center, right-click for the Ledger; every vendor buy in the Ledger; `/cmp posted` tracks each auction until its mail. |
 | [What to craft, window spots](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#what-to-craft-window-spots-0530) | 0.53.0 | The What to craft guide (suggestions from price history and sale rate), our windows opening beside other addons' windows. |

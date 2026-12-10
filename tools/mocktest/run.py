@@ -1226,7 +1226,8 @@ lua.execute("""
     return table.concat(tl, '/'):gsub('|c%x%x%x%x%x%x%x%x', ''):gsub('|r', '')
   end
   local view = TL()
-  out[#out+1] = 'main task list: ' .. tostring(view:find('Crafts on your characters') ~= nil) .. ' ' .. tostring(view:find('Mail to Crafty') ~= nil)
+  out[#out+1] = 'mail part: ' .. tostring(view:match('Mail: Mainchar to Crafty[^/]*/[^/]*')) .. ', old section gone ' .. tostring(view:find('Crafted by other') == nil)
+  out[#out+1] = 'main task list: block ' .. tostring(view:match('Leatherworking: [^/=]*')) .. ', no extra section ' .. tostring(view:find('Crafts on your characters') == nil) .. ', mail ' .. tostring(view:find('Mail: Mainchar to Crafty') ~= nil)
   ns.AltCraft.MailTo('Crafty')
   local parts = {}
   for _, a in ipairs(att) do parts[#parts+1] = a[1] .. 'x' .. a[2] end
@@ -1256,16 +1257,135 @@ lua.execute("""
   for _, c in ipairs(s2.crafts) do if c.id == rid then craft = c end end
   out[#out+1] = 'alt craft row ' .. tostring(craft and craft.count) .. ' task ' .. tostring(craft and craft.tasks and #craft.tasks)
   view = TL()
-  out[#out+1] = 'alt task list shows it: ' .. tostring(view:find('Crafty: 1 x') ~= nil) .. ' (' .. tostring(view:match('Crafty: 1 x[^/]*')) .. ')'
+  out[#out+1] = 'alt task list: ' .. tostring(view:match('Leatherworking: [^/=]*')) .. ' / ' .. tostring(view:match('1 x Handstitched[^/]*'))
   ns.CraftList.SpellDone(rid)
   out[#out+1] = 'made ' .. task.made .. ', stage ' .. select(2, ns.AltCraft.Stage(task))
   -- mail back to the main
   bag[#bag+1] = { itemID = r.out, stackCount = task.perCraft }
   view = TL()
-  out[#out+1] = 'alt list has Mail back: ' .. tostring(view:find('Mail back to Mainchar') ~= nil)
+  out[#out+1] = 'alt list has Mail back: ' .. tostring(view:find('Mail: Crafty to Mainchar') ~= nil)
   ns.AltCraft.MailBack('Mainchar')
   ns.AltCraft.Sending('Mainchar Lastname'); ns.AltCraft.MailSent()
   out[#out+1] = 'task done and gone ' .. tostring(#ns.AltCraft.Tasks() == 0)
+  CueTheCashier.ItemCount = realCount
+  UnitName = realUnit
+  -- 0.57.0: a reagent the crafter makes itself: its own reagents are mailed
+  local A2, B2, X2
+  for id, ra in pairs(ns.db.recipes) do
+    if ra.skill == 165 and ra.out and ra.reagents then
+      for _, g in ipairs(ra.reagents) do
+        local makers = ns.Recipes.ForOutput(g.id, false)
+        for _, b in ipairs(makers) do
+          local rb = ns.db.recipes[b]
+          if rb and rb.skill == 165 and rb.reagents and #rb.reagents > 0 and b ~= id then A2, B2, X2 = id, b, g.id end
+        end
+        if A2 then break end
+      end
+    end
+    if A2 then break end
+  end
+  if A2 then
+    ns.db.chars[altKey].known = { [A2] = true, [B2] = true }
+    ns.db.chars[altKey].inv = { bags = {}, bank = {}, mail = {} }
+    for _, g in ipairs(ns.db.recipes[B2].reagents) do me.known[B2] = true end
+    ns.Recipes.BuildIndex()
+    CueTheCashier.API.GetPrice = function(id, key)
+      if key ~= 'auction.market' then return nil end
+      if id == ns.db.recipes[A2].out then return 10000000 end
+      if id == X2 then return 900000 end
+      return 10
+    end
+    ns.Costs.Changed()
+    local t2 = ns.AltCraft.Add({ recipe = A2, count = 3, crafter = altKey })
+    local mailsX = t2.mail[X2] ~= nil
+    local bparts = {}
+    for _, g in ipairs(ns.db.recipes[B2].reagents) do bparts[#bparts+1] = tostring(t2.mail[g.id]) end
+    out[#out+1] = ('intermediate %s: mailed %s, makes %s, its reagents to mail %s'):format(ns.Costs.ItemName(X2), tostring(mailsX), tostring(t2.makes[X2]), table.concat(bparts, ','))
+    -- an old 0.56.0 task that asked for the intermediate is planned again
+    t2.plan = nil; t2.mail = { [X2] = 5 }; t2.sent = {}; t2.makes = nil
+    ns.AltCraft.Migrate()
+    out[#out+1] = 'old task re-planned: asks intermediate ' .. tostring(t2.mail[X2] ~= nil) .. ', plan ' .. tostring(t2.plan)
+    -- a bank character holds the raw reagents: "Mail: Banky to Crafty"
+    local bankKey = 'Banky - ' .. server
+    local binv = { bags = {}, bank = {}, mail = {} }
+    for id2, n2 in pairs(t2.mail) do binv.bags[id2] = n2 end
+    ns.db.chars[bankKey] = { profs = {}, known = {}, inv = binv }
+    local realIC = CueTheCashier.ItemCount
+    CueTheCashier.ItemCount = function() return 0 end
+    local L2 = {}
+    ns.AltCraft.Lines(L2, function(h, r2) L2[#L2+1] = { header = h, right = r2 } end, nil, function(id) return ns.Costs.ItemName(id) end)
+    local hs = {}
+    for _, l in ipairs(L2) do if l.header then hs[#hs+1] = l.header end end
+    out[#out+1] = 'holder parts: ' .. table.concat(hs, ', ')
+    CueTheCashier.ItemCount = realIC
+    ns.db.chars[bankKey] = nil
+    -- on the alt: the intermediate is a craft first, its reagents on their way (not bought)
+    UnitName = function(u) if u == 'player' then return 'Crafty' end return realUnit(u) end
+    local s3 = ns.CraftList.Summary()
+    local first, buyB = false, 0
+    for _, c in ipairs(s3.crafts) do if c.id == B2 then first = c.forReagent end end
+    for _, e in ipairs(s3.reagents) do
+      for _, g in ipairs(ns.db.recipes[B2].reagents) do if e.id == g.id then buyB = buyB + e.buy end end
+    end
+    out[#out+1] = 'alt crafts it first ' .. tostring(first) .. ', buys its reagents ' .. buyB
+    UnitName = realUnit
+    -- 0.57.0: the alt queued crafts itself: their reagents are on this character's lists too
+    ns.AltCraft.Remove(t2.id)
+    ns.db.chars[altKey].inv = { bags = {}, bank = {}, mail = {} }
+    ns.db.chars[altKey].queue = { [A2] = 2 }
+    local s5 = ns.CraftList.Summary()
+    local forAlt = 0
+    for _, e in ipairs(s5.reagents) do forAlt = forAlt + ((e.forAlt or {}).Crafty or 0) end
+    local L5 = {}
+    ns.AltCraft.Lines(L5, function(h) L5[#L5+1] = { header = h } end, nil, function(id) return tostring(id) end)
+    local h5 = {}
+    for _, l in ipairs(L5) do if l.header then h5[#h5+1] = l.header end end
+    out[#out+1] = 'alt own queue seen here: reagents for Crafty ' .. forAlt .. ', parts ' .. table.concat(h5, ', ')
+    -- a mail to the alt counts in its mailbox, so the need drops
+    local q5 = ns.AltCraft.QueueTasks()[1]
+    local id5, n5 = next(q5.mail)
+    ns.AltCraft.Counted({ to = 'crafty', items = { [id5] = n5 } })
+    local q6 = ns.AltCraft.QueueTasks()[1]
+    out[#out+1] = 'after mailing ' .. n5 .. ': still to mail of it ' .. tostring(q6 and q6.mail[id5])
+    t2 = ns.AltCraft.Add({ recipe = A2, count = 1, crafter = altKey })
+    -- 0.57.0: Clear empties the shared list, also a started task and other characters' crafts
+    t2.sent = { [next(t2.mail)] = 1 }
+    ns.db.chars[altKey].queue = { [A2] = 2 }
+    ns.CraftList.Clear()
+    out[#out+1] = 'after Clear: tasks ' .. #ns.AltCraft.Tasks() .. ', alt queue empty ' .. tostring(next(ns.db.chars[altKey].queue) == nil)
+  else
+    out[#out+1] = 'no intermediate recipe in test data'
+  end
+  -- 0.57.0: 9 of a stack of 20 go into a free slot first, then into the mail
+  local slots = { { itemID = 2320, stackCount = 20 }, false }
+  local cursor, att2 = nil, {}
+  C_Container = { GetContainerNumSlots = function(b) return b == 0 and 2 or 0 end,
+    GetContainerItemInfo = function(b, s) return b == 0 and slots[s] or nil end,
+    PickupContainerItem = function(b, s)
+      if cursor and not slots[s] then slots[s] = cursor; cursor = nil
+      else cursor = slots[s]; slots[s] = false end
+    end,
+    SplitContainerItem = function(b, s, n) slots[s].stackCount = slots[s].stackCount - n; cursor = { itemID = slots[s].itemID, stackCount = n } end }
+  ClickSendMailItemButton = function(i) att2[#att2+1] = cursor; cursor = nil end
+  ClearSendMail = function() att2 = {} end
+  GetSendMailItem = function(i) local a = att2[i]; if a then return 'x', a.itemID, 0, a.stackCount end end
+  ns.AltCraft.Verify = ns.AltCraft.Verify
+  local okFill
+  -- reach the local Fill through MailBack-like path: a task wanting 9 thread
+  local s4 = ns.db.tasks
+  local t4 = { id = 999, recipe = rid, item = r.out, count = 1, made = 0, perCraft = 1, crafter = altKey, crafterName = 'Crafty',
+    owner = myKey, ownerName = 'Mainchar', t = 0, keep = {}, mail = { [2320] = 9 }, sent = {}, makes = {}, back = 0, plan = 2 }
+  ns.db.tasks.list[999] = t4
+  CueTheCashier.ItemCount = function(id) local n = 0 for _, x in ipairs(slots) do if x and x.itemID == id then n = n + x.stackCount end end return n end
+  ns.AltCraft.MailTo('Crafty')
+  _MOCK.RunTimers(3)
+  local parts = {}
+  for _, a in ipairs(att2) do parts[#parts+1] = a.itemID .. 'x' .. a.stackCount end
+  out[#out+1] = 'split fill: ' .. table.concat(parts, '+') .. ', left in bags ' .. slots[1].stackCount
+  -- too many attached -> warning
+  att2 = { { itemID = 2320, stackCount = 20 } }
+  out[#out+1] = 'verify 20 for 9: ' .. tostring(ns.AltCraft.Verify({ [2320] = 9 }))
+  ns.db.tasks.list[999] = nil
   CueTheCashier.ItemCount = realCount
   UnitName = realUnit
   -- restore
@@ -1284,8 +1404,8 @@ lua.execute("""
   MailFrame:Hide(); SendMailFrame:Hide()
   _GALT = table.concat(out, ' | ')
 """)
-print("0.56 shared alt craft tasks:", lua.eval("_GALT"))
-check(lua, "0.56 shared alt craft tasks")
+print("0.57 shared craft tasks:", lua.eval("_GALT"))
+check(lua, "0.57 shared craft tasks")
 lua.execute("""
   local H = CueTheCashier.Holdings
   local API = CueTheCashier.API

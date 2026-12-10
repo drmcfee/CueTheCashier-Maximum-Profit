@@ -3,15 +3,16 @@
 --
 -- Order since 0.47.0: the places to get reagents first, Profession crafts
 -- last (one block per profession, "Craft first" steps above their user).
--- Crafts on your characters (0.56.0): every shared task (a craft made on
---                    another character), at its stage, and what the other
---                    characters queued themselves; the same on every one.
 -- Profession crafts  what to craft (0.45.0; the Crafting List window is part
 --                    of this since 0.46.0). Click: opens the right
 --                    profession; with it open, a click crafts (the game
 --                    needs that second click). Only when every reagent is
 --                    in your bags; otherwise it says what is missing.
 --                    Shift-click one more, right-click one less.
+--                    0.57.0: headed "Tailoring: Name1, Name2"; each block
+--                    also holds the other characters' crafts of that
+--                    profession (shared tasks at their stage, and their own
+--                    queues), gray, so every character shows the same list.
 -- Then where to get every reagent the crafts still need:
 --   Auction House  to buy there (click: Shopping tab, buy box)
 --   Vendor         to buy from a merchant (click at a merchant: buy it)
@@ -47,7 +48,7 @@ local function Build()
   f:LoadPosition(ns.db.settings, "shopPos")
   f.OnMoved = function(self) self:SavePosition(ns.db.settings, "shopPos") end
   -- The Crafting List's buttons (0.46.0, a tester: one list).
-  f:AddButton("Clear", 60, function() ns.CraftList.Clear() end, "Takes every craft off the list.")
+  f:AddButton("Clear", 60, function() ns.CraftList.Clear() end, "Takes every craft off the list, on all your characters (also crafts already mailed or made).")
   local queue = f:AddButton("Queue...", 90, function(self, button)
     if button == "RightButton" then ns.CraftList.QueueMenu(self) else ns.GroupPicker.Show() end
   end, "Click: pick groups and queue their profitable recipes.\nRight-click: all profitable recipes, only the open profession, or restock items.")
@@ -359,17 +360,131 @@ local function CraftRow(c, parent, depth, profs)
     end }
 end
 
+-- Crafts on your other characters (0.57.0, in the profession blocks):
+-- shared tasks another character crafts, and what other characters
+-- queued themselves. { [skill] = { rows } }, gray, with the stage on the
+-- right; the same rows on every character.
+local function OtherRows()
+  local _, myKey = ns.Char()
+  local out = {}
+  local function Add(skill, row)
+    skill = skill or 0
+    out[skill] = out[skill] or {}
+    table.insert(out[skill], row)
+  end
+  local tasks = ns.AltCraft.Tasks()
+  local prog = ns.AltCraft.Progress(tasks)
+  for _, t in ipairs(tasks) do
+    if t.crafter ~= myKey then
+      local key, short, stages = ns.AltCraft.Stage(t, prog[t.id])
+      local mine = key == "buy" or key == "mail" or key == "bank" or key == "send"
+      local col = mine and "" or GRAY
+      local r = ns.db.recipes[t.recipe]
+      local tip = { ("Made on %s, for %s."):format(t.crafterName, tostring(t.ownerName)) }
+      for _, line in ipairs(stages) do tip[#tip + 1] = line end
+      local ids = {}
+      for itemID in pairs(t.mail or {}) do ids[#ids + 1] = itemID end
+      table.sort(ids)
+      for _, itemID in ipairs(ids) do
+        tip[#tip + 1] = { "  " .. Name(itemID), ("%d of %d sent"):format((t.sent or {})[itemID] or 0, t.mail[itemID]) }
+      end
+      for itemID, n in pairs(t.makes or {}) do
+        tip[#tip + 1] = { "  " .. Name(itemID), ("%d, %s makes it first"):format(n, t.crafterName) }
+      end
+      tip[#tip + 1] = "Right-click: take the task off the list (on every character)."
+      Add(r and r.skill, { name = t.crafterName,
+        line = { left = ("%s%d x %s|r"):format(col, (t.count or 0) - (t.made or 0), r and r.name or Name(t.item)),
+          right = col .. short .. "|r", itemID = t.item, tip = tip,
+          onClick = function(button) if button == "RightButton" then ns.AltCraft.Remove(t.id) end end } })
+    end
+  end
+  -- Crafts a Crafting operation (or a restock rule) gives to another
+  -- character that doesn't know the recipe here yet (0.46.0): a reminder.
+  for itemID, x in pairs(ns.CraftList.Elsewhere()) do
+    local rid = ns.Recipes.ForOutput(itemID, false)[1]
+    local r = rid and ns.db.recipes[rid]
+    local tip = { ("Log in on %s to craft it%s."):format(tostring(x.who),
+      x.op and (": the Crafting operation \"%s\" names them"):format(tostring(x.op)) or "") }
+    if x.note then tip[#tip + 1] = x.note end
+    Add(r and r.skill, { name = x.who,
+      line = { left = ("%s%d x %s|r"):format(GRAY, x.count or 0, Name(itemID)), right = GRAY .. "on " .. tostring(x.who) .. "|r",
+        itemID = itemID, tip = tip } })
+  end
+  for _, c in ipairs(ns.Crafters.Here()) do
+    if not c.me and type(c.char.queue) == "table" then
+      local ids = {}
+      for rid, n in pairs(c.char.queue) do if (n or 0) > 0 then ids[#ids + 1] = rid end end
+      table.sort(ids)
+      for _, rid in ipairs(ids) do
+        local r = ns.db.recipes[rid]
+        Add(r and r.skill, { name = c.name,
+          line = { left = ("%s%d x %s|r"):format(GRAY, c.char.queue[rid], r and r.name or ("recipe " .. rid)),
+            right = GRAY .. "on " .. c.name .. "|r", itemID = r and r.out,
+            tip = { ("Queued on %s itself. Log in on %s to buy for it and craft it."):format(c.name, c.name) } } })
+      end
+    end
+  end
+  return out
+end
+
+-- "Tailoring: Name1, Name2" (0.57.0, a tester's wish): the profession, then
+-- the characters that know a recipe in the block.
+local function BlockTitle(skill, recipeIDs, extra)
+  local name
+  for _, c in ipairs(ns.Crafters.Here()) do
+    local p = c.char.profs and c.char.profs[skill]
+    if p and p.name then name = p.name; if c.me then break end end
+  end
+  local who, seen = {}, {}
+  for _, c in ipairs(ns.Crafters.Here()) do
+    local known = c.char.known or {}
+    for _, rid in ipairs(recipeIDs) do
+      if known[rid] and not seen[c.name] then seen[c.name] = true; who[#who + 1] = c.name end
+    end
+  end
+  for _, n in ipairs(extra or {}) do
+    if not seen[n] then seen[n] = true; who[#who + 1] = n end
+  end
+  table.sort(who)
+  name = name or "Other crafts"
+  return #who > 0 and (name .. ": " .. table.concat(who, ", ")) or name
+end
+
 -- Profession crafts (0.45.0; 0.47.0: at the bottom of the list, one block
--- per profession, "craft first" steps above the craft that needs them).
+-- per profession, "craft first" steps above the craft that needs them;
+-- 0.57.0: every character's crafts of that profession in one block).
 local function CraftLines(lines, Header, crafts)
-  if #crafts == 0 then return end
   local profs = ns.Char().profs
-  for _, blk in ipairs(SL.CraftOrder(crafts)) do
+  local others = OtherRows()
+  local done = {}
+  local function OtherLines(skill)
+    local list = others[skill or 0]
+    done[skill or 0] = true
+    for _, x in ipairs(list or {}) do lines[#lines + 1] = x.line end
+  end
+  local function Names(skill)
+    local n = {}
+    for _, x in ipairs(others[skill or 0] or {}) do n[#n + 1] = x.name end
+    return n
+  end
+  for _, blk in ipairs(#crafts > 0 and SL.CraftOrder(crafts) or {}) do
     local profit = 0
-    for _, row in ipairs(blk.rows) do if not row.c.forReagent then profit = profit + (row.c.profit or 0) end end
-    local prof = profs[blk.skill]
-    Header(("Profession crafts: %s"):format(prof and prof.name or "other"), profit ~= 0 and ns.ProfitText(profit) or nil)
+    local ids = {}
+    for _, row in ipairs(blk.rows) do
+      if not row.c.forReagent then profit = profit + (row.c.profit or 0) end
+      ids[#ids + 1] = row.c.id
+    end
+    Header(BlockTitle(blk.skill, ids, Names(blk.skill)), profit ~= 0 and ns.ProfitText(profit) or nil)
     for _, row in ipairs(blk.rows) do lines[#lines + 1] = CraftRow(row.c, row.first, row.depth, profs) end
+    OtherLines(blk.skill)
+  end
+  -- professions only other characters have crafts in
+  local rest = {}
+  for skill in pairs(others) do if not done[skill] then rest[#rest + 1] = skill end end
+  table.sort(rest)
+  for _, skill in ipairs(rest) do
+    Header(BlockTitle(skill, {}, Names(skill)))
+    OtherLines(skill)
   end
 end
 
@@ -378,26 +493,6 @@ local function Lines(sec, crafts)
   local function Header(text, right)
     if #lines > 0 then lines[#lines + 1] = { left = " " } end
     lines[#lines + 1] = { header = text, right = right }
-  end
-  -- Shared tasks (0.56.0): every craft made on another character, at its
-  -- stage, the same on every character.
-  ns.AltCraft.TaskLines(lines, Header, Name)
-  -- Crafts a Crafting operation gives to another character who doesn't
-  -- know the recipe yet (0.46.0): a reminder.
-  local others = {}
-  for itemID, x in pairs(ns.CraftList.Elsewhere()) do others[#others + 1] = { id = itemID, x = x } end
-  table.sort(others, function(a, b)
-    if a.x.who ~= b.x.who then return a.x.who < b.x.who end
-    return Name(a.id) < Name(b.id)
-  end)
-  if #others > 0 then
-    Header("Crafted by other characters")
-    for _, o in ipairs(others) do
-      local tip = o.x.auto and { ("You don't have this profession; %s does and knows the recipe. Its reagents are bought here and mailed to %s (Mail to %s at the mailbox)."):format(o.x.who, o.x.who, o.x.who) }
-        or { ("Log in on %s to craft it: the Crafting operation \"%s\" names them."):format(o.x.who, tostring(o.x.op)) }
-      if o.x.note then tip[#tip + 1] = o.x.note end
-      lines[#lines + 1] = { left = ("%s: %d x %s"):format(o.x.who, o.x.count, Name(o.id)), itemID = o.id, tip = tip }
-    end
   end
   -- Crates (0.52.0): what they ask for is bought or crafted below.
   local crates = {}
@@ -495,23 +590,27 @@ local function Lines(sec, crafts)
         onClick = function() ns.Inventory.TakeFromBank(id) end }
     end
   end
-  -- Alt crafts (0.55.0): mail the reagents to the alt, made items back.
-  if ns.AltCraft then ns.AltCraft.Lines(lines, Header, SL.lastSummary, Name) end
+  -- What to mail between your characters (0.57.0, a tester's wish): one
+  -- part per sender and receiver, "Mail: <has it> to <needs it>". Shared
+  -- tasks first (AltCraft.Lines), then what your own crafts want from
+  -- other characters.
+  local shown = ns.AltCraft.Lines(lines, Header, SL.lastSummary, Name) or {}
+  local me = UnitName("player") or "you"
   local alts = {}
   for name in pairs(sec.alts) do alts[#alts + 1] = name end
   table.sort(alts)
-  if #alts > 0 then
-    Header("Alts")
-    local me = UnitName("player") or "you"
-    for _, name in ipairs(alts) do
-      for _, x in ipairs(sec.alts[name]) do
-        -- 0.56.0: reagents for a shared task go straight to its crafter.
-        local to = {}
-        for who in pairs(x.e.forAlt or {}) do if who ~= name then to[#to + 1] = who end end
-        table.sort(to)
-        local dest = #to > 0 and table.concat(to, " or ") or me
-        lines[#lines + 1] = { left = ("%s: %d x %s"):format(name, x.count, Name(x.e.id)), itemID = x.e.id,
-          tip = { ("Log in on %s and mail it to %s."):format(name, dest) } }
+  for _, name in ipairs(alts) do
+    local rows = {}
+    for _, x in ipairs(sec.alts[name]) do
+      -- what a shared task already shows under "Mail: <name> to <crafter>"
+      local n = x.count - ((shown[name] or {})[x.e.id] or 0)
+      if n > 0 then rows[#rows + 1] = { e = x.e, count = n } end
+    end
+    if #rows > 0 then
+      Header(("Mail: %s to %s"):format(name, me))
+      for _, x in ipairs(rows) do
+        lines[#lines + 1] = { left = ("%s%d x %s|r"):format(GRAY, x.count, Name(x.e.id)), itemID = x.e.id,
+          tip = { ("On %s. Log in on %s and mail it to %s."):format(name, name, me) } }
       end
     end
   end

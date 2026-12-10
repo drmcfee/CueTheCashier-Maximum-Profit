@@ -292,11 +292,17 @@ function L.Summary()
   -- still to mail to the crafter is got here (bought, or from the mailbox,
   -- bank or other characters); the crafter's own stock is kept for it.
   local _, myKey = ns.Char()
-  for _, t in ipairs(ns.AltCraft.Tasks()) do
-    local res = ns.Costs.Recipe(t.recipe)
+  local coming = {} -- [itemID] = n other characters still mail here (applied after the reagent crafts)
+  -- 0.57.0 (a tester's Linen Bags): crafts another character queued
+  -- itself count here too, so every character shows the same shopping
+  -- list; what that character lacks is bought here and mailed to it.
+  local all = ns.AltCraft.Tasks()
+  for _, q in ipairs(ns.AltCraft.QueueTasks()) do all[#all + 1] = q end
+  for _, t in ipairs(all) do
+    local res = not t.queue and ns.Costs.Recipe(t.recipe)
     local left = (t.count or 0) - (t.made or 0)
-    if res and left > 0 then
-      if t.crafter == myKey then
+    if t.queue or (res and left > 0) then
+      if t.crafter == myKey and not t.queue then
         AddCraft(t.recipe, left, false)
         local c = byID[t.recipe]
         if c then
@@ -305,8 +311,8 @@ function L.Summary()
           c.taskCount = (c.taskCount or 0) + left
         end
         for itemID in pairs(t.mail or {}) do
-          local e, n = need[itemID], ns.AltCraft.ToSend(t, itemID)
-          if e and n > 0 then e.coming = (e.coming or 0) + n end
+          local n = ns.AltCraft.ToSend(t, itemID)
+          if n > 0 then coming[itemID] = (coming[itemID] or 0) + n end
         end
       else
         for itemID in pairs(t.mail or {}) do
@@ -351,6 +357,12 @@ function L.Summary()
       end
     end
     if not changed then break end
+  end
+  -- 0.57.0: after the reagent crafts, so what a shared task mails for
+  -- them (Linen Cloth for Bolt of Linen) counts as on its way too.
+  for itemID, n in pairs(coming) do
+    local e = need[itemID]
+    if e then e.coming = (e.coming or 0) + n end
   end
   for _, c in ipairs(crafts) do c.profit = (not c.forReagent and c.each) and c.each * c.count or nil end
   -- 0.47.0: which crafts on the list use each reagent craft, and how many
@@ -939,9 +951,24 @@ end
 -- Task List buttons.
 function L.Clear()
   wipe(Queue())
-  -- 0.56.0: shared tasks nothing happened to yet; moving ones stay
-  -- (right-click one to take it off).
-  ns.AltCraft.DropUnstarted()
+  -- 0.57.0 (a tester couldn't clear the list): the list is shared, so Clear
+  -- empties it on every character of this server: all shared tasks (also
+  -- ones already mailed or made) and the other characters' own crafts.
+  local tasks, crafts = ns.AltCraft.ClearAll(), 0
+  for _, c in ipairs(ns.Crafters.Here()) do
+    if not c.me then
+      for _, field in ipairs({ "queue", "elsewhere", "queueAccepted", "queueLimited", "sendBack" }) do
+        if type(c.char[field]) == "table" then
+          if field == "queue" then for _ in pairs(c.char.queue) do crafts = crafts + 1 end end
+          wipe(c.char[field])
+        end
+      end
+    end
+  end
+  if tasks + crafts > 0 then
+    CM.Print(("Task List cleared on all your characters (%d shared tasks, %d crafts of other characters)."):format(tasks, crafts))
+  end
+  if type(ns.Char().sendBack) == "table" then wipe(ns.Char().sendBack) end
   wipe(Crates())
   wipe(Elsewhere())
   wipe(Accepted())

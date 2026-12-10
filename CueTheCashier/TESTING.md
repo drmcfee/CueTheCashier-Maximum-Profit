@@ -4,8 +4,31 @@ One list per module. Run a module's list when it is new or changed, tick each li
 anything odd together with the debug log: `/cmp debug` first, then `/cmp log`, Pause, Select All,
 Ctrl+C. Chat can't be copied, the log can.
 
-Before every list: install all seven folders, log in, `/cmp status` shows version 0.56.0 and every
+Before every list: install all seven folders, log in, `/cmp status` shows version 0.57.0 and every
 module, and there is no Lua error box.
+
+## Task List blocks, in-between reagents, mail filling (0.57.0)
+
+1. Profession crafts headers read "Tailoring: Name1, Name2" (characters that know a recipe in it, no
+   brackets). The "Crafts on your characters" and "Crafted by other characters" parts are gone; a
+   craft for a character that doesn't know the recipe yet is a gray row "on <name>" in its block.
+1b. Mail parts read "Mail: <has it> to <needs it>". Reagents a bank character holds show under
+   "Mail: <bank> to <crafter>" (gray) instead of "0 in bags". Your own part comes first; at the mailbox a
+   click fills the mail. Made items going back are under "Mail: <crafter> to <owner>".
+2. On a character that doesn't craft it, a shared task shows grayed in its profession block with the
+   stage on the right; hover shows all five stages and what each reagent has been sent.
+3. Queue a craft for the tailor that uses Bolt of Linen: "Mail to <tailor>" asks for Linen Cloth (and
+   thread), not Bolt of Linen; the buying character has no "Craft first: Bolt of Linen" row.
+4. On the tailor: "Craft first: Bolt of Linen" above the craft, and Linen Cloth still on its way is not on
+   the Auction House list.
+5. A task from 0.56.0 that still waited for Bolt of Linen asks for Linen Cloth after login, minus what the
+   tailor already has.
+5a. Queue 10 Linen Bags on the tailor, log in on the bank character: the same Auction House / Vendor rows
+   show there, plus "Mail: <bank> to <tailor>" once bought. After mailing, the rows go down.
+5b. Clear: the list is empty on every character, also tasks already mailed or made; chat says how many
+   went.
+6. Mail to <crafter> with part of a stack (9 of 20 thread) and a free bag slot: the 9 are split off into
+   the free slot and go in a moment later; the mail has exactly 9. With too many attached, chat warns.
 
 ## Shared Task List for crafts on other characters (0.56.0)
 
@@ -707,7 +730,10 @@ Other characters
 
 Found in game, to look at later (a tester decides when).
 
-- BUILT in 0.56.0, needs testing (7 Dec, bug): alt crafts in 0.55.0: the task vanished after the
+- FIXED in 0.57.0, tested in game 8 Dec (8 Dec, bug): shared task asked to mail 15 Bolt of Linen after Linen
+  Cloth was mailed (task listed the in-between reagent, not its reagents); 20 Coarse Thread mailed where 9
+  were asked (cause not confirmed; fill now splits into a free slot and checks the mail).
+- FIXED in 0.56.0, tested in game 8 Dec (7 Dec, bug): alt crafts in 0.55.0: the task vanished after the
   first mail even when not all reagents went (full bags), and the crafter's Task List was empty. Cause:
   the first mail handed over every craft, the queue was per character with a one-time hand-off at
   login that only our own filled-in mail triggered. Fix: shared account-wide tasks with stages, every
