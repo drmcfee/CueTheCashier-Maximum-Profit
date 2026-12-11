@@ -12,6 +12,9 @@
 --   sold a day  = your own, else your region's; without one we guess 1 a
 --                 day and the row says so
 --   per day     = profit each x sold a day x sale rate
+-- 0.58.0: left out too: blocked crafts and items whose Crafting operation
+-- has Most to craft at once 0 (see Blocked.lua), and items whose own
+-- auctions mostly came back expired (more expired than sold, even one).
 -- Only crafts that make at least MIN_MARGIN over their cost are listed,
 -- best per day first. How many: about two days of sales, minus what you
 -- already have (bags, bank, mail, auctions, alts). Click: on the Task List.
@@ -38,6 +41,9 @@ function S.Rate(recipeID)
   local res = ns.Costs.Recipe(recipeID)
   local r = res and res.recipe
   if not (r and r.out and res.complete and res.perItem and res.perItem > 0) then return nil, "no cost" end
+  if ns.Blocked.Never(r.out) then return nil, "never craft" end
+  local own = CM.Data and CM.Data.GetSaleStats and CM.Data:GetSaleStats(r.out)
+  if own and (own.expired or 0) > (own.sold or 0) then return nil, "mostly expires" end
   local now = Price(r.out, "auction.market") or Price(r.out, "auction.min")
   if not now then return nil, "no price" end
   local avg = Price(r.out, "auction.market.30d")
@@ -121,10 +127,15 @@ local function Lines()
       tip[#tip + 1] = "The price is well below its 30-day average right now."
     end
     tip[#tip + 1] = ("Click: put %d crafts on the Task List."):format(s.crafts)
+    tip[#tip + 1] = "Ctrl+right-click: block it (never suggest or queue it again)."
     local left = ("%d x %s"):format(s.count, name)
     if prof then left = left .. (" |cff808080- %s|r"):format(prof) end
     lines[#lines + 1] = { left = left, right = Money(s.daily), itemID = s.item, tip = tip,
-      onClick = function()
+      onClick = function(button)
+        if button == "RightButton" then
+          if IsControlKeyDown and IsControlKeyDown() then ns.Blocked.Block(s.item) end
+          return
+        end
         -- The Task List opens even when the supply check holds it back.
         ns.CraftList.Add(s.recipeID, s.crafts)
         ns.TaskList.Show()

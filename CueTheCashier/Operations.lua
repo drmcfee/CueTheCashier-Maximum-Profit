@@ -68,8 +68,8 @@ O.FIELDS = {
       tooltip = "Only craft (and restock) when each item made earns at least this much, e.g. crafting * 30%." },
     { key = "keepInStock", type = "number", label = "Keep in stock", default = 0, min = 0, max = 100000,
       tooltip = "Craft until you have this many (bags, bank, mail, auctions). 0 = don't restock." },
-    { key = "maxCraft", type = "number", label = "Most to craft at once", default = 5, min = 1, max = 1000,
-      tooltip = "How many crafts the Task List queues for this item." },
+    { key = "maxCraft", type = "number", label = "Most to craft at once", default = 5, min = 0, max = 1000,
+      tooltip = "How many crafts the Task List queues for this item. 0 = never craft these items (Queue..., restock and the guides skip them)." },
     -- 0.46.0: which character crafts these items.
     { key = "crafter", type = "text", label = "Crafter (empty = any)", default = "",
       tooltip = "The character who crafts these items (first name is enough). Your other characters see these crafts under \"Crafted by other characters\" on the Task List. If the crafter doesn't know the recipe, the next character who does crafts it." },

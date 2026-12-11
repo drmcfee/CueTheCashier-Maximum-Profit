@@ -414,7 +414,7 @@ function Page:ReadListings(r)
   if self.cfg.OnLoaded then CM.Try(self.cfg.name .. " OnLoaded", self.cfg.OnLoaded, self, r) end
   if lowest then
     r.minBuyout = math.floor(lowest)
-    r.each = r.ref - r.minBuyout
+    r.each = (r.anyPrice and r.anyPrice.ref or r.ref) - r.minBuyout
   end
   local st = self.state
   if r == st.selected then
@@ -535,16 +535,44 @@ end
 -- ------------------------------------------------------------------
 -- Buying
 -- ------------------------------------------------------------------
+-- 0.58.0: Ctrl-click on the Task List buys above the max price for one
+-- purchase (r.anyPrice keeps the real limit; the popup says how much over).
+local ANY = 2 ^ 40
+function Page:StartAnyPrice(r)
+  if not r.anyPrice then r.anyPrice = { limit = r.limit, ref = r.ref } end
+  r.limit, r.ref = ANY, ANY
+  r.loaded = false
+end
+function Page:EndAnyPrice(r)
+  if not (r and r.anyPrice) then return end
+  r.limit, r.ref = r.anyPrice.limit, r.anyPrice.ref
+  r.anyPrice = nil
+  r.loaded = false
+end
+
 local function RefText(r)
   if r.why == "Shopping" then return "Your max price" end
   return r.why == "Market" and "Market value" or "A vendor pays"
 end
 -- "profit", or on the Shopping tab how much under your max price it is.
-local function GainWord(r) return r.why == "Shopping" and "under max" or "profit" end
+local function GainWord(r)
+  if r.anyPrice then return "|cffff4040above your max|r by" end
+  return r.why == "Shopping" and "under max" or "profit"
+end
 -- The Shopping tab's ref is max price + 1 (so a listing at exactly your
 -- max still counts); shown amounts take that 1c per item off again.
-local function Ref(r) return r.why == "Shopping" and r.ref - 1 or r.ref end
-local function Gain(r, n, profit) return r.why == "Shopping" and profit - n or profit end
+local function Ref(r)
+  if r.anyPrice then return r.anyPrice.ref - 1 end
+  return r.why == "Shopping" and r.ref - 1 or r.ref
+end
+local function Gain(r, n, profit)
+  if r.anyPrice then
+    -- profit = n * ref - cost, so cost = n * ref - profit
+    local cost = n * r.ref - profit
+    return math.max(0, cost - Ref(r) * n)
+  end
+  return r.why == "Shopping" and profit - n or profit
+end
 
 function Page:UpdateBottom()
   local s, tab = self.state, self.tab
@@ -596,6 +624,7 @@ end
 function Page:AfterPurchase()
   self.state.buying = false
   local r = self.state.selected
+  self:EndAnyPrice(r)
   if r then self:Select(r) end
   C_Timer.After(1, function() self:LoadNext() end) -- carry on with the lookups
 end
@@ -632,6 +661,7 @@ function Page:Buy()
     end
     ns.StartStackPurchase(r.itemID, n, r.name, math.min(r.limit, r.ref - 1), Reset, function()
       Reset()
+      self:EndAnyPrice(r)
       self:LoadNext()
     end, ("Buy %d %s for %s (%s each)?\n%s %s (%s %s)."):format(n, r.name or "", Money(cost),
       Money(math.floor(cost / n + 0.5)), RefText(r), Money(Ref(r) * n), GainWord(r), Money(Gain(r, n, profit))))
@@ -667,7 +697,7 @@ function Page:Buy()
         C_Timer.After(1, function() self:AfterPurchase() end)
       end,
       onBlocked = Reset,
-      onCancel = function() Reset(); self:LoadNext() end,
+      onCancel = function() Reset(); self:EndAnyPrice(r); self:LoadNext() end,
     })
   end
 end

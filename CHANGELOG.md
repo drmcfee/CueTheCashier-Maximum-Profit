@@ -3,6 +3,41 @@
 All notable changes to CueTheCashier: Maximum Profit. Newest first.
 Versions below 1.0 are beta: saved data is kept between versions, but settings and commands can still change.
 
+## 0.58.0
+
+- **Buy above your max price:** Ctrl+click an Auction House row in the Task List (with the auction house
+  open) to buy it even when it costs more than your highest price. The buy box still asks first and says
+  by how much it is above your max. A plain click works as before.
+- **Never craft an item:** set "Most to craft at once" to 0 in a Crafting operation. Queue..., restock,
+  routing to other characters, "Craft first" steps and the What to craft guide skip the items in its
+  groups.
+- **Block a craft:** Ctrl+right-click a craft in the Task List or the What to craft guide, or type
+  `/cmp prof block <item>`. A blocked item is never suggested or queued again, on any of your characters,
+  and is taken off the list. Adding it by hand still works (chat says it is blocked). Undo it under
+  "Blocked crafts" in the Control Center, or with `/cmp prof unblock <item>` (without an item it lists
+  what is blocked).
+- What to craft leaves out items whose own auctions mostly came back expired (more expired than sold),
+  instead of guessing they sell once a day.
+- Fix: a craft you sell that another craft on the list also needs (Rough Blasting Powder to sell, and
+  for Rough Dynamite) was only listed for selling, so the rest was missing. The row now has both, like
+  "4 x Rough Blasting Powder (1 to sell, 3 for Rough Dynamite)", comes before the crafts that use it,
+  and counts the reagents for all of them. The ones for other crafts are made first.
+- Fix: filling a mail for another character could put in whole stacks (20 Light Leather where 1 was
+  asked). Parts of stacks are now split off one at a time, waiting for the game each time, into free bag
+  slots, and only stacks of the right size go into the mail. If a mail still ends up with too much, the
+  extra is taken out again and chat says what to add by hand. With full bags (no slot to split into)
+  a warning at the top of the screen and in chat says what is missing; send the mail and click again. Loose items are used first: a single Light Leather in your bags goes in before
+  any stack of 20 is touched.
+- Fix: crafts planned for another character weren't part of the "not enough on the auction house"
+  question, so reagents were put on the list without asking. Queue... now asks about them too (None /
+  What's for sale / All), like your own crafts.
+- Fix: a profession block's title listed every character with that profession. It now names only the
+  characters that make the crafts in it.
+- Fix: a reagent only another character can make (a Copper Bar that only your miner smelts) was planned
+  as a "Craft first" step on the character you were on, which then asked for its raw reagents (Copper
+  Ore) and could keep asking to mail them back and forth. Crafts first use only recipes this character
+  knows; otherwise the reagent itself is bought or fetched.
+
 ## 0.57.0
 
 - **Task List: one block per profession, for all your characters.** The block's title is the

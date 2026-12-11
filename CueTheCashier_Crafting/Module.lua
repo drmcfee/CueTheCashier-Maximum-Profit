@@ -159,7 +159,7 @@ function Module:OnEnable()
   end)
 
   self:RegisterCommand("guides", function() ns.Guides.Toggle() end, "/cmp guides")
-  self:RegisterCommand("prof", function(_, rest) ns.Command(rest) end, "/cmp prof [tasks [auto]|queue|advert [profession]|restock|top|max %|buy|group|vendors|move x y|button x y]")
+  self:RegisterCommand("prof", function(_, rest) ns.Command(rest) end, "/cmp prof [tasks [auto]|queue|advert [profession]|restock|top|max %|buy|group|vendors|block|unblock <item>|move x y|button x y]")
   ns.AddSettings()
   ns.InventoryTab.Register()
   ns.Cooldowns.Register(self)
@@ -219,9 +219,14 @@ end
 -- /cmp prof tasks [auto] the Task List (auto: turn opening by itself on/off); "shop" still works
 -- /cmp prof group     group for the open profession (Items, Materials)
 -- /cmp prof button x y  moves the Craft List button (top / reset: other spot / default)
+-- /cmp prof block <item>    never suggest or queue this craft (0.58.0)
+-- /cmp prof unblock <item>  undoes it; without an item it lists blocked crafts
 function ns.Command(rest)
   local cmd, a, b = (rest or ""):lower():match("^(%S*)%s*(%S*)%s*(%S*)")
-  if cmd == "max" then
+  if cmd == "block" or cmd == "unblock" then
+    -- 0.58.0: the item as typed (a name keeps its case, a link its text).
+    ns.Blocked.Command(cmd, (rest or ""):match("^%S*%s*(.*)$"))
+  elseif cmd == "max" then
     local pct = tonumber(a)
     if pct and pct >= 50 and pct <= 500 then
       ns.db.settings.shopMaxPercent = pct

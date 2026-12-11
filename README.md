@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Public beta</b> · version 0.57.0 · GPL-3.0 · <code>/cmp</code>
+  <b>Public beta</b> · version 0.58.0 · GPL-3.0 · <code>/cmp</code>
 </p>
 
 ---
@@ -70,10 +70,10 @@ windows, and you can give it your own look with a skin.
    ```
 
    Note the `_forever_` part. The `_retail_` or `_classic_` AddOns folders won't work.
-5. Start the game. On the character screen, open **AddOns** and check that all six are turned on.
+5. Start the game. On the character screen, open **AddOns** and check that all seven are turned on.
 6. Log in and type `/cmp status`. It shows the version and which modules are loaded.
 
-To update, close the game, delete the six old folders and copy in the new ones. Your data is kept: it
+To update, close the game, delete the seven old folders and copy in the new ones. Your data is kept: it
 lives here, not in the AddOns folder ([ACCOUNT] is your account's folder name):
 
 ```
@@ -136,10 +136,12 @@ them yourself with a recipe any of your characters knows.
 - **Task List** (one list since 0.46.0; it was the Shopping List and the Crafting List): what the list
   needs that you don't have, by where to get it, then the crafts at the bottom, one block per
   profession titled with the characters that know its recipes (like "Tailoring: Name1, Name2"), with reagents you craft yourself as a **Craft first** step above the craft that needs them.
-  Click a craft to open its profession to open its profession, then click it again to craft (the game needs
+  Click a craft to open its profession, then click it again to craft (the game needs
   that second click). It only crafts when every reagent is in your bags, otherwise it tells you what is
   missing. Shift-click: one more, right-click: one less. Reagents worth crafting yourself are added and
-  made first. The list is **the same on every character**: crafts your other characters make show
+  made first; a craft you sell that another craft also needs gets one row for both ("1 to sell, 3 for
+  Rough Dynamite"). With the auction house open, Ctrl+click an Auction House row to buy it even above
+  your max price (the buy box says by how much). The list is **the same on every character**: crafts your other characters make show
   grayed in their profession's block with their stage (buy, pick up, mail, craft, mail back), their
   reagents are on every character's shopping lists, and **Mail: <has it> to <needs it>** parts say who
   mails what to whom (every mail to your own characters counts). Also a **Vendor flip** list at a
@@ -159,6 +161,10 @@ them yourself with a recipe any of your characters knows.
   trainer recipes and recipes sold by vendors you have visited. The **Vendor to AH** guide lists items
   from vendors you have visited that sell for more on the auction house. **What to craft** suggests crafts by profit a day, from price history and how fast they sell. The **Crates** guide lists every
   Waylaid Crate by what the crate plus its cheapest bundle cost you, cheapest first; click one to put it on the Task List, which then lists what to buy or craft for it.
+- **Never craft something**: Ctrl+right-click a craft in the Task List or the What to craft guide (or
+  `/cmp prof block <item>`) to block it on all your characters; Control Center > Blocked crafts undoes
+  it. A Crafting operation with **Most to craft at once** 0 does the same for its groups. What to craft
+  also leaves out items whose auctions mostly come back expired.
 - **Restock**: under a recipe, set **Keep in stock** and **Min profit** to keep that many on hand
   across all your characters.
 - **Craft timer**: when you craft several, the cast bar shows time so far and time for the whole batch.
@@ -276,6 +282,7 @@ you through it and lists every field; `CueTheCashier/SkinDark.lua` is a full exa
 | `/cmp prof restock` | Show what your restock rules would do |
 | `/cmp prof max [percent]` | Highest price to pay for reagents, as % of planned (default 120) |
 | `/cmp prof buy` | Buy missing reagents at the open merchant |
+| `/cmp prof block <item>` / `unblock <item>` | Never suggest or queue a craft / undo it (`unblock` alone lists them) |
 | `/cmp vendors` (or `/cmp prof vendors`) | Vendors you have visited |
 | `/cmp macro [wheel or next]` | Make the one-key macro, or see its next step |
 | `/cmp destroy` | Open the Destroy list |
@@ -300,6 +307,7 @@ to hear whether it works for you, even if the answer is just "fine". Step-by-ste
 
 | Feature | Since | What to check |
 |---|---|---|
+| [Buy above max, never craft, blocked crafts](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#buy-above-max-never-craft-blocked-crafts-0580) | 0.58.0 | Ctrl+click to buy above your max price, Most to craft at once 0, blocking crafts, sell-and-use crafts on one row, mails with exact counts. |
 | [Task List blocks, shared lists](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#task-list-blocks-in-between-reagents-mail-filling-0570) | 0.57.0 | "Tailoring: Name1, Name2" blocks, the same shopping list on every character, "Mail: <has it> to <needs it>" parts, Clear on all characters. |
 | [Shared craft tasks](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#shared-task-list-for-crafts-on-other-characters-0560) | 0.56.0 | One task per craft on another character, moving through buy, mail, craft and mail back; several mails for one task. |
 | [Alt crafts, item tracking](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#alt-crafts-item-tracking-0550) | 0.55.0 | Crafts routed to the alt with the profession, reagents mailed from the main, made items mailed back; every item numbered with its real cost. |

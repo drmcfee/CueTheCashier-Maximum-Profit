@@ -88,7 +88,10 @@ local function BackDue(t) return math.max(0, (t.made or 0) * (t.perCraft or 1) -
 -- Anything happened to it yet (mailed, made, sent back)?
 function A.Started(t) return Sum(t.sent) > 0 or (t.made or 0) > 0 or (t.back or 0) > 0 end
 
-local function Done(t) return (t.made or 0) >= (t.count or 0) and (t.back or 0) >= BackTotal(t) end
+local function Done(t)
+  if t.held then return false end -- waits for the supply answer
+  return (t.made or 0) >= (t.count or 0) and (t.back or 0) >= BackTotal(t)
+end
 
 local function Tidy()
   local list = Store().list
@@ -123,7 +126,7 @@ end
 -- first (a tester's Bolt of Linen: Linen Cloth goes to the tailor).
 local function CrafterMakes(crafterKey, itemID)
   local c = ns.db.chars[crafterKey]
-  if not c then return nil end
+  if not c or ns.Blocked.Never(itemID) then return nil end
   local _, how = ns.Costs.ReagentPrice(itemID)
   if how ~= "craft" then return nil end
   return ns.Crafters.RecipeOf(c, itemID)
@@ -234,10 +237,18 @@ function A.ClearAll()
   return n
 end
 
-function A.Remove(id)
+-- The supply check (0.58.0) holds a task back with 0 and sets what the
+-- auction house has. Only for tasks nothing happened to yet.
+function A.SetCount(t, n)
+  t.count = math.max(0, n or 0)
+  t.held = t.count == 0 or nil
+  Plan(t, t.count)
+end
+
+function A.Remove(id, quiet)
   local t = Store().list[id]
   Store().list[id] = nil
-  if t then
+  if t and not quiet then
     local r = ns.db.recipes[t.recipe]
     CM.Print(("Task List: %d x %s on %s taken off."):format(t.count or 0, r and r.name or "?", tostring(t.crafterName)))
   end
@@ -421,32 +432,61 @@ end
 A.Attached = Attached
 
 -- 0.57.0 (a tester sent 20 Coarse Thread where 9 were asked): after
--- filling, compare what is attached with what was asked; too many = a
--- warning in chat (take the extra out before Send).
+-- filling, compare what is attached with what was asked. 0.58.0 (it
+-- happened again: 20 Light Leather for 1): an attachment with more than
+-- asked is taken out of the mail again and chat says what to add by hand,
+-- so a mail never goes out with too much.
 local function Verify(want)
-  local got = Attached()
-  local bad = {}
-  for id, n in pairs(got) do
-    if n > (want[id] or 0) then
-      bad[#bad + 1] = ("%d x %s (asked %d)"):format(n, ns.Costs.ItemName(id), want[id] or 0)
+  local got, where = {}, {}
+  if GetSendMailItem then
+    for i = 1, MAX_ATTACH do
+      local _, itemID, _, count = GetSendMailItem(i)
+      if itemID then
+        got[itemID] = (got[itemID] or 0) + (count or 1)
+        where[itemID] = where[itemID] or {}
+        table.insert(where[itemID], { i = i, n = count or 1 })
+      end
     end
   end
   local parts = {}
   for id, n in pairs(got) do parts[#parts + 1] = n .. " x " .. ns.Costs.ItemName(id) end
   CM.Log("Mail filled: " .. (#parts > 0 and table.concat(parts, ", ") or "nothing"))
+  local bad = {}
+  for id, n in pairs(got) do
+    local over = n - (want[id] or 0)
+    if over > 0 then
+      -- Take out the stacks that make it too many (biggest first).
+      table.sort(where[id], function(x, y) return x.n > y.n end)
+      local removed = 0
+      for _, w in ipairs(where[id]) do
+        if over <= 0 then break end
+        if ClickSendMailItemButton then
+          ClickSendMailItemButton(w.i, true)
+          if GetCursorInfo and GetCursorInfo() then ClearCursor() end
+          over, removed = over - w.n, removed + w.n
+        end
+      end
+      local stillIn = n - removed
+      bad[#bad + 1] = ("%d x %s"):format((want[id] or 0) - stillIn, ns.Costs.ItemName(id))
+    end
+  end
   if #bad > 0 then
-    CM.Print("|cffff4040Careful:|r this mail has more than needed: " .. table.concat(bad, ", ")
-      .. ". Take the extra out before you press Send.")
+    CM.Print("|cffff8040The mail got more than needed, so that was taken out again.|r Add by hand: "
+      .. table.concat(bad, ", ") .. ".")
   end
   return #bad == 0
 end
 A.Verify = Verify
 
 -- Fills the open Send Mail window: to = the character's name,
--- items = { { id, count }, ... }. Whole stacks go in at once; a part of a
--- stack (0.57.0) is first split off into a free bag slot and put in a
--- moment later, then the mail is checked. You press Send. done(n) is
--- called with how many stacks went in. Returns the stacks put in now.
+-- items = { { id, count }, ... }. You press Send. done(n) is called with
+-- how many stacks went in.
+-- 0.58.0: parts of stacks are split off first, one at a time, each into its
+-- own free bag slot, waiting until the game has made the new stack. Only
+-- then do stacks go into the mail, and only stacks with exactly the count
+-- asked (or whole stacks that fit in it). Without a free bag slot a part
+-- isn't put in; chat says to add it by hand. (Putting a split part straight
+-- from the cursor into the mail attached the whole stack in game.)
 local function Fill(to, items, done)
   if not (SendMailFrame and SendMailFrame:IsShown()) then
     CM.Print("Open the Send Mail tab of the mailbox first.")
@@ -458,69 +498,120 @@ local function Fill(to, items, done)
     return 0
   end
   if ClearSendMail then ClearSendMail() end
+  if GetCursorInfo and GetCursorInfo() then ClearCursor() end
   SendMailNameEditBox:SetText(full)
   if SendMailSubjectEditBox then SendMailSubjectEditBox:SetText("CueTheCashier: crafting") end
-  local slot, want, later = 0, {}, {}
+  local want, plan, splits, manual = {}, {}, {}, {}
   local free = FreeSlots()
+  local stacks = 0
+  -- Plan: whole stacks to attach, and parts to split off.
   for _, it in ipairs(items) do
     want[it.id] = (want[it.id] or 0) + it.count
     local left = it.count
-    for _, s in ipairs(BagSlots(it.id)) do
-      if left <= 0 or slot + #later >= MAX_ATTACH then break end
-      if s.count <= left then
-        C_Container.PickupContainerItem(s.bag, s.slot)
-        left = left - s.count
-        slot = slot + 1
-        ClickSendMailItemButton(slot)
+    -- 0.58.0 (a tester had 1 loose Light Leather but a stack of 20 was
+    -- picked): a stack of exactly what is left first, then the biggest
+    -- stacks that fit whole, and only then a split, from the smallest
+    -- stack that is big enough.
+    local pool = BagSlots(it.id) -- biggest first
+    local function Take(k)
+      local sl = table.remove(pool, k)
+      plan[#plan + 1] = { bag = sl.bag, slot = sl.slot, id = it.id, count = sl.count }
+      left, stacks = left - sl.count, stacks + 1
+    end
+    while left > 0 and stacks < MAX_ATTACH and #pool > 0 do
+      local exact, fits
+      for k, sl in ipairs(pool) do
+        if sl.count == left then exact = exact or k end
+        if sl.count < left then fits = fits or k end
+      end
+      if exact then Take(exact)
+      elseif fits then Take(fits)
       else
+        local sl = pool[#pool] -- smallest, and bigger than what is left
         local spot = table.remove(free, 1)
-        C_Container.SplitContainerItem(s.bag, s.slot, left)
         if spot then
-          -- into the free slot; it is put in once the game has made it
-          C_Container.PickupContainerItem(spot.bag, spot.slot)
-          later[#later + 1] = { bag = spot.bag, slot = spot.slot, id = it.id, count = left }
+          splits[#splits + 1] = { from = sl, to = spot, id = it.id, count = left }
+          stacks = stacks + 1
         else
-          slot = slot + 1
-          ClickSendMailItemButton(slot)
+          manual[#manual + 1] = ("%d x %s"):format(left, ns.Costs.ItemName(it.id))
         end
         left = 0
       end
     end
   end
-  if GetCursorInfo and GetCursorInfo() then ClearCursor() end
-  local function Finish()
-    Verify(want)
-    if done then done(slot) end
+  if #manual > 0 then
+    -- 0.58.0 (a tester): say it clearly, also in the red text at the top
+    -- of the screen, not only in chat.
+    local what = table.concat(manual, ", ")
+    CM.Print(("|cffff4040Bags are full:|r no free slot to split stacks, so this mail is missing %s. Send it, then click again (or free a bag slot first)."):format(what))
+    if UIErrorsFrame and UIErrorsFrame.AddMessage then
+      UIErrorsFrame:AddMessage("CueTheCashier: bags are full, can't split stacks. Missing: " .. what, 1, 0.25, 0.25)
+    end
   end
-  if #later == 0 then
-    Finish()
-    return slot
-  end
-  local tries = 0
-  local function PutLater()
-    tries = tries + 1
-    local waiting = false
-    for i = #later, 1, -1 do
-      local x = later[i]
+  local slot = 0
+  local function Attach()
+    for _, x in ipairs(plan) do
+      if slot >= MAX_ATTACH then break end
       local info = C_Container.GetContainerItemInfo(x.bag, x.slot)
-      if info and info.itemID == x.id and not info.isLocked and (info.stackCount or 1) == x.count then
+      if info and info.itemID == x.id and (info.stackCount or 1) == x.count then
         C_Container.PickupContainerItem(x.bag, x.slot)
         slot = slot + 1
         ClickSendMailItemButton(slot)
-        table.remove(later, i)
+        if GetCursorInfo and GetCursorInfo() then ClearCursor() end
       else
-        waiting = true
+        CM.Log(("Mail fill: bag %d slot %d changed, %s left out."):format(x.bag, x.slot, ns.Costs.ItemName(x.id)))
       end
     end
-    if GetCursorInfo and GetCursorInfo() then ClearCursor() end
-    if waiting and tries < 10 and SendMailFrame:IsShown() then
-      C_Timer.After(0.3, function() ns.Safe("Fill mail", PutLater) end)
-    else
-      if waiting then CM.Print("Some split stacks didn't come in time; add them to the mail by hand.") end
-      Finish()
-    end
+    Verify(want)
+    if done then done(slot) end
   end
-  C_Timer.After(0.3, function() ns.Safe("Fill mail", PutLater) end)
+  -- One split at a time; the next starts once the last one is in its slot.
+  local i, tries = 0, 0
+  local function NextSplit()
+    if not SendMailFrame:IsShown() then return end
+    local cur = splits[i]
+    if cur then
+      local info = C_Container.GetContainerItemInfo(cur.to.bag, cur.to.slot)
+      local src = C_Container.GetContainerItemInfo(cur.from.bag, cur.from.slot)
+      if not cur.placed then
+        -- The split part comes to the cursor when the game answers
+        -- (placing it at once gave "The item was not found" in game).
+        if not GetCursorInfo or GetCursorInfo() == "item" then
+          C_Container.PickupContainerItem(cur.to.bag, cur.to.slot)
+          cur.placed, tries = true, 0
+        else
+          tries = tries + 1
+        end
+        if cur.placed or tries < 15 then
+          C_Timer.After(0.2, function() ns.Safe("Fill mail", NextSplit) end)
+          return
+        end
+        if GetCursorInfo and GetCursorInfo() then ClearCursor() end
+        CM.Print(("Splitting %s took too long. Add %d by hand."):format(ns.Costs.ItemName(cur.id), cur.count))
+      elseif info and info.itemID == cur.id and (info.stackCount or 1) == cur.count and not info.isLocked
+        and not (src and src.isLocked) then
+        plan[#plan + 1] = { bag = cur.to.bag, slot = cur.to.slot, id = cur.id, count = cur.count }
+      else
+        tries = tries + 1
+        if tries < 15 then
+          C_Timer.After(0.2, function() ns.Safe("Fill mail", NextSplit) end)
+          return
+        end
+        if GetCursorInfo and GetCursorInfo() then ClearCursor() end
+        CM.Print(("Splitting %s took too long. Add %d by hand."):format(ns.Costs.ItemName(cur.id), cur.count))
+      end
+    end
+    i, tries = i + 1, 0
+    cur = splits[i]
+    if not cur then
+      Attach()
+      return
+    end
+    if GetCursorInfo and GetCursorInfo() then ClearCursor() end
+    C_Container.SplitContainerItem(cur.from.bag, cur.from.slot, cur.count)
+    C_Timer.After(0.2, function() ns.Safe("Fill mail", NextSplit) end)
+  end
+  if #splits == 0 then Attach() else NextSplit() end
   return slot
 end
 
@@ -736,6 +827,11 @@ function A.Migrate()
       end
     end
     if not next(orders) then ns.db.altOrders = nil end
+  end
+  -- 0.58.0: tasks still held back by an unanswered supply question when
+  -- the game closed go, like your own held-back crafts.
+  for id, t in pairs(Store().list) do
+    if type(t) == "table" and t.held then Store().list[id] = nil end
   end
   -- 0.57.0: 0.56.0 tasks asked for reagents the crafter makes itself
   -- (Bolt of Linen). Those still waiting for mail are planned again; what

@@ -150,7 +150,9 @@ end
 
 -- A click on a reagent in the craft list: open this tab, look the item up
 -- and start buying it (the confirm box asks first).
-function ns.ShoppingTab:BuyItem(itemID)
+-- anyPrice (0.58.0, Ctrl-click on the Task List): this one purchase may
+-- be above the max price; the buy popup says by how much.
+function ns.ShoppingTab:BuyItem(itemID, anyPrice)
   local CraftTrade = ns.CraftTrade
   if not (AuctionHouseFrame and AuctionHouseFrame:IsShown()) then return end
   if not CraftTrade.showingOurs then CraftTrade:ShowOurs() end
@@ -175,6 +177,7 @@ function ns.ShoppingTab:BuyItem(itemID)
     CM.Print("That item isn't on the shopping list for the auction house.")
     return
   end
+  if anyPrice then self:StartAnyPrice(r) else self:EndAnyPrice(r) end
   self.autoBuy = r
   self:Select(r)
 end

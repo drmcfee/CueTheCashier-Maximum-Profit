@@ -4,8 +4,41 @@ One list per module. Run a module's list when it is new or changed, tick each li
 anything odd together with the debug log: `/cmp debug` first, then `/cmp log`, Pause, Select All,
 Ctrl+C. Chat can't be copied, the log can.
 
-Before every list: install all seven folders, log in, `/cmp status` shows version 0.57.0 and every
+Before every list: install all seven folders, log in, `/cmp status` shows version 0.58.0 and every
 module, and there is no Lua error box.
+
+## Buy above max, never craft, blocked crafts (0.58.0)
+
+1. Auction house open, Task List: Ctrl+click an Auction House row whose cheapest auction is above your
+   highest price. The buy box opens and says how much it is above your max; buying works. A plain click
+   still stops at your max. Cancel, then a plain click: the normal limit is back.
+2. A Crafting operation with Most to craft at once = 0 on a group with crafted Light Shot: Queue...
+   doesn't queue it, restock doesn't, other characters don't get it, What to craft doesn't list it.
+3. Ctrl+right-click a craft row in the Task List: chat says it is blocked, the row goes (on every
+   character). Queue... and What to craft don't bring it back. The Control Center shows it under
+   "Blocked crafts"; Unblock there brings it back.
+4. `/cmp prof block Light Shot` and `/cmp prof unblock Light Shot` (also with a shift-clicked link);
+   `/cmp prof unblock` alone lists what is blocked.
+5. Add a blocked craft by hand (Queue in the profession window): it is added, with a gray chat note.
+6. What to craft: an item you posted that only came back expired is not listed.
+7. Mail to <crafter> asking for parts of stacks (1 Light Leather from a stack of 20, 6 Coarse Thread, 1
+   Simple Wood) with free bag slots: the parts are split off one after another (a short moment), and the
+   mail holds exactly the counts asked. No "The item was not found" errors. With full bags: chat says
+   which parts to add by hand, and nothing too big goes in.
+7c. Queue Rough Blasting Powder (to sell) and Rough Dynamite: one row "N x Rough Blasting Powder (1 to
+   sell, M for Rough Dynamite)" above the dynamite; reagents cover all N. Crafting it counts down the M
+   first, then the one to sell.
+7b. Full bags with 1 loose Light Leather and a stack of 20: the loose one goes in the mail, no split.
+
+## Supply question for shared tasks, block titles, crafts first (0.58.0)
+
+1. Queue... with a craft that goes to another character and whose reagents aren't all on the auction
+   house: the "not enough" question lists it as "<recipe> on <character>". None takes it off, What's for
+   sale makes it smaller, All keeps it.
+2. Cooking on every character, recipes known by one: the block title names only that one (and you, if
+   you have crafts in the block).
+3. A blacksmith craft needing Copper Bar, with only a miner who smelts: the blacksmith's list has no
+   "Craft first: Copper Bar" and doesn't ask for Copper Ore; mails don't go back and forth.
 
 ## Task List blocks, in-between reagents, mail filling (0.57.0)
 
@@ -730,6 +763,16 @@ Other characters
 
 Found in game, to look at later (a tester decides when).
 
+- FIXED in 0.58.0, needs testing (10 Dec, bug): mail fill put whole stacks in (20 Light Leather for 1, 40
+  Linen Cloth for 30) with "The item was not found" errors. Likely cause: the split part reaches the
+  cursor a moment later, so placing it at once failed and later clicks mixed up stacks. Splits now wait
+  for the cursor and go one at a time; over-filled attachments are taken out again.
+- BUILT in 0.58.0, needs testing (9 Dec, wishes): Ctrl+click buy above max price; Most to craft at once
+  0 = never craft; block a craft (Ctrl+right-click, /cmp prof block, Control Center); What to craft
+  leaves out items that mostly expire (a crafted ammo kept being suggested though it didn't sell).
+- BUILT in 0.58.0, needs testing (9 Dec, bugs): no supply question for shared tasks; every Cooking
+  character named in the block title; Copper Ore mailed back and forth (craft first used another
+  character's recipe).
 - FIXED in 0.57.0, tested in game 8 Dec (8 Dec, bug): shared task asked to mail 15 Bolt of Linen after Linen
   Cloth was mailed (task listed the in-between reagent, not its reagents); 20 Coarse Thread mailed where 9
   were asked (cause not confirmed; fill now splits into a free slot and checks the mail).

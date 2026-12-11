@@ -335,6 +335,15 @@ local function CraftRow(c, parent, depth, profs)
     table.insert(tip, 1, ("Craft first: %s needs %d %s."):format(
       #users > 0 and table.concat(users, ", ") or "another craft on the list", c.needed or 0, item))
     left = ("%s%sCraft first:|r %d x %s %s(%d needed)|r"):format(("  "):rep(depth), GRAY, c.count, c.name, GRAY, c.needed or 0)
+  elseif c.forUse then
+    -- 0.58.0: some to sell, some for other crafts on the list.
+    local users = {}
+    for _, p in ipairs(c.usedBy or {}) do users[#users + 1] = p.name end
+    local forWhat = #users > 0 and table.concat(users, ", ") or "other crafts"
+    if c.profit then table.insert(tip, 1, { "Profit (the ones to sell)", ns.ProfitText(c.profit) }) end
+    table.insert(tip, 1, ("%d to sell, %d for %s (made first)."):format(c.count - c.forUse, c.forUse, forWhat))
+    left = ("%s%d x %s %s(%d to sell, %d for %s)|r"):format(("  "):rep(depth), c.count, c.name, GRAY,
+      c.count - c.forUse, c.forUse, forWhat)
   else
     if c.profit then table.insert(tip, 1, { "Profit", ns.ProfitText(c.profit) }) end
     left = ("%s%d x %s"):format(("  "):rep(depth), c.count, c.name)
@@ -346,11 +355,16 @@ local function CraftRow(c, parent, depth, profs)
     table.insert(tip, 1, "Shared task: " .. table.concat(who, ", ") .. ". The made items go back by mail.")
   end
   tip[#tip + 1] = "Shift-click: one more. Right-click: one less."
+  tip[#tip + 1] = "Ctrl+right-click: block it (never suggest or queue it again)."
   local id = c.id
+  local r0 = ns.db.recipes[id]
+  local out = c.makes or (r0 and r0.out)
   return {
     left = left, right = right, tip = tip,
     onClick = function(button)
-      if button == "RightButton" then
+      if button == "RightButton" and IsControlKeyDown and IsControlKeyDown() and out then
+        ns.Blocked.Block(out)
+      elseif button == "RightButton" then
         ns.CraftList.ChangeCount(id, -1)
       elseif IsShiftKeyDown and IsShiftKeyDown() then
         ns.CraftList.ChangeCount(id, 1)
@@ -375,7 +389,7 @@ local function OtherRows()
   local tasks = ns.AltCraft.Tasks()
   local prog = ns.AltCraft.Progress(tasks)
   for _, t in ipairs(tasks) do
-    if t.crafter ~= myKey then
+    if t.crafter ~= myKey and not t.held then
       local key, short, stages = ns.AltCraft.Stage(t, prog[t.id])
       local mine = key == "buy" or key == "mail" or key == "bank" or key == "send"
       local col = mine and "" or GRAY
@@ -392,10 +406,20 @@ local function OtherRows()
         tip[#tip + 1] = { "  " .. Name(itemID), ("%d, %s makes it first"):format(n, t.crafterName) }
       end
       tip[#tip + 1] = "Right-click: take the task off the list (on every character)."
+      tip[#tip + 1] = "Ctrl+right-click: block it (never suggest or queue it again)."
       Add(r and r.skill, { name = t.crafterName,
         line = { left = ("%s%d x %s|r"):format(col, (t.count or 0) - (t.made or 0), r and r.name or Name(t.item)),
           right = col .. short .. "|r", itemID = t.item, tip = tip,
-          onClick = function(button) if button == "RightButton" then ns.AltCraft.Remove(t.id) end end } })
+          onClick = function(button)
+            if button ~= "RightButton" then return end
+            if IsControlKeyDown and IsControlKeyDown() then
+              -- Block only takes off unstarted tasks; this one goes too.
+              ns.Blocked.Block(t.item)
+              if ns.AltCraft.Started(t) then ns.AltCraft.Remove(t.id) end
+            else
+              ns.AltCraft.Remove(t.id)
+            end
+          end } })
     end
   end
   -- Crafts a Crafting operation (or a restock rule) gives to another
@@ -420,7 +444,11 @@ local function OtherRows()
         Add(r and r.skill, { name = c.name,
           line = { left = ("%s%d x %s|r"):format(GRAY, c.char.queue[rid], r and r.name or ("recipe " .. rid)),
             right = GRAY .. "on " .. c.name .. "|r", itemID = r and r.out,
-            tip = { ("Queued on %s itself. Log in on %s to buy for it and craft it."):format(c.name, c.name) } } })
+            tip = { ("Queued on %s itself. Log in on %s to buy for it and craft it."):format(c.name, c.name),
+              "Ctrl+right-click: block it (never suggest or queue it again)." },
+            onClick = function(button)
+              if button == "RightButton" and IsControlKeyDown and IsControlKeyDown() and r and r.out then ns.Blocked.Block(r.out) end
+            end } })
       end
     end
   end
@@ -428,22 +456,23 @@ local function OtherRows()
 end
 
 -- "Tailoring: Name1, Name2" (0.57.0, a tester's wish): the profession, then
--- the characters that know a recipe in the block.
-local function BlockTitle(skill, recipeIDs, extra)
+-- the characters that make the crafts in the block: you for your own rows,
+-- and the crafter of each other row. 0.58.0: not everyone who knows some
+-- recipe of the profession (a tester: every character with Cooking was
+-- listed, though only one knows these recipes).
+local function BlockTitle(skill, mine, extra)
   local name
   for _, c in ipairs(ns.Crafters.Here()) do
     local p = c.char.profs and c.char.profs[skill]
     if p and p.name then name = p.name; if c.me then break end end
   end
   local who, seen = {}, {}
-  for _, c in ipairs(ns.Crafters.Here()) do
-    local known = c.char.known or {}
-    for _, rid in ipairs(recipeIDs) do
-      if known[rid] and not seen[c.name] then seen[c.name] = true; who[#who + 1] = c.name end
-    end
+  if mine then
+    local me = UnitName("player")
+    if me then seen[me] = true; who[#who + 1] = me end
   end
   for _, n in ipairs(extra or {}) do
-    if not seen[n] then seen[n] = true; who[#who + 1] = n end
+    if n and not seen[n] then seen[n] = true; who[#who + 1] = n end
   end
   table.sort(who)
   name = name or "Other crafts"
@@ -474,7 +503,7 @@ local function CraftLines(lines, Header, crafts)
       if not row.c.forReagent then profit = profit + (row.c.profit or 0) end
       ids[#ids + 1] = row.c.id
     end
-    Header(BlockTitle(blk.skill, ids, Names(blk.skill)), profit ~= 0 and ns.ProfitText(profit) or nil)
+    Header(BlockTitle(blk.skill, #blk.rows > 0, Names(blk.skill)), profit ~= 0 and ns.ProfitText(profit) or nil)
     for _, row in ipairs(blk.rows) do lines[#lines + 1] = CraftRow(row.c, row.first, row.depth, profs) end
     OtherLines(blk.skill)
   end
@@ -483,7 +512,7 @@ local function CraftLines(lines, Header, crafts)
   for skill in pairs(others) do if not done[skill] then rest[#rest + 1] = skill end end
   table.sort(rest)
   for _, skill in ipairs(rest) do
-    Header(BlockTitle(skill, {}, Names(skill)))
+    Header(BlockTitle(skill, false, Names(skill)))
     OtherLines(skill)
   end
 end
@@ -542,10 +571,13 @@ local function Lines(sec, crafts)
         tip[#tip + 1] = "A vendor sells it too, but the auction house is cheaper right now."
       end
       tip[#tip + 1] = "Click with the auction house open: the Shopping tab looks it up and asks to buy it."
+      tip[#tip + 1] = "Ctrl-click: buy it even above your max price (the buy box says by how much)."
       lines[#lines + 1] = { left = ("%d x %s%s"):format(e.buy, Name(e.id), cheaper and (GRAY .. " (vendor item, AH cheaper)|r") or ""),
         right = Money(e.cost), itemID = e.id,
         tip = tip,
-        onClick = function(button) if button == "LeftButton" then ns.CraftList.BuyReagent(e) end end }
+        onClick = function(button)
+          if button == "LeftButton" then ns.CraftList.BuyReagent(e, IsControlKeyDown and IsControlKeyDown()) end
+        end }
     end
   end
   if #sec.vendor > 0 then

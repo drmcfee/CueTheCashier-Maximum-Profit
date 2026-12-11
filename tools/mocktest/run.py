@@ -1207,7 +1207,8 @@ lua.execute("""
   SendMailNameEditBox = SendMailNameEditBox or _MOCK.NewWidget('EditBox', 'SendMailNameEditBox')
   CueTheCashier.MailTo.FullName = function(n) return n .. ' Lastname' end
   local bag = {}
-  for i, part in ipairs(r.reagents) do bag[i] = { itemID = part.id, stackCount = 50 } end
+  -- stacks of exactly what the task mails (splitting is tested further down)
+  for i, part in ipairs(r.reagents) do bag[i] = { itemID = part.id, stackCount = (task.mail[part.id] or 0) > 0 and task.mail[part.id] or 50 } end
   local realC, realCount = C_Container, CueTheCashier.ItemCount
   local att = {}
   C_Container = { GetContainerNumSlots = function(b) return b == 0 and #bag or 0 end,
@@ -1348,6 +1349,22 @@ lua.execute("""
     local q6 = ns.AltCraft.QueueTasks()[1]
     out[#out+1] = 'after mailing ' .. n5 .. ': still to mail of it ' .. tostring(q6 and q6.mail[id5])
     t2 = ns.AltCraft.Add({ recipe = A2, count = 1, crafter = altKey })
+    -- 0.58.0: the supply check asks about shared tasks too
+    local realSupply, realChoose = CueTheCashier.API.GetAuctionSupply, CueTheCashier.Choose
+    CueTheCashier.API.GetAuctionSupply = function() return 0, true end
+    local asked
+    CueTheCashier.Choose = function(text, answers) asked = { text = text, answers = answers } end
+    local t7 = ns.AltCraft.Add({ recipe = A2, count = 2, crafter = altKey })
+    ns.CraftList.CheckSupplyAll()
+    out[#out+1] = 'supply asks for task: ' .. tostring(asked ~= nil and asked.text:find('on Crafty') ~= nil) .. ', held count ' .. tostring(t7.count) .. ', waiting ' .. ns.CraftList.WaitingCount()
+    if asked then asked.answers[3][2]() end
+    out[#out+1] = 'All: count ' .. t7.count .. ', accepted ' .. tostring(t7.accepted)
+    asked = nil
+    ns.AltCraft.SetCount(t7, 2); t7.accepted = nil
+    ns.CraftList.CheckSupplyAll()
+    if asked then asked.answers[1][2]() end
+    out[#out+1] = 'None: task gone ' .. tostring(ns.db.tasks.list[t7.id] == nil)
+    CueTheCashier.API.GetAuctionSupply, CueTheCashier.Choose = realSupply, realChoose
     -- 0.57.0: Clear empties the shared list, also a started task and other characters' crafts
     t2.sent = { [next(t2.mail)] = 1 }
     ns.db.chars[altKey].queue = { [A2] = 2 }
@@ -1356,35 +1373,61 @@ lua.execute("""
   else
     out[#out+1] = 'no intermediate recipe in test data'
   end
-  -- 0.57.0: 9 of a stack of 20 go into a free slot first, then into the mail
-  local slots = { { itemID = 2320, stackCount = 20 }, false }
-  local cursor, att2 = nil, {}
-  C_Container = { GetContainerNumSlots = function(b) return b == 0 and 2 or 0 end,
+  -- 0.57.0/0.58.0: parts of stacks are split into free slots one at a time
+  -- (the game puts a split part on the cursor a moment later), then only
+  -- exact stacks go in the mail.
+  local slots = { { itemID = 2320, stackCount = 20 }, { itemID = 2318, stackCount = 20 }, { itemID = 2589, stackCount = 5 }, false, false, false }
+  local cursor, att2, errors = nil, {}, 0
+  C_Container = { GetContainerNumSlots = function(b) return b == 0 and #slots or 0 end,
     GetContainerItemInfo = function(b, s) return b == 0 and slots[s] or nil end,
     PickupContainerItem = function(b, s)
       if cursor and not slots[s] then slots[s] = cursor; cursor = nil
+      elseif cursor and slots[s] then local x = slots[s]; slots[s] = cursor; cursor = x
+      elseif not slots[s] then errors = errors + 1
       else cursor = slots[s]; slots[s] = false end
     end,
-    SplitContainerItem = function(b, s, n) slots[s].stackCount = slots[s].stackCount - n; cursor = { itemID = slots[s].itemID, stackCount = n } end }
-  ClickSendMailItemButton = function(i) att2[#att2+1] = cursor; cursor = nil end
+    SplitContainerItem = function(b, s, n)
+      slots[s].stackCount = slots[s].stackCount - n
+      local id = slots[s].itemID
+      C_Timer.After(0.1, function() cursor = { itemID = id, stackCount = n } end)
+    end }
+  local realGCI, realClear = GetCursorInfo, ClearCursor
+  GetCursorInfo = function() return cursor and 'item' or nil end
+  ClearCursor = function()
+    if cursor then for i, x in ipairs(slots) do if x and x.itemID == cursor.itemID then x.stackCount = x.stackCount + cursor.stackCount; cursor = nil; return end end end
+    cursor = nil
+  end
+  ClickSendMailItemButton = function(i, clear)
+    if clear then table.remove(att2, i) return end
+    att2[#att2+1] = cursor; cursor = nil
+  end
   ClearSendMail = function() att2 = {} end
   GetSendMailItem = function(i) local a = att2[i]; if a then return 'x', a.itemID, 0, a.stackCount end end
-  ns.AltCraft.Verify = ns.AltCraft.Verify
-  local okFill
-  -- reach the local Fill through MailBack-like path: a task wanting 9 thread
-  local s4 = ns.db.tasks
   local t4 = { id = 999, recipe = rid, item = r.out, count = 1, made = 0, perCraft = 1, crafter = altKey, crafterName = 'Crafty',
-    owner = myKey, ownerName = 'Mainchar', t = 0, keep = {}, mail = { [2320] = 9 }, sent = {}, makes = {}, back = 0, plan = 2 }
+    owner = myKey, ownerName = 'Mainchar', t = 0, keep = {}, mail = { [2320] = 9, [2318] = 1, [2589] = 5 }, sent = {}, makes = {}, back = 0, plan = 2 }
   ns.db.tasks.list[999] = t4
   CueTheCashier.ItemCount = function(id) local n = 0 for _, x in ipairs(slots) do if x and x.itemID == id then n = n + x.stackCount end end return n end
   ns.AltCraft.MailTo('Crafty')
-  _MOCK.RunTimers(3)
+  _MOCK.RunTimers(40)
   local parts = {}
+  table.sort(att2, function(x, y) return x.itemID < y.itemID end)
   for _, a in ipairs(att2) do parts[#parts+1] = a.itemID .. 'x' .. a.stackCount end
-  out[#out+1] = 'split fill: ' .. table.concat(parts, '+') .. ', left in bags ' .. slots[1].stackCount
-  -- too many attached -> warning
+  out[#out+1] = 'split fill: ' .. table.concat(parts, '+') .. ', left in bags ' .. slots[1].stackCount .. '/' .. slots[2].stackCount .. ', errors ' .. errors
+  -- too many attached -> taken out again
   att2 = { { itemID = 2320, stackCount = 20 } }
-  out[#out+1] = 'verify 20 for 9: ' .. tostring(ns.AltCraft.Verify({ [2320] = 9 }))
+  local okV = ns.AltCraft.Verify({ [2320] = 9 })
+  out[#out+1] = 'verify 20 for 9: ' .. tostring(okV) .. ', still attached ' .. #att2
+  -- full bags, a loose 1 next to a stack of 20: the loose one goes, no split
+  slots = { { itemID = 2318, stackCount = 20 }, { itemID = 2318, stackCount = 1 }, { itemID = 2320, stackCount = 20 }, { itemID = 2320, stackCount = 3 }, { itemID = 2320, stackCount = 4 } }
+  att2, errors = {}, 0
+  t4.mail = { [2318] = 1, [2320] = 6 }; t4.sent = {}
+  ns.AltCraft.MailTo('Crafty')
+  _MOCK.RunTimers(40)
+  parts = {}
+  table.sort(att2, function(x, y) return x.itemID < y.itemID or (x.itemID == y.itemID and x.stackCount < y.stackCount) end)
+  for _, a in ipairs(att2) do parts[#parts+1] = a.itemID .. 'x' .. a.stackCount end
+  out[#out+1] = 'full bags: ' .. table.concat(parts, '+')
+  GetCursorInfo, ClearCursor = realGCI, realClear
   ns.db.tasks.list[999] = nil
   CueTheCashier.ItemCount = realCount
   UnitName = realUnit
@@ -1404,8 +1447,142 @@ lua.execute("""
   MailFrame:Hide(); SendMailFrame:Hide()
   _GALT = table.concat(out, ' | ')
 """)
-print("0.57 shared craft tasks:", lua.eval("_GALT"))
-check(lua, "0.57 shared craft tasks")
+print("0.58 shared craft tasks:", lua.eval("_GALT"))
+check(lua, "0.58 shared craft tasks")
+lua.execute("""
+  local ns = _MOCK.addons.CueTheCashier_Crafting.ns
+  local API = CueTheCashier.API
+  local out = {}
+  local me = ns.Char()
+  local savedQueue = me.queue
+  me.queue = {}
+  -- a profitable recipe this character knows, nothing of it in stock
+  local rid
+  for id in pairs(me.known) do local r = ns.db.recipes[id]; if r and r.out and #r.reagents > 0 then rid = id break end end
+  local r = ns.db.recipes[rid]
+  local real, realOp, realWhere, realSale = API.GetPrice, API.GetItemOperation, ns.Inventory.Where, CueTheCashier.Data.GetSaleStats
+  API.GetPrice = function(id, key)
+    if id == r.out and (key == 'auction.market' or key == 'auction.min') then return 1000000 end
+    if key == 'auction.market' then return 10 end
+  end
+  ns.Inventory.Where = function() return { total = 0, bags = 0, mail = 0, bank = 0, alts = {} } end
+  ns.Costs.Changed()
+  ns.CraftList.Build()
+  out[#out+1] = 'queued before ' .. tostring(me.queue[rid])
+  -- the guide lists it; one expired auction and no sale: left out
+  local g = ns.GuideCraft.Rate(rid)
+  CueTheCashier.Data.GetSaleStats = function(self, id) if id == r.out then return { sold = 0, expired = 1 } end end
+  local g2, why2 = ns.GuideCraft.Rate(rid)
+  CueTheCashier.Data.GetSaleStats = function(self, id) if id == r.out then return { sold = 3, expired = 1, rate = 0.75 } end end
+  local g3 = ns.GuideCraft.Rate(rid)
+  CueTheCashier.Data.GetSaleStats = realSale
+  out[#out+1] = ('guide %s, mostly expired %s (%s), sells ok %s'):format(tostring(g ~= nil), tostring(g2 ~= nil), tostring(why2), tostring(g3 ~= nil))
+  -- Most to craft at once 0 = never
+  API.GetItemOperation = function(id, kind)
+    if id == r.out and kind == 'craft' then return 'Never', { maxCraft = 0, keepInStock = 5, minProfit = '0' } end
+    return realOp(id, kind)
+  end
+  local n0, why0 = ns.Restock.FromOperation(r.out, ns.Costs.Recipe(rid), 'Never', { maxCraft = 0 })
+  ns.CraftList.Build()
+  out[#out+1] = 'op 0: queued ' .. tostring(me.queue[rid]) .. ', why ' .. tostring(why0) .. ', guide ' .. tostring((select(2, ns.GuideCraft.Rate(rid))))
+  API.GetItemOperation = realOp
+  -- blocked
+  ns.CraftList.Build()
+  out[#out+1] = 'unblocked again: queued ' .. tostring(me.queue[rid])
+  ns.Blocked.Command('block', ns.Costs.ItemName(r.out))
+  out[#out+1] = 'block by name: blocked ' .. tostring(ns.Blocked.Is(r.out)) .. ', taken off ' .. tostring(me.queue[rid] == nil)
+  ns.CraftList.Build()
+  out[#out+1] = 'blocked: queued ' .. tostring(me.queue[rid]) .. ', guide ' .. tostring((select(2, ns.GuideCraft.Rate(rid))))
+  ns.CraftList.Add(rid, 1)
+  out[#out+1] = 'by hand ' .. tostring(me.queue[rid])
+  ns.Blocked.Command('unblock', 'item:' .. r.out .. ':0')
+  out[#out+1] = 'unblocked ' .. tostring(not ns.Blocked.Is(r.out))
+  -- Ctrl+right-click on a Task List craft row blocks it
+  me.queue = { [rid] = 2 }
+  local realCtrl = IsControlKeyDown
+  IsControlKeyDown = function() return true end
+  ns.TaskList.Show()
+  local hit
+  ns.TaskList.Refresh()
+  for _, row in ipairs(CueTheCashierTaskListFrame.rows) do
+    local l = row:IsShown() and row.line
+    if l and l.left and l.left:find(r.name, 1, true) and l.onClick then hit = l end
+  end
+  if hit then hit.onClick('RightButton') end
+  IsControlKeyDown = realCtrl
+  out[#out+1] = 'ctrl+right-click: blocked ' .. tostring(ns.Blocked.Is(r.out)) .. ', queue ' .. tostring(me.queue[rid])
+  ns.Blocked.Unblock(r.out)
+  CueTheCashierTaskListFrame:Hide()
+  API.GetPrice, ns.Inventory.Where = real, realWhere
+  me.queue = savedQueue
+  ns.db.blocked = nil
+  ns.Costs.Changed()
+  -- Ctrl+click buy above max: the Shopping tab lifts the limit for that buy only
+  local ST = _MOCK.addons.CueTheCashier_Auctioning and _MOCK.addons.CueTheCashier_Auctioning.ns.ShoppingTab
+  if ST then
+    local row = { limit = 100, ref = 101 }
+    ST:StartAnyPrice(row)
+    local up = row.limit > 1e9
+    ST:EndAnyPrice(row)
+    out[#out+1] = 'any price: lifted ' .. tostring(up) .. ', back ' .. row.limit .. '/' .. row.ref
+  end
+  _GNEVER = table.concat(out, ' | ')
+""")
+print("0.58 never craft:", lua.eval("_GNEVER"))
+check(lua, "0.58 never craft")
+lua.execute("""
+  local ns = _MOCK.addons.CueTheCashier_Crafting.ns
+  local API = CueTheCashier.API
+  local out = {}
+  local me = ns.Char()
+  local savedQueue = me.queue
+  -- a known recipe A with a reagent X that a known recipe B makes
+  local A, B, X
+  for id in pairs(me.known) do
+    local ra = ns.db.recipes[id]
+    for _, g in ipairs(ra and ra.reagents or {}) do
+      for _, b in ipairs(ns.Recipes.ForOutput(g.id, false)) do
+        if me.known[b] and b ~= id then A, B, X = id, b, g.id end
+      end
+      if A then break end
+    end
+    if A then break end
+  end
+  if A then
+    local real, realWhere = API.GetPrice, ns.Inventory.Where
+    API.GetPrice = function(id, key)
+      if key ~= 'auction.market' then return nil end
+      if id == ns.db.recipes[A].out then return 10000000 end
+      if id == X then return 9000000 end
+      return 10
+    end
+    ns.Inventory.Where = function() return { total = 0, bags = 0, mail = 0, bank = 0, alts = {} } end
+    ns.Costs.Changed()
+    me.queue = { [A] = 2, [B] = 1 }
+    local s = ns.CraftList.Summary()
+    local cb, ca
+    for _, c in ipairs(s.crafts) do if c.id == B then cb = c end if c.id == A then ca = c end end
+    local per = 0
+    for _, g in ipairs(ns.db.recipes[A].reagents) do if g.id == X then per = g.qty end end
+    local made = ns.Costs.Recipe(B).made or 1
+    local want = 1 + math.ceil(2 * per / made)
+    local first = 0
+    for i, c in ipairs(s.crafts) do if c == cb then first = i end end
+    local ia = 0
+    for i, c in ipairs(s.crafts) do if c == ca then ia = i end end
+    out[#out+1] = ('sell+use row: count %s (want %d), forUse %s, before user %s'):format(tostring(cb and cb.count), want, tostring(cb and cb.forUse), tostring(first < ia))
+    ns.CraftList.SpellDone(B)
+    out[#out+1] = 'after one craft: queue to sell ' .. tostring(me.queue[B])
+    API.GetPrice, ns.Inventory.Where = real, realWhere
+    ns.Costs.Changed()
+  else
+    out[#out+1] = 'no chain in test data'
+  end
+  me.queue = savedQueue
+  _GMIX = table.concat(out, ' | ')
+""")
+print("0.58 sell and use:", lua.eval("_GMIX"))
+check(lua, "0.58 sell and use")
 lua.execute("""
   local H = CueTheCashier.Holdings
   local API = CueTheCashier.API

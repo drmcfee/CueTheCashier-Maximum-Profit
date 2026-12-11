@@ -59,6 +59,8 @@ end
 -- What a Crafting operation says about one recipe: crafts (0 = none) and
 -- why. res = ns.Costs.Recipe(recipeID).
 function R.FromOperation(itemID, res, opName, s)
+  -- 0.58.0: Most to craft at once 0 = never craft it.
+  if tonumber(s and s.maxCraft) == 0 then return 0, ("never craft (Most to craft at once is 0 in \"%s\")"):format(opName) end
   local made = (res and res.made) or 1
   local each = res and res.profit and res.profit / made
   if not each then return 0, "no auction price for it" end
@@ -88,7 +90,10 @@ function R.Check()
     local e = { itemID = itemID, keep = rule.keep, have = where.total, minProfit = rule.minProfit }
     local short = rule.keep - where.total
     local rid, res = R.MyRecipe(itemID)
-    if short <= 0 then
+    local never = ns.Blocked.Never(itemID)
+    if never then
+      e.why = "never crafted: " .. never
+    elseif short <= 0 then
       e.why = "enough in stock"
     elseif not rid then
       e.why = "this character knows no recipe for it (or a reagent has no price)"
@@ -115,7 +120,7 @@ function R.Check()
     if itemID and not seen[itemID] and not Rules()[itemID] then
       seen[itemID] = true
       local opName, s = R.Operation(itemID)
-      if opName and (tonumber(s.keepInStock) or 0) > 0 then
+      if opName and (tonumber(s.keepInStock) or 0) > 0 and not ns.Blocked.Never(itemID) then
         local rid, res = R.MyRecipe(itemID)
         local e = { itemID = itemID, keep = s.keepInStock, have = ns.Inventory.Where(itemID).total, op = opName }
         local who = ns.Crafters.WhoCrafts(itemID, s)
@@ -146,7 +151,7 @@ function R.Fill(queue)
     if e.ok then
       queue[e.recipeID] = (queue[e.recipeID] or 0) + e.crafts
       n = n + 1
-    elseif e.why ~= "enough in stock" and not e.why:find("^crafted by") then
+    elseif e.why ~= "enough in stock" and not e.why:find("^crafted by") and not e.why:find("^never crafted") then
       skipped = skipped + 1
     end
     CM.Debug(("Restock %s: keep %d, have %d: %s."):format(ns.Costs.ItemName(e.itemID), e.keep, e.have,

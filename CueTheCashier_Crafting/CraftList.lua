@@ -129,7 +129,8 @@ function L.RouteToAlts(skillLine, onlyItems, done)
   local seen = {}
   for id, r in pairs(ns.db.recipes) do
     if r.out and r.skill and not mine[r.skill] and not done[r.out] and not seen[r.out]
-      and (not skillLine or r.skill == skillLine) and (not onlyItems or onlyItems[r.out]) then
+      and (not skillLine or r.skill == skillLine) and (not onlyItems or onlyItems[r.out])
+      and not ns.Blocked.Never(r.out) then
       for _, w in ipairs(ns.Crafters.WithProfession(r.skill)) do
         local rid = w.c.char.known and w.c.char.known[id] and ns.Crafters.RecipeOf(w.c.char, r.out)
         -- Already sent: waiting in its mail or on its queue.
@@ -179,7 +180,16 @@ function L.Build(skillLine, onlyItems)
   local done = {} -- output items already queued (one recipe each)
   for id in pairs(ns.Char().known) do
     local r = ns.db.recipes[id]
-    if r and (not skillLine or r.skill == skillLine) and (not onlyItems or (r.out and onlyItems[r.out])) then
+    local never = r and r.out and not done[r.out] and ns.Blocked.Never(r.out)
+    if never then
+      -- 0.58.0: blocked, or its Crafting operation says never craft.
+      done[r.out] = true
+      if (not skillLine or r.skill == skillLine) and (not onlyItems or onlyItems[r.out]) then
+        CM.Debug(("Craft list: %s skipped: %s."):format(tostring(r.name), never))
+      end
+    elseif r and r.out and done[r.out] then
+      -- already decided for this item
+    elseif r and (not skillLine or r.skill == skillLine) and (not onlyItems or (r.out and onlyItems[r.out])) then
       local res = ns.Costs.Recipe(id)
       local opName, settings = ns.Restock.Operation(r.out)
       if opName then
@@ -347,11 +357,32 @@ function L.Summary()
     for itemID, e in pairs(need) do
       local short = e.need - e.have - e.crafted
       if e.how == "craft" and short > 0 then
-        local rid, res = ns.Costs.BestRecipeFor(itemID)
-        if rid and not (byID[rid] and not byID[rid].forReagent) then
+        -- 0.58.0: only a recipe this character knows. A reagent only
+        -- another character can make is bought here instead (a tester's
+        -- Cooking: every character showed as its crafter).
+        local rid, res
+        local known = ns.Char().known or {}
+        local never = ns.Blocked.Never(itemID)
+        for _, id in ipairs(never and {} or ns.Recipes.ForOutput(itemID, false)) do
+          local r2 = known[id] and ns.Costs.Recipe(id)
+          if r2 and r2.perItem and (not res or r2.perItem < res.perItem) then rid, res = id, r2 end
+        end
+        if not rid then
+          local each, how = ns.Costs.AuctionValue(itemID)
+          local vendor = API.GetPrice(itemID, "vendor.buy")
+          if vendor and (not each or vendor < each) then each, how = vendor, "vendor" end
+          e.each, e.how = each, how
+        end
+        if rid then
+          -- 0.58.0 (a tester's Rough Blasting Powder: one queued to sell,
+          -- and more needed for Rough Dynamite): a craft that is also on
+          -- the list to sell gets the extra crafts on the same row
+          -- (forUse), and its reagents are counted for them too.
           local n = math.ceil(short / (res.made or 1))
           e.crafted = e.crafted + n * (res.made or 1)
+          local sold = byID[rid] and not byID[rid].forReagent and byID[rid]
           AddCraft(rid, n, true, itemID)
+          if sold then sold.forUse = (sold.forUse or 0) + n end
           changed = true
         end
       end
@@ -364,11 +395,17 @@ function L.Summary()
     local e = need[itemID]
     if e then e.coming = (e.coming or 0) + n end
   end
-  for _, c in ipairs(crafts) do c.profit = (not c.forReagent and c.each) and c.each * c.count or nil end
+  for _, c in ipairs(crafts) do
+    c.profit = (not c.forReagent and c.each) and c.each * (c.count - (c.forUse or 0)) or nil
+  end
+  if not probing then
+    L.forUse = {}
+    for _, c in ipairs(crafts) do if c.forUse then L.forUse[c.id] = c.forUse end end
+  end
   -- 0.47.0: which crafts on the list use each reagent craft, and how many
   -- of its item they need (the Task List's "craft first" steps).
   for _, c in ipairs(crafts) do
-    if c.forReagent and c.makes then
+    if (c.forReagent or c.forUse) and c.makes then
       c.usedBy, c.needed = {}, 0
       for _, p in ipairs(crafts) do
         for _, part in ipairs(p.parts or {}) do
@@ -399,6 +436,8 @@ function L.Summary()
   if not next(order.spot) then order.next = 0 end
   table.sort(crafts, function(a, b)
     if (a.forReagent or false) ~= (b.forReagent or false) then return a.forReagent and true or false end
+    -- A craft to sell that other crafts also use comes before them.
+    if (a.forUse ~= nil) ~= (b.forUse ~= nil) then return a.forUse ~= nil end
     return order.spot[a.id] < order.spot[b.id]
   end)
 
@@ -563,6 +602,14 @@ function L.SpellDone(spellID)
     return
   end
   local q = Queue()
+  -- 0.58.0: a craft to sell that other crafts on the list need too: the
+  -- ones for those crafts come first (the made item counts in your bags),
+  -- so the queue to sell only goes down once they are done.
+  if q[spellID] and L.forUse and (L.forUse[spellID] or 0) > 0 then
+    L.forUse[spellID] = L.forUse[spellID] - 1
+    L.Refresh()
+    return
+  end
   if q[spellID] then
     q[spellID] = q[spellID] - 1
     if q[spellID] <= 0 then q[spellID] = nil end
@@ -639,11 +686,12 @@ end
 
 -- Clicking a reagent to buy it: auction items go to the Shopping tab
 -- (message to the Auctioning module), vendor items to the open merchant.
-function L.BuyReagent(e)
+-- anyPrice (0.58.0, Ctrl-click): buy even above the max price.
+function L.BuyReagent(e, anyPrice)
   if not e or e.buy <= 0 then return end
   local fromAH = e.how and e.how:find("^auction")
   if fromAH and AuctionHouseFrame and AuctionHouseFrame:IsShown() then
-    CM.SendMessage("CM_SHOP_ITEM", e.id)
+    CM.SendMessage("CM_SHOP_ITEM", e.id, anyPrice and true or nil)
   elseif e.how == "vendor" and MerchantFrame and MerchantFrame:IsShown() then
     ns.Merchant.BuyItem(e.id)
   elseif fromAH then
@@ -812,50 +860,89 @@ function L.CheckSupplyAll()
   local q = Queue()
   if API.GetAuctionSupply then ns.Safe("Supply log", LogSupply, L.Summary()) end
   if Shortage(L.Summary()) <= 0 then return end
-  local full = {}
-  for id, n in pairs(q) do full[id] = n end
-  local ids = {}
-  for _, c in ipairs(L.Summary().crafts) do if not c.forReagent then ids[#ids + 1] = c end end
-  table.sort(ids, function(a, b) return (a.each or 0) > (b.each or 0) end)
-  -- Plan: each recipe in turn takes what is left on the auction house.
+  -- What can be held back: your own queued recipes, and (0.58.0, a
+  -- tester wasn't asked) shared tasks you planned for another character
+  -- that nothing happened to yet. { key, name, full, each, set(n) }
+  local entries = {}
+  for _, c in ipairs(L.Summary().crafts) do
+    if not c.forReagent and q[c.id] then
+      local id = c.id
+      entries[#entries + 1] = { key = id, name = RecipeName(id), full = q[id], each = c.each or 0,
+        accepted = Accepted()[id], set = function(n) q[id] = n > 0 and n or nil end,
+        limit = function(on) Limited()[id] = on or nil end }
+    end
+  end
+  local _, myKey = ns.Char()
+  for _, t in ipairs(ns.AltCraft.Tasks()) do
+    if t.owner == myKey and not ns.AltCraft.Started(t) and (t.count or 0) > 0 then
+      local res = ns.Costs.Recipe(t.recipe)
+      entries[#entries + 1] = { key = "task" .. t.id, name = RecipeName(t.recipe) .. " on " .. tostring(t.crafterName),
+        full = t.count, each = res and res.profit or 0, accepted = t.accepted,
+        set = function(n) ns.AltCraft.SetCount(t, n) end,
+        accept = function() t.accepted = true end, drop = function() ns.AltCraft.Remove(t.id, true) end }
+    end
+  end
+  table.sort(entries, function(a, b) return a.each > b.each end)
+  local function Afford(x)
+    x.set(0)
+    local base = Shortage(L.Summary())
+    local lo, hi = 0, x.full
+    while lo < hi do
+      local mid = math.ceil((lo + hi) / 2)
+      x.set(mid)
+      if Shortage(L.Summary()) <= base then lo = mid else hi = mid - 1 end
+    end
+    return lo
+  end
+  -- Plan: each in turn takes what is left on the auction house.
   probing = true
-  wipe(q)
-  local plan, short = {}, {}
+  for _, x in ipairs(entries) do x.set(0) end
+  local short = {}
   local ok, err = pcall(function()
-    for _, c in ipairs(ids) do
-      local can = Affordable(c.id, full[c.id])
-      q[c.id] = can > 0 and can or nil
-      plan[c.id] = can
-      if can < full[c.id] and not Accepted()[c.id] then short[#short + 1] = c.id end
+    for _, x in ipairs(entries) do
+      x.plan = Afford(x)
+      x.set(x.plan)
+      if x.plan < x.full and not x.accepted then short[#short + 1] = x end
     end
   end)
-  wipe(q)
-  for id, n in pairs(full) do q[id] = n end
+  for _, x in ipairs(entries) do x.set(x.full) end
   probing = false
   if not ok then error(err) end
   if #short == 0 then return end
   local _, list = Shortage(L.Summary())
   local lines = {}
-  for i, id in ipairs(short) do
+  for i, x in ipairs(short) do
     if i > 6 then lines[#lines + 1] = "..." break end
-    lines[#lines + 1] = ("%s: %d of %d"):format(RecipeName(id), plan[id], full[id])
+    lines[#lines + 1] = ("%s: %d of %d"):format(x.name, x.plan, x.full)
   end
   local text = ("%d recipes on the list need more reagents than the auction house has at prices that keep your minimum profit (or up to %d%% of the list price):\n\n%s\n\n%s\n\nQueue them?")
     :format(#short, L.MaxPercent(), table.concat(lines, "\n"), ShortText(list))
   -- Not queued until you answer (0.49.0).
   local held = {}
-  for _, id in ipairs(short) do Set(id, 0); held[id] = full[id] end
+  for _, x in ipairs(short) do x.set(0); held[x.key] = x.full end
   local function Ask()
     CM.Choose(text, {
-      { "None of them", function() Answered(); for _, id in ipairs(short) do Set(id, 0) end L.Refresh() end },
+      { "None of them", function()
+        Answered()
+        for _, x in ipairs(short) do x.set(0); if x.drop then x.drop() end end
+        L.Refresh()
+      end },
       { "What's for sale", function()
         Answered()
-        for _, id in ipairs(short) do Set(id, plan[id]); if plan[id] > 0 then Limited()[id] = true end end
+        for _, x in ipairs(short) do
+          x.set(x.plan)
+          if x.plan > 0 and x.limit then x.limit(true) end
+          if x.plan == 0 and x.drop then x.drop() end
+        end
         L.Refresh()
       end },
       { "All", function()
         Answered()
-        for _, id in ipairs(short) do Set(id, full[id]); Accepted()[id] = true; Limited()[id] = nil end
+        for _, x in ipairs(short) do
+          x.set(x.full)
+          if x.accept then x.accept() else Accepted()[x.key] = true end
+          if x.limit then x.limit(false) end
+        end
         L.Refresh()
       end },
     })
@@ -919,6 +1006,9 @@ function L.Add(recipeID, n)
     return 0
   end
   local before = Queue()[recipeID] or 0
+  local r0 = ns.db.recipes[recipeID]
+  local never = n > 0 and r0 and r0.out and ns.Blocked.Never(r0.out)
+  if never then CM.Print(("|cff808080Added by hand, though it is %s.|r"):format(never)) end
   Change(recipeID, n)
   if n > 0 then ns.Safe("Supply check", function() L.CheckSupply(recipeID, before) end) end
   local q = Queue()[recipeID] or 0
