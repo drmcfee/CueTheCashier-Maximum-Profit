@@ -4,8 +4,18 @@ One list per module. Run a module's list when it is new or changed, tick each li
 anything odd together with the debug log: `/cmp debug` first, then `/cmp log`, Pause, Select All,
 Ctrl+C. Chat can't be copied, the log can.
 
-Before every list: install all seven folders, log in, `/cmp status` shows version 0.58.0 and every
+Before every list: install all seven folders, log in, `/cmp status` shows version 0.59.0 and every
 module, and there is no Lua error box.
+
+## Escape and the Task List (0.59.0)
+
+1. Task List and bags open, Escape: the bags close, the Task List stays. Same with the profession
+   window, the character sheet or the map.
+2. Task List and the Guides (or the Control Center) open, Escape: the Guides close, the Task List stays,
+   no game menu.
+3. Only the Task List open, Escape: it closes and the game menu does not open. Escape again: the game
+   menu opens as usual.
+4. In combat, step 3: the Task List closes; the game menu may open (it is left alone in combat).
 
 ## Buy above max, never craft, blocked crafts (0.58.0)
 

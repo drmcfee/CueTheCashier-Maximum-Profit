@@ -1584,6 +1584,38 @@ lua.execute("""
 print("0.58 sell and use:", lua.eval("_GMIX"))
 check(lua, "0.58 sell and use")
 lua.execute("""
+  local ns = _MOCK.addons.CueTheCashier_Crafting.ns
+  local out = {}
+  GameMenuFrame = GameMenuFrame or _MOCK.NewWidget('Frame', 'GameMenuFrame')
+  local realHide = HideUIPanel
+  HideUIPanel = function(f) f:Hide() end
+  local tl = (ns.TaskList.Show() or true) and CueTheCashierTaskListFrame
+  -- 1) bags were open: Blizzard closed them, no menu -> Task List stays
+  GameMenuFrame:Hide()
+  CueTheCashier.OnEscape()
+  out[#out+1] = 'other window open: list stays ' .. tostring(tl:IsShown())
+  -- 2) one of our windows open: it closes, list stays, no menu
+  local g = CueTheCashierControlCenter
+  if CueTheCashier.ControlCenter and CueTheCashier.ControlCenter.Show then CueTheCashier.ControlCenter.Show() end
+  g = CueTheCashierControlCenter
+  GameMenuFrame:Show()
+  CueTheCashier.OnEscape()
+  out[#out+1] = 'our window open: closed ' .. tostring(g and not g:IsShown()) .. ', list stays ' .. tostring(tl:IsShown()) .. ', menu ' .. tostring(GameMenuFrame:IsShown())
+  -- 3) alone: menu came up -> list closes, menu put away
+  GameMenuFrame:Show()
+  CueTheCashier.OnEscape()
+  out[#out+1] = 'alone: list closed ' .. tostring(not tl:IsShown()) .. ', menu ' .. tostring(GameMenuFrame:IsShown())
+  -- 4) nothing of ours open: menu stays (normal Escape)
+  GameMenuFrame:Show()
+  CueTheCashier.OnEscape()
+  out[#out+1] = 'nothing open: menu ' .. tostring(GameMenuFrame:IsShown())
+  GameMenuFrame:Hide()
+  HideUIPanel = realHide
+  _GESC = table.concat(out, ' | ')
+""")
+print("0.59 escape:", lua.eval("_GESC"))
+check(lua, "0.59 escape")
+lua.execute("""
   local H = CueTheCashier.Holdings
   local API = CueTheCashier.API
   local out = {}

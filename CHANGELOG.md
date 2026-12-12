@@ -3,6 +3,13 @@
 All notable changes to CueTheCashier: Maximum Profit. Newest first.
 Versions below 1.0 are beta: saved data is kept between versions, but settings and commands can still change.
 
+## 0.59.0
+
+- **Escape keeps the Task List open while other windows are open.** Escape first closes everything
+  else (bags, the profession window, the Guides, the Control Center, ...); the Task List only closes
+  when it is the only window left. Closing one of our windows with Escape no longer opens the game
+  menu either (outside combat).
+
 ## 0.58.0
 
 - **Buy above your max price:** Ctrl+click an Auction House row in the Task List (with the auction house

@@ -12,7 +12,7 @@ local ADDON_NAME, CM = ...
 _G.CueTheCashier = CM
 
 CM.ADDON_NAME = ADDON_NAME
-CM.version = "0.58.0"
+CM.version = "0.59.0"
 CM.NAME = "CueTheCashier: Maximum Profit"
 -- Icons (TGA, power of two). Folder names stay CueTheCashier* so saved data keeps working.
 CM.ICON = "Interface\\AddOns\\CueTheCashier\\Media\\icon128"
@@ -500,19 +500,49 @@ end)
 -- hooksecurefunc post-hook, which never taints Blizzard's own code. One
 -- press closes Blizzard's windows and ours together.
 -- ------------------------------------------------------------------
-local escapeFrames = {}
-function CM.CloseOnEscape(frame)
-  escapeFrames[#escapeFrames + 1] = frame
+--
+-- 0.59.0 (a tester: the Task List is what you are working on, so Escape
+-- shouldn't close it with everything else): CM.CloseOnEscape(frame, true)
+-- makes a frame "last": it only closes when it is the only window open.
+-- Blizzard opens the game menu only when Escape had nothing else to close,
+-- so a game menu that just opened means no Blizzard window was open; our
+-- own windows count too. Closing a window never opens the game menu: when
+-- Escape closed one of ours (or the last one), the menu is put away again
+-- (outside combat only, where hiding it can't cause trouble).
+-- ------------------------------------------------------------------
+local escapeFrames, lastFrames = {}, {}
+function CM.CloseOnEscape(frame, last)
+  if last then lastFrames[#lastFrames + 1] = frame else escapeFrames[#escapeFrames + 1] = frame end
+end
+
+local function MenuShown()
+  return _G.GameMenuFrame and _G.GameMenuFrame:IsShown() or false
+end
+
+local function HideMenu()
+  if not MenuShown() or (InCombatLockdown and InCombatLockdown()) then return end
+  if HideUIPanel then HideUIPanel(_G.GameMenuFrame) else _G.GameMenuFrame:Hide() end
+end
+
+function CM.OnEscape()
+  local closed = false
+  for _, f in ipairs(escapeFrames) do
+    if f:IsShown() then f:Hide(); closed = true end
+  end
+  -- The menu just opened: Blizzard had nothing to close.
+  local alone = MenuShown() and not closed
+  if alone then
+    for _, f in ipairs(lastFrames) do
+      if f:IsShown() then f:Hide(); closed = true end
+    end
+  end
+  if closed then HideMenu() end
 end
 
 local function HookEscape()
   if CM.escapeHooked or type(_G.ToggleGameMenu) ~= "function" then return end
   CM.escapeHooked = true
-  hooksecurefunc("ToggleGameMenu", function()
-    for _, f in ipairs(escapeFrames) do
-      if f:IsShown() then f:Hide() end
-    end
-  end)
+  hooksecurefunc("ToggleGameMenu", function() CM.Try("Escape", CM.OnEscape) end)
 end
 CM.RegisterEvent("Escape", "PLAYER_LOGIN", HookEscape)
 -- Blizzard's game menu code can load later on Forever.

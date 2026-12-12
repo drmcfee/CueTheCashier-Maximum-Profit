@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Public beta</b> · version 0.58.0 · GPL-3.0 · <code>/cmp</code>
+  <b>Public beta</b> · version 0.59.0 · GPL-3.0 · <code>/cmp</code>
 </p>
 
 ---
@@ -141,7 +141,8 @@ them yourself with a recipe any of your characters knows.
   missing. Shift-click: one more, right-click: one less. Reagents worth crafting yourself are added and
   made first; a craft you sell that another craft also needs gets one row for both ("1 to sell, 3 for
   Rough Dynamite"). With the auction house open, Ctrl+click an Auction House row to buy it even above
-  your max price (the buy box says by how much). The list is **the same on every character**: crafts your other characters make show
+  your max price (the buy box says by how much). Escape leaves the Task List open while any other window
+  is open, and closes it only when it is the last one. The list is **the same on every character**: crafts your other characters make show
   grayed in their profession's block with their stage (buy, pick up, mail, craft, mail back), their
   reagents are on every character's shopping lists, and **Mail: <has it> to <needs it>** parts say who
   mails what to whom (every mail to your own characters counts). Also a **Vendor flip** list at a
@@ -307,6 +308,7 @@ to hear whether it works for you, even if the answer is just "fine". Step-by-ste
 
 | Feature | Since | What to check |
 |---|---|---|
+| [Escape and the Task List](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#escape-and-the-task-list-0590) | 0.59.0 | Escape closes other windows first and the Task List last, without opening the game menu. |
 | [Buy above max, never craft, blocked crafts](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#buy-above-max-never-craft-blocked-crafts-0580) | 0.58.0 | Ctrl+click to buy above your max price, Most to craft at once 0, blocking crafts, sell-and-use crafts on one row, mails with exact counts. |
 | [Task List blocks, shared lists](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#task-list-blocks-in-between-reagents-mail-filling-0570) | 0.57.0 | "Tailoring: Name1, Name2" blocks, the same shopping list on every character, "Mail: <has it> to <needs it>" parts, Clear on all characters. |
 | [Shared craft tasks](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#shared-task-list-for-crafts-on-other-characters-0560) | 0.56.0 | One task per craft on another character, moving through buy, mail, craft and mail back; several mails for one task. |

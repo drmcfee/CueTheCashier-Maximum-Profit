@@ -43,7 +43,8 @@ local function Name(id) return ns.Costs.ItemName(id) end
 
 local function Build()
   local f = ns.ListWindow.New("CueTheCashierTaskListFrame", "Task List", 360, 420, 56)
-  CM.CloseOnEscape(f) -- one Escape closes it with Blizzard's windows (Core.lua)
+  -- 0.59.0: Escape closes it only when no other window is open (Core.lua).
+  CM.CloseOnEscape(f, true)
   -- Opens where you last dragged it (0.42.0).
   f:LoadPosition(ns.db.settings, "shopPos")
   f.OnMoved = function(self) self:SavePosition(ns.db.settings, "shopPos") end
