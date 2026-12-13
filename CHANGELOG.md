@@ -3,6 +3,25 @@
 All notable changes to CueTheCashier: Maximum Profit. Newest first.
 Versions below 1.0 are beta: saved data is kept between versions, but settings and commands can still change.
 
+## 0.60.0
+
+- **Farm List.** A second list for items you'd rather farm than buy, with a goal each: "Light Leather
+  12 / 40" counts what all your characters have, and turns green when you reach it. Open it from the
+  Control Center (Farming) or with `/cmp farm`. Add an item with Shift+click on a shopping row of the
+  Task List (the goal is what you have plus what the list needs), or `/cmp farm add <item> [goal]`.
+  Shift-click a row: goal +5, right-click: -5, Ctrl+right-click: take it off. The list is the same on
+  every character. **Clear** empties it (what isn't done goes back to the Task List, to buy); **Clear
+  done** removes only the finished items.
+- A crafted item put on the Farm List adds what it is made of instead (Copper Bar adds the Copper Ore
+  needed; Bronze Bar adds Copper Ore and Tin Ore; reagents a vendor sells are left out). The Task List
+  then crafts the item from what you farm instead of buying it.
+- An item on the Farm List isn't bought by the Task List: it shows under "Farming" there in gray.
+  Ctrl-click that row to buy it after all.
+- **Where to farm:** the Farm List's tips list the zones and creatures (with their level) or the
+  gathering your characters got each item from, most first. CueTheCashier notes this for trade goods
+  you loot or gather. Common materials also have a rough starting tip, like "Light Leather: skinning
+  beasts, level 1 to 15"; your own finds show above it.
+
 ## 0.59.0
 
 - **Escape keeps the Task List open while other windows are open.** Escape first closes everything

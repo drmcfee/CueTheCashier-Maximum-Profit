@@ -159,6 +159,7 @@ function Module:OnEnable()
   end)
 
   self:RegisterCommand("guides", function() ns.Guides.Toggle() end, "/cmp guides")
+  ns.FarmList.Register(self)
   self:RegisterCommand("prof", function(_, rest) ns.Command(rest) end, "/cmp prof [tasks [auto]|queue|advert [profession]|restock|top|max %|buy|group|vendors|block|unblock <item>|move x y|button x y]")
   ns.AddSettings()
   ns.InventoryTab.Register()

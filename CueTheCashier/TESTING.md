@@ -4,8 +4,26 @@ One list per module. Run a module's list when it is new or changed, tick each li
 anything odd together with the debug log: `/cmp debug` first, then `/cmp log`, Pause, Select All,
 Ctrl+C. Chat can't be copied, the log can.
 
-Before every list: install all seven folders, log in, `/cmp status` shows version 0.59.0 and every
+Before every list: install all seven folders, log in, `/cmp status` shows version 0.60.0 and every
 module, and there is no Lua error box.
+
+## Farm List (0.60.0)
+
+1. Control Center: a "Farming" section with a Farm List button; `/cmp farm` opens and closes the list.
+2. Task List with an Auction House row (Light Leather): Shift+click it. Chat says it is on the Farm List;
+   the row moves to a gray "Farming" part ("farming, 3 of 20"), and the auction house no longer buys it.
+   Ctrl-click the farming row: it comes back as an Auction House row.
+3. Farm List: "Light Leather 3 / 20"; Shift-click raises the goal by 5, right-click lowers it,
+   Ctrl+right-click takes it off. Reach the goal: green "done"; Clear done removes it.
+4. Skin a few beasts, gather an herb, loot cloth: the item's tip on the Farm List names the zone and the
+   creature (with level) or "Mining" / "Herb Gathering", with how many were seen.
+5. An item with no finds yet: a rough tip for common materials (Light Leather: skinning beasts, level 1
+   to 15), otherwise "no data yet".
+6. `/cmp farm add Linen Cloth 40`, `/cmp farm remove Linen Cloth`.
+6b. Shift+click a Copper Bar row: Copper Ore goes on the Farm List (as many as the bars need), not the
+   bars; on a miner the Task List shows "Craft first: Copper Bar" instead of buying bars.
+6c. Clear: the Farm List empties, chat says how many go back; those items are Auction House rows again.
+7. Log in on another character: the same Farm List.
 
 ## Escape and the Task List (0.59.0)
 

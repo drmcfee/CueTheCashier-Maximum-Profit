@@ -1616,6 +1616,132 @@ lua.execute("""
 print("0.59 escape:", lua.eval("_GESC"))
 check(lua, "0.59 escape")
 lua.execute("""
+  local ns = _MOCK.addons.CueTheCashier_Crafting.ns
+  local API = CueTheCashier.API
+  local out = {}
+  local me = ns.Char()
+  local savedQueue = me.queue
+  local rid
+  for id in pairs(me.known) do local r = ns.db.recipes[id]; if r and r.out and #r.reagents > 0 then rid = id break end end
+  local r = ns.db.recipes[rid]
+  local x = r.reagents[1].id
+  local real, realWhere = API.GetPrice, ns.Inventory.Where
+  API.GetPrice = function(id, key) if key == 'auction.market' then return id == r.out and 1000000 or 100 end end
+  local have = 3
+  ns.Inventory.Where = function(id) local n = id == x and have or 0 return { total = n, bags = n, mail = 0, bank = 0, alts = {} } end
+  ns.Costs.Changed()
+  me.queue = { [rid] = 10 }
+  local function Row(id, list)
+    for _, e in ipairs(list) do if e.id == id then return e end end
+  end
+  local s1 = ns.CraftList.Summary()
+  local e1 = Row(x, s1.reagents)
+  out[#out+1] = 'before: buy ' .. tostring(e1 and e1.buy)
+  -- Shift+click the AH row in the Task List
+  ns.TaskList.Show()
+  local realShift = IsShiftKeyDown
+  IsShiftKeyDown = function() return true end
+  local hit
+  for _, row in ipairs(CueTheCashierTaskListFrame.rows) do
+    local l = row:IsShown() and row.line
+    if l and l.itemID == x and l.onClick and l.left and l.left:find('x ') and not hit then hit = l end
+  end
+  if hit then hit.onClick('LeftButton') end
+  IsShiftKeyDown = realShift
+  local f = ns.FarmList.Get(x)
+  out[#out+1] = 'shift-click: on farm list ' .. tostring(f ~= nil) .. ', goal ' .. tostring(f and f.goal) .. ' (have 3 + buy ' .. tostring(e1 and e1.buy) .. ')'
+  local s2 = ns.CraftList.Summary()
+  local e2 = Row(x, s2.reagents)
+  local sec = ns.TaskList.Sections(s2)
+  out[#out+1] = 'after: buy ' .. tostring(e2.buy) .. ', farm ' .. tostring(e2.farm) .. ', farming rows ' .. #sec.farm .. ', ah rows with it ' .. tostring(Row(x, sec.auction) ~= nil)
+  -- loot learning
+  GetNumLootItems = function() return 2 end
+  GetLootSlotLink = function(i) return i == 1 and ('|Hitem:' .. x .. ':|h[x]|h') or '|Hitem:99999:|h[y]|h' end
+  GetLootSlotInfo = function(i) return 'tex', 'x', 4 end
+  GetLootSourceInfo = function(i) return 'Creature-0-1-2-3-3100-00001', 4 end
+  UnitGUID = function(u) if u == 'target' then return 'Creature-0-1-2-3-3100-00001' end end
+  local realUN, realUL = UnitName, UnitLevel
+  UnitName = function(u) if u == 'target' then return 'Mountain Lion' end return realUN(u) end
+  UnitLevel = function(u) return 12 end
+  GetZoneText = function() return 'Some Hills' end
+  local realSpell = C_Spell
+  C_Spell = { GetSpellName = function(id) return id == 8613 and 'Skinning' or 'Other' end }
+  ns.FarmList.SpellCast(8613)
+  _MOCK.FireEvent('LOOT_READY')
+  UnitName, UnitLevel, C_Spell = realUN, realUL, realSpell
+  local p = ns.FarmList.Places(x)[1]
+  out[#out+1] = 'learned: ' .. tostring(p and (p.zone .. ' / ' .. p.what .. ' / ' .. p.n .. ' / ' .. tostring(p.lo))) .. ', other item kept ' .. tostring(ns.db.farmFinds[99999] ~= nil)
+  local wl = ns.FarmList.WhereLines(x)
+  out[#out+1] = 'where: ' .. (type(wl[1]) == 'table' and wl[1][1] .. ' = ' .. wl[1][2] or tostring(wl[1]))
+  -- unknown item text
+  local wl2 = ns.FarmList.WhereLines(424242)
+  out[#out+1] = 'unknown: ' .. tostring(wl2[#wl2]):sub(1, 40)
+  -- window, goal clicks, done
+  ns.FarmList.Show()
+  local lines = ns.FarmList.Lines()
+  out[#out+1] = 'farm window: ' .. tostring(lines[1].left)
+  IsShiftKeyDown = function() return true end
+  lines[1].onClick('LeftButton')
+  IsShiftKeyDown = realShift
+  out[#out+1] = 'goal +5: ' .. ns.FarmList.Get(x).goal
+  have = 100
+  ns.FarmList.Refresh()
+  lines = ns.FarmList.Lines()
+  out[#out+1] = 'done row: ' .. tostring(lines[1].right):gsub('|c%x%x%x%x%x%x%x%x', ''):gsub('|r', '')
+  -- command add by name, and remove via ctrl+right-click
+  ns.FarmList.Command('add ' .. ns.Costs.ItemName(x) .. ' 70')
+  out[#out+1] = 'cmd add: goal ' .. tostring(ns.FarmList.Get(x) and ns.FarmList.Get(x).goal)
+  local realCtrl = IsControlKeyDown
+  IsControlKeyDown = function() return true end
+  for _, l in ipairs(ns.FarmList.Lines()) do if l.itemID == x then l.onClick('RightButton') end end
+  IsControlKeyDown = realCtrl
+  out[#out+1] = 'removed ' .. tostring(not ns.FarmList.Has(x))
+  -- a crafted item is farmed as what it is made of
+  ns.db.farm = {}
+  have = 0
+  local realVB = API.GetVendorBuyPrice
+  API.GetVendorBuyPrice = function() return nil end
+  local A, B, X2
+  for id in pairs(me.known) do
+    local ra = ns.db.recipes[id]
+    for _, g in ipairs(ra and ra.reagents or {}) do
+      for _, b in ipairs(ns.Recipes.ForOutput(g.id, false)) do
+        if me.known[b] and b ~= id then A, B, X2 = id, b, g.id end
+      end
+      if A then break end
+    end
+    if A then break end
+  end
+  if B then
+    ns.FarmList.Add(X2, 6)
+    local parts = {}
+    for id, e in pairs(ns.db.farm) do parts[#parts+1] = ns.Costs.ItemName(id) .. '=' .. e.goal end
+    table.sort(parts)
+    out[#out+1] = 'crafted ' .. ns.Costs.ItemName(X2) .. ' -> ' .. table.concat(parts, ', ') .. ', itself listed ' .. tostring(ns.FarmList.Has(X2))
+    -- the Task List then crafts it first instead of buying it
+    me.queue = { [A] = 1 }
+    local s3 = ns.CraftList.Summary()
+    local first = false
+    for _, c in ipairs(s3.crafts) do if c.id == B then first = true end end
+    local farmRows = #ns.TaskList.Sections(s3).farm
+    out[#out+1] = 'task list crafts it ' .. tostring(first) .. ', farming rows ' .. farmRows
+  end
+  -- Clear: everything off, not-done items are bought again
+  ns.FarmList.Clear()
+  local s4 = ns.CraftList.Summary()
+  out[#out+1] = 'clear: list empty ' .. tostring(next(ns.db.farm) == nil) .. ', farming rows ' .. #ns.TaskList.Sections(s4).farm
+  API.GetVendorBuyPrice = realVB
+  CueTheCashierFarmListFrame:Hide()
+  CueTheCashierTaskListFrame:Hide()
+  API.GetPrice, ns.Inventory.Where = real, realWhere
+  me.queue = savedQueue
+  ns.db.farm, ns.db.farmFinds = nil, nil
+  ns.Costs.Changed()
+  _GFARM = table.concat(out, ' | ')
+""")
+print("0.60 farm list:", lua.eval("_GFARM"))
+check(lua, "0.60 farm list")
+lua.execute("""
   local H = CueTheCashier.Holdings
   local API = CueTheCashier.API
   local out = {}

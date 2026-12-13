@@ -356,7 +356,10 @@ function L.Summary()
     local changed = false
     for itemID, e in pairs(need) do
       local short = e.need - e.have - e.crafted
-      if e.how == "craft" and short > 0 then
+      -- 0.60.0: what you farm the reagents for (Copper Ore on the Farm
+      -- List for Copper Bar) is crafted, not bought.
+      local farmed = e.how ~= "craft" and short > 0 and ns.FarmList and ns.FarmList.MadeFromFarm(itemID)
+      if (e.how == "craft" or farmed) and short > 0 then
         -- 0.58.0: only a recipe this character knows. A reagent only
         -- another character can make is bought here instead (a tester's
         -- Cooking: every character showed as its crafter).
@@ -444,6 +447,8 @@ function L.Summary()
   local reagents = {}
   for _, e in pairs(need) do
     Allocate(e)
+    -- 0.60.0: on the Farm List: farmed, not bought.
+    if e.buy > 0 and ns.FarmList and ns.FarmList.Has(e.id) then e.farm, e.buy = e.buy, 0 end
     e.cost = e.each and e.each * e.buy
     totalCost = totalCost + (e.cost or 0)
     reagents[#reagents + 1] = e

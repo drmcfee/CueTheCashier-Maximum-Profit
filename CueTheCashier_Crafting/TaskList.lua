@@ -174,9 +174,10 @@ end
 
 -- What each place has to do. sections = { auction, vendor, noPrice, mail, bank, alts }
 function SL.Sections(summary)
-  local out = { auction = {}, vendor = {}, noPrice = {}, mail = {}, bank = {}, alts = {}, costAH = 0, costVendor = 0 }
+  local out = { auction = {}, vendor = {}, noPrice = {}, mail = {}, bank = {}, alts = {}, farm = {}, costAH = 0, costVendor = 0 }
   for _, e in ipairs(summary.reagents) do
     local a = e.alloc
+    if (e.farm or 0) > 0 then table.insert(out.farm, e) end
     if e.buy > 0 then
       if not e.each or not e.how or e.how == "craft" then
         table.insert(out.noPrice, e)
@@ -199,6 +200,16 @@ function SL.Sections(summary)
 end
 
 local RED, GREEN = "|cffff4040", "|cff40ff40"
+
+-- 0.60.0: Shift+left-click on a shopping row puts the item on the Farm
+-- List, with a goal of what you have plus what the list still needs.
+local FARM_TIP = "Shift-click: farm it instead (puts it on the Farm List)."
+local function FarmClick(e, button)
+  if button == "LeftButton" and IsShiftKeyDown and IsShiftKeyDown() and ns.FarmList then
+    ns.FarmList.Add(e.id, (ns.Inventory.Where(e.id).total or 0) + math.max(e.buy or 0, 0))
+    return true
+  end
+end
 
 -- Crafts in the order to make them (0.47.0): one block per
 -- profession, so working top to bottom opens each profession window once.
@@ -573,10 +584,12 @@ local function Lines(sec, crafts)
       end
       tip[#tip + 1] = "Click with the auction house open: the Shopping tab looks it up and asks to buy it."
       tip[#tip + 1] = "Ctrl-click: buy it even above your max price (the buy box says by how much)."
+      tip[#tip + 1] = FARM_TIP
       lines[#lines + 1] = { left = ("%d x %s%s"):format(e.buy, Name(e.id), cheaper and (GRAY .. " (vendor item, AH cheaper)|r") or ""),
         right = Money(e.cost), itemID = e.id,
         tip = tip,
         onClick = function(button)
+          if FarmClick(e, button) then return end
           if button == "LeftButton" then ns.CraftList.BuyReagent(e, IsControlKeyDown and IsControlKeyDown()) end
         end }
     end
@@ -588,8 +601,9 @@ local function Lines(sec, crafts)
       lines[#lines + 1] = { left = ("%d x %s"):format(e.buy, Name(e.id)), right = Money(e.cost), itemID = e.id,
         tip = { { "To buy", e.buy }, { "Price each", Money(e.each) },
           { "Nearest vendor", where or "none seen yet" },
-          "Click: map pin on the nearest vendor that sells it. At that merchant, click buys it. Right-click: always the map pin." },
+          "Click: map pin on the nearest vendor that sells it. At that merchant, click buys it. Right-click: always the map pin.", FARM_TIP },
         onClick = function(button)
+          if FarmClick(e, button) then return end
           if button == "LeftButton" and MerchantFrame and MerchantFrame:IsShown() then
             ns.CraftList.BuyReagent(e)
           else
@@ -602,7 +616,26 @@ local function Lines(sec, crafts)
     Header("No price yet")
     for _, e in ipairs(sec.noPrice) do
       lines[#lines + 1] = { left = ("%d x %s"):format(e.buy, Name(e.id)), itemID = e.id,
-        tip = { "Not on the auction house in your last scan and not sold by a vendor CueTheCashier knows." } }
+        tip = { "Not on the auction house in your last scan and not sold by a vendor CueTheCashier knows.", FARM_TIP },
+        onClick = function(button) FarmClick(e, button) end }
+    end
+  end
+  -- 0.60.0: on the Farm List: farmed, not bought.
+  if #sec.farm > 0 then
+    Header("Farming")
+    for _, e in ipairs(sec.farm) do
+      local f = ns.FarmList.Get(e.id) or {}
+      local have = ns.Inventory.Where(e.id).total or 0
+      local tip = { { "Still needed here", e.farm }, { "Farm List", ("%d of %d"):format(have, f.goal or 0) } }
+      for _, l in ipairs(ns.FarmList.WhereLines(e.id)) do tip[#tip + 1] = l end
+      tip[#tip + 1] = "Click: open the Farm List. Ctrl-click: buy it after all (takes it off the Farm List)."
+      local id = e.id
+      lines[#lines + 1] = { left = ("%s%d x %s|r"):format(GRAY, e.farm, Name(id)),
+        right = GRAY .. ("farming, %d of %d|r"):format(have, f.goal or 0), itemID = id, tip = tip,
+        onClick = function(button)
+          if button ~= "LeftButton" then return end
+          if IsControlKeyDown and IsControlKeyDown() then ns.FarmList.Remove(id) else ns.FarmList.Show() end
+        end }
     end
   end
   if #sec.mail > 0 then
