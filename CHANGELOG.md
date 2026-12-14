@@ -3,6 +3,18 @@
 All notable changes to CueTheCashier: Maximum Profit. Newest first.
 Versions below 1.0 are beta: saved data is kept between versions, but settings and commands can still change.
 
+## 0.61.0
+
+- Farm List: **Clear all** empties the whole list (also from the Control Center's Farming row, the top
+  row of the Task List's Farming part, or `/cmp farm clear`). What isn't done goes back to the Task
+  List, to buy. The button for finished items is now called **Remove done**, so the two aren't mixed up.
+- Fix: clicking a "Mail: <you> to <crafter>" row did nothing when the reagents were still in your
+  mailbox (what you buy on the auction house arrives there). At a mailbox the click now takes what is
+  needed out of the inbox first, opens the Send Mail tab and fills the mail. With full bags it says so;
+  when nothing could go in, chat says why.
+- Fix: Mail rows also did nothing (no name, subject or items) for crafts the other character had
+  queued on its own. Those now count as mail work too.
+
 ## 0.60.0
 
 - **Farm List.** A second list for items you'd rather farm than buy, with a goal each: "Light Leather

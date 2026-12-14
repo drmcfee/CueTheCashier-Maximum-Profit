@@ -4,8 +4,21 @@ One list per module. Run a module's list when it is new or changed, tick each li
 anything odd together with the debug log: `/cmp debug` first, then `/cmp log`, Pause, Select All,
 Ctrl+C. Chat can't be copied, the log can.
 
-Before every list: install all seven folders, log in, `/cmp status` shows version 0.60.0 and every
+Before every list: install all seven folders, log in, `/cmp status` shows version 0.61.0 and every
 module, and there is no Lua error box.
+
+## Farm List clear (0.61.0)
+
+1. Farm List window: Clear all empties it; chat says how many went back to the Task List. Remove done
+   takes off only the green rows.
+2. Control Center > Farming: Clear all does the same (gray when the list is empty).
+3. Task List > Farming: the top row "Clear the Farm List" does the same; the items come back as rows to buy.
+4. `/cmp farm clear`.
+5. Buy reagents for another character's craft on the auction house, go to a mailbox (Inbox tab open),
+   click a row under "Mail: <you> to <crafter>": chat says it takes attachments first, the items move to
+   your bags, the Send Mail tab opens and the mail is filled. With full bags: a warning, nothing taken.
+6. Queue a craft on the crafter itself (not through a task), log in on the buyer, open the Send Mail
+   tab, click the Mail row: name, subject and reagents are filled in.
 
 ## Farm List (0.60.0)
 

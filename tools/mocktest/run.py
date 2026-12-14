@@ -1742,6 +1742,86 @@ lua.execute("""
 print("0.60 farm list:", lua.eval("_GFARM"))
 check(lua, "0.60 farm list")
 lua.execute("""
+  local ns = _MOCK.addons.CueTheCashier_Crafting.ns
+  local out = {}
+  local me, myKey = ns.Char()
+  local server = CueTheCashier.API.GetServerKey()
+  local altKey = 'Smithy - ' .. server
+  local rid
+  for id in pairs(me.known) do local r = ns.db.recipes[id]; if r and r.out and #r.reagents > 0 then rid = id break end end
+  local r = ns.db.recipes[rid]
+  ns.db.chars[altKey] = { profs = {}, known = { [rid] = true }, inv = { bags = {}, bank = {}, mail = {} } }
+  ns.db.tasks = nil
+  local t = ns.AltCraft.Add({ recipe = rid, count = 1, crafter = altKey })
+  local id1, n1 = next(t.mail)
+  -- bags empty, the reagent waits in the inbox (bought on the AH)
+  local slots = { false, false, false }
+  local inbox = { { { id = id1, n = n1 } } }
+  MailFrame = MailFrame or _MOCK.NewWidget('Frame', 'MailFrame'); MailFrame:Show()
+  SendMailFrame = SendMailFrame or _MOCK.NewWidget('Frame', 'SendMailFrame'); SendMailFrame:Hide()
+  SendMailNameEditBox = SendMailNameEditBox or _MOCK.NewWidget('EditBox', 'SendMailNameEditBox')
+  local tabClicked = false
+  MailFrameTab2 = { Click = function() tabClicked = true; SendMailFrame:Show() end }
+  GetInboxNumItems = function() return #inbox end
+  GetInboxHeaderInfo = function(i) return nil, nil, nil, nil, 0, 0 end
+  GetInboxItem = function(i, a) local x = inbox[i] and inbox[i][a]; if x then return 'x', x.id, 'tex', x.n end end
+  TakeInboxItem = function(i, a)
+    local x = table.remove(inbox[i], a)
+    if #inbox[i] == 0 then table.remove(inbox, i) end
+    for k = 1, #slots do if not slots[k] then slots[k] = { itemID = x.id, stackCount = x.n }; break end end
+  end
+  local realC, realCount = C_Container, CueTheCashier.ItemCount
+  C_Container = { GetContainerNumSlots = function(b) return b == 0 and #slots or 0 end,
+    GetContainerItemInfo = function(b, k) return b == 0 and slots[k] or nil end,
+    PickupContainerItem = function(b, k) _CURX = slots[k] end,
+    SplitContainerItem = function() end }
+  CueTheCashier.ItemCount = function(id) local n = 0 for _, x in ipairs(slots) do if x and x.itemID == id then n = n + x.stackCount end end return n end
+  CueTheCashier.MailTo.FullName = function(n) return n .. ' Lastname' end
+  local att = {}
+  ClickSendMailItemButton = function(i) att[#att+1] = _CURX end
+  ClearSendMail = function() att = {} end
+  GetSendMailItem = function(i) local a = att[i]; if a then return 'x', a.itemID, 0, a.stackCount end end
+  -- click the row in the Task List, like a player
+  ns.TaskList.Show(); ns.TaskList.Refresh()
+  local clicked, inMail = false, false
+  for _, row in ipairs(CueTheCashierTaskListFrame.rows) do
+    local l = row:IsShown() and row.line
+    if l and l.header then inMail = l.header:find('^Mail:') ~= nil end
+    if l and inMail and l.itemID == id1 and l.onClick and not clicked then clicked = true; row.__scripts.OnClick(row, 'LeftButton') end
+  end
+  out[#out+1] = 'row clicked ' .. tostring(clicked)
+  _MOCK.RunTimers(20)
+  local a1 = att[1]
+  out[#out+1] = ('inbox left %d, send tab %s, attached %s x%s (want %s x%s)'):format(#inbox, tostring(tabClicked), tostring(a1 and a1.itemID), tostring(a1 and a1.stackCount), tostring(id1), tostring(n1))
+  -- items already in the bags, Send Mail tab open: filled at once
+  att = {}
+  ns.AltCraft.MailClick('Smithy')
+  out[#out+1] = 'in bags, send tab open: attached at once ' .. #att
+  -- crafts the alt queued itself (no shared task): the click mails for those too
+  ns.db.tasks = nil
+  ns.db.chars[altKey].queue = { [rid] = 1 }
+  slots = { { itemID = id1, stackCount = n1 }, false, false }
+  att = {}
+  ns.AltCraft.MailClick('Smithy')
+  out[#out+1] = 'own queue of the alt: attached ' .. #att
+  ns.db.chars[altKey].queue = nil
+  t = ns.AltCraft.Add({ recipe = rid, count = 1, crafter = altKey })
+  -- full bags: warning, nothing taken
+  slots = { { itemID = 1, stackCount = 1 } }
+  inbox = { { { id = id1, n = n1 } } }
+  att = {}
+  ns.AltCraft.MailClick('Smithy')
+  _MOCK.RunTimers(20)
+  out[#out+1] = 'full bags: inbox kept ' .. #inbox .. ', attached ' .. #att
+  C_Container, CueTheCashier.ItemCount = realC, realCount
+  MailFrame:Hide(); SendMailFrame:Hide()
+  ns.db.tasks = nil
+  ns.db.chars[altKey] = nil
+  _GMB = table.concat(out, ' | ')
+""")
+print("0.61 mail from mailbox:", lua.eval("_GMB"))
+check(lua, "0.61 mail from mailbox")
+lua.execute("""
   local H = CueTheCashier.Holdings
   local API = CueTheCashier.API
   local out = {}

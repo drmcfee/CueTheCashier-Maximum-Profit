@@ -71,7 +71,9 @@ end
 -- Runs fn; an error goes to the debug log instead of stopping CueTheCashier.
 function ns.Safe(label, fn, ...)
   local ok, err = pcall(fn, ...)
-  if not ok then CM.Debug(label .. " ERROR: " .. tostring(err)) end
+  -- 0.61.0: always in the log (/cmp log), not only with debug on, so a
+  -- click that seems to do nothing leaves a trace.
+  if not ok then CM.Log(label .. " ERROR: " .. tostring(err)) end
 end
 
 -- Runs fn a moment later, once, however often it is asked for meanwhile.

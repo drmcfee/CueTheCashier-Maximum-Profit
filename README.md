@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Public beta</b> · version 0.60.0 · GPL-3.0 · <code>/cmp</code>
+  <b>Public beta</b> · version 0.61.0 · GPL-3.0 · <code>/cmp</code>
 </p>
 
 ---
@@ -167,7 +167,8 @@ them yourself with a recipe any of your characters knows.
   List to add it; a crafted item adds what it is made of (Copper Bar adds Copper Ore). The Task List
   doesn't buy what is on the Farm List and crafts things from what you farm. Hover a row for where to
   farm it: the zones and creatures (with level) your characters got it from, plus a rough tip for common
-  materials. **Clear** sends unfinished items back to the Task List to buy.
+  materials. **Clear all** (also in the Control Center or `/cmp farm clear`) sends unfinished items back
+  to the Task List to buy; **Remove done** takes off only the finished ones.
 - **Never craft something**: Ctrl+right-click a craft in the Task List or the What to craft guide (or
   `/cmp prof block <item>`) to block it on all your characters; Control Center > Blocked crafts undoes
   it. A Crafting operation with **Most to craft at once** 0 does the same for its groups. What to craft
@@ -290,6 +291,7 @@ you through it and lists every field; `CueTheCashier/SkinDark.lua` is a full exa
 | `/cmp prof max [percent]` | Highest price to pay for reagents, as % of planned (default 120) |
 | `/cmp prof buy` | Buy missing reagents at the open merchant |
 | `/cmp farm [add <item> [goal]]` | Open the Farm List, or add an item to it |
+| `/cmp farm clear` | Empty the Farm List; what isn't done goes back to the Task List |
 | `/cmp prof block <item>` / `unblock <item>` | Never suggest or queue a craft / undo it (`unblock` alone lists them) |
 | `/cmp vendors` (or `/cmp prof vendors`) | Vendors you have visited |
 | `/cmp macro [wheel or next]` | Make the one-key macro, or see its next step |
@@ -315,6 +317,7 @@ to hear whether it works for you, even if the answer is just "fine". Step-by-ste
 
 | Feature | Since | What to check |
 |---|---|---|
+| [Farm List clear, mail from the mailbox](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#farm-list-clear-0610) | 0.61.0 | Clear all in four places, Mail rows taking bought items out of the inbox and filling the mail. |
 | [Farm List](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#farm-list-0600) | 0.60.0 | The Farm List: adding from the Task List, crafted items as their reagents, goals, where to farm, Clear. |
 | [Escape and the Task List](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#escape-and-the-task-list-0590) | 0.59.0 | Escape closes other windows first and the Task List last, without opening the game menu. |
 | [Buy above max, never craft, blocked crafts](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#buy-above-max-never-craft-blocked-crafts-0580) | 0.58.0 | Ctrl+click to buy above your max price, Most to craft at once 0, blocking crafts, sell-and-use crafts on one row, mails with exact counts. |

@@ -623,6 +623,9 @@ local function Lines(sec, crafts)
   -- 0.60.0: on the Farm List: farmed, not bought.
   if #sec.farm > 0 then
     Header("Farming")
+    lines[#lines + 1] = { left = GRAY .. "Clear the Farm List (buy these instead)|r", right = GRAY .. "clear|r",
+      tip = { "Empties the whole Farm List. What isn't done comes back here as rows to buy." },
+      onClick = function(button) if button == "LeftButton" then ns.FarmList.Clear() end end }
     for _, e in ipairs(sec.farm) do
       local f = ns.FarmList.Get(e.id) or {}
       local have = ns.Inventory.Where(e.id).total or 0

@@ -619,7 +619,11 @@ end
 -- { [name] = { items = { { id, count }, ... }, sent, toMail } }.
 function A.MailWork()
   local me, out = MyKey(), {}
-  for _, t in ipairs(A.Tasks()) do
+  -- 0.61.0 (a tester's click did nothing): also crafts the other
+  -- character queued itself, like the "Mail: <you> to <them>" rows show.
+  local all = A.Tasks()
+  for _, q in ipairs(A.QueueTasks()) do all[#all + 1] = q end
+  for _, t in ipairs(all) do
     if t.crafter ~= me then
       local a = out[t.crafterName] or { items = {}, byID = {}, sent = 0, toMail = 0 }
       out[t.crafterName] = a
@@ -680,7 +684,10 @@ end
 -- "Mail to <crafter>": what your bags have of its reagents.
 function A.MailTo(who)
   local a = A.MailWork()[who]
-  if not a then return end
+  if not a then
+    CM.Print(("Nothing to mail to %s right now."):format(tostring(who)))
+    return
+  end
   local items = {}
   for _, it in ipairs(a.items) do
     local have = CM.ItemCount and CM.ItemCount(it.id, false) or 0
@@ -688,14 +695,114 @@ function A.MailTo(who)
     if n > 0 then items[#items + 1] = { id = it.id, count = n } end
   end
   if #items == 0 then
-    CM.Print(("None of %s's reagents are in your bags yet."):format(who))
+    CM.Print(("None of %s's reagents are in your bags yet (bought ones wait in your mailbox until you take them)."):format(who))
     return
   end
   Fill(who, items, function(n)
     if n > 0 then
       CM.Print(("Mail to %s filled with %d stacks. Press Send. More mails are fine: the task counts all of them."):format(who, n))
+    else
+      CM.Print(("|cffff8040Nothing went into the mail to %s.|r The log (/cmp log) says what was tried."):format(who))
     end
   end)
+end
+
+-- ------------------------------------------------------------------
+-- 0.61.0 (a tester bought reagents on a bank character, then clicked
+-- "Mail: <bank> to <crafter>" and nothing happened): what you buy on the
+-- auction house waits in your mailbox, and mails are filled from your
+-- bags. A click at the mailbox now first takes what is needed out of the
+-- inbox (one attachment at a time, like the game wants), then opens the
+-- Send Mail tab and fills the mail.
+-- ------------------------------------------------------------------
+local function InboxHas(itemID)
+  local list = {}
+  if not (GetInboxNumItems and GetInboxItem) then return list end
+  for i = 1, GetInboxNumItems() do
+    local cod = GetInboxHeaderInfo and select(6, GetInboxHeaderInfo(i)) or 0
+    if (cod or 0) == 0 then
+      for a = 1, (ATTACHMENTS_MAX_RECEIVE or 16) do
+        local _, id, _, count = GetInboxItem(i, a)
+        if id == itemID then list[#list + 1] = { i = i, a = a, n = count or 1 } end
+      end
+    end
+  end
+  return list
+end
+A.InboxHas = InboxHas
+
+-- items = { { id, count }, ... } wanted in the bags. Returns how many
+-- attachments it takes; when more than 0, done() is called once they are
+-- in the bags (or after a few seconds).
+function A.TakeForMail(items, done)
+  local takes, missing = {}, 0
+  for _, it in ipairs(items) do
+    local short = it.count - (CM.ItemCount and CM.ItemCount(it.id, false) or 0)
+    if short > 0 then
+      for _, m in ipairs(InboxHas(it.id)) do
+        if short <= 0 then break end
+        takes[#takes + 1] = { id = it.id, n = m.n }
+        short = short - m.n
+      end
+    end
+  end
+  if #takes == 0 then return 0 end
+  if #FreeSlots() < 1 then
+    CM.Print("|cffff4040Bags are full:|r can't take the reagents out of the mailbox. Free a bag slot and click again.")
+    if UIErrorsFrame and UIErrorsFrame.AddMessage then
+      UIErrorsFrame:AddMessage("CueTheCashier: bags are full, can't take mail.", 1, 0.25, 0.25)
+    end
+    return 0
+  end
+  CM.Print(("Taking %d mail attachments out of the mailbox first..."):format(#takes))
+  local k, tries = 0, 0
+  local function Next()
+    k, tries = k + 1, 0
+    local x = takes[k]
+    if not x or not (MailFrame and MailFrame:IsShown()) then
+      C_Timer.After(0.5, function() ns.Safe("Mail fill", done) end)
+      return
+    end
+    -- The inbox moves up when a mail empties: look the item up again.
+    local m = InboxHas(x.id)[1]
+    if m and #FreeSlots() > 0 then TakeInboxItem(m.i, m.a) end
+    C_Timer.After(0.7, function() ns.Safe("Mail take", Next) end)
+  end
+  Next()
+  return #takes
+end
+
+-- The click on a "Mail: <you> to <them>" row.
+function A.MailClick(to, back)
+  ns.Safe("Mail click", A.DoMailClick, to, back)
+end
+
+function A.DoMailClick(to, back)
+  local sendOpen = SendMailFrame and SendMailFrame:IsShown()
+  CM.Log(("Mail click: %s to %s (mailbox %s, send tab %s)."):format(back and "made items" or "reagents", tostring(to),
+    tostring(MailFrame and MailFrame:IsShown() or false), tostring(sendOpen or false)))
+  if not (MailFrame and MailFrame:IsShown()) and not sendOpen then
+    CM.Print("Open a mailbox first.")
+    return
+  end
+  local items = {}
+  if back then
+    for _, it in ipairs(A.BackWork()[to] or {}) do items[#items + 1] = { id = it.id, count = it.count } end
+  else
+    local a = A.MailWork()[to]
+    for _, it in ipairs(a and a.items or {}) do items[#items + 1] = { id = it.id, count = it.count } end
+  end
+  local function FillNow() if back then A.MailBack(to) else A.MailTo(to) end end
+  local function AfterTake()
+    if not (SendMailFrame and SendMailFrame:IsShown()) and MailFrameTab2 and MailFrameTab2.Click then
+      MailFrameTab2:Click()
+      C_Timer.After(0.3, function() ns.Safe("Mail fill", FillNow) end)
+    else
+      ns.Safe("Mail fill", FillNow)
+    end
+  end
+  -- Nothing to take: fill right away (on the Send Mail tab), as before.
+  if A.TakeForMail(items, AfterTake) == 0 then AfterTake() end
 end
 
 -- "Mail back to <owner>": the made items in your bags.
@@ -925,7 +1032,6 @@ function A.Lines(lines, Header, _, Name)
     if a.from ~= b.from then return a.from < b.from end
     return a.to < b.to
   end)
-  local atMailbox = SendMailFrame and SendMailFrame:IsShown()
   for _, g in ipairs(order) do
     table.sort(g.items, function(x, y) return x.id < y.id end)
     local right = toMail[g.to] and toMail[g.to] > 0 and ("%d of %d sent"):format(sent[g.to] or 0, toMail[g.to]) or nil
@@ -939,13 +1045,10 @@ function A.Lines(lines, Header, _, Name)
           ("Every mail to %s counts, also ones you fill in yourself."):format(g.to) }
         if (it.where.mail or 0) > 0 then note = "in the mailbox"
         elseif (it.where.bank or 0) > 0 then note = "in the bank" end
-        if note then tip[#tip + 1] = ("Take it out of the %s first."):format(note == "in the bank" and "bank" or "mailbox") end
+        if note == "in the bank" then tip[#tip + 1] = "Take it out of the bank first."
+        elseif note then tip[#tip + 1] = "A click takes it out of the mailbox first." end
         local to = g.to
-        click = function()
-          if not atMailbox and not (SendMailFrame and SendMailFrame:IsShown()) then
-            CM.Print("Open the Send Mail tab of a mailbox first.")
-          elseif back then A.MailBack(to) else A.MailTo(to) end
-        end
+        click = function() A.MailClick(to, back) end
       else
         tip = { ("On %s. Log in on %s and mail it to %s."):format(g.from, g.from, g.to) }
       end

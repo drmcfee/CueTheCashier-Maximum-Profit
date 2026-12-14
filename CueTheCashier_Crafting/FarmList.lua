@@ -140,10 +140,9 @@ function F.Clear()
     if not r.done then open = open + 1 end
   end
   wipe(List())
-  if n > 0 then
-    CM.Print(("Farm List cleared (%d items). %s"):format(n, open > 0
-      and ("%d not done yet are back on the Task List to buy."):format(open) or "All were done."))
-  end
+  CM.Print(n > 0 and ("Farm List cleared (%d items). %s"):format(n, open > 0
+    and ("%d not done yet are back on the Task List to buy."):format(open) or "All were done.")
+    or "Farm List: already empty.")
   Refresh()
 end
 
@@ -293,9 +292,10 @@ local function Build()
   CM.CloseOnEscape(f)
   f:LoadPosition(ns.db.settings, "farmPos")
   f.OnMoved = function(self) self:SavePosition(ns.db.settings, "farmPos") end
-  f:AddButton("Clear", 60, function() F.Clear() end,
-    "Empties the Farm List. What you haven't farmed yet goes back to the Task List, to buy.")
-  f:AddButton("Clear done", 90, function()
+  -- 0.61.0 (a tester mixed the two up): plain names.
+  f:AddButton("Clear all", 80, function() F.Clear() end,
+    "Empties the whole Farm List. What you haven't farmed yet goes back to the Task List, to buy.")
+  f:AddButton("Remove done", 100, function()
     for _, r in ipairs(F.Rows()) do if r.done then F.Remove(r.id, true) end end
     Refresh()
   end, "Takes the items you have enough of off the list.")
@@ -381,6 +381,7 @@ function F.Command(rest)
   rest = rest or ""
   local cmd, more = rest:match("^(%S*)%s*(.-)%s*$")
   cmd = (cmd or ""):lower()
+  if cmd == "clear" then F.Clear(); return end
   if cmd == "add" or cmd == "remove" then
     local goal = tonumber(more:match("%s(%d+)$") or "")
     local text = goal and more:gsub("%s%d+$", "") or more
@@ -401,14 +402,17 @@ function F.Register(module)
   CM.RegisterEvent("FarmList", "BAG_UPDATE_DELAYED", function()
     if window and window:IsShown() then ns.Debounce("Farm list", 1, F.Refresh) end
   end)
-  if module then module:RegisterCommand("farm", function(_, rest) F.Command(rest) end, "/cmp farm [add <item> [goal]|remove <item>]") end
+  if module then module:RegisterCommand("farm", function(_, rest) F.Command(rest) end, "/cmp farm [add <item> [goal]|remove <item>|clear]") end
   if not API.RegisterControlSection then return end
   API.RegisterControlSection("farm", { title = "Farming", order = 12, rows = function()
     local n, done = 0, 0
     for _, r in ipairs(F.Rows()) do n = n + 1; if r.done then done = done + 1 end end
     local text = n > 0 and ("Farm List: %d items (%d done)"):format(n, done) or "Farm List: empty"
     return { { text = text, tip = "Items you farm instead of buying, with a goal and where to find them.",
-      buttons = { { text = "Farm List", width = 90, tip = "Opens the Farm List (/cmp farm).", onClick = function() F.Show() end } } } }
+      buttons = { { text = "Farm List", width = 90, tip = "Opens the Farm List (/cmp farm).", onClick = function() F.Show() end },
+        { text = "Clear all", width = 80, enabled = n > 0,
+          tip = "Empties the whole Farm List (/cmp farm clear). What isn't done goes back to the Task List, to buy.",
+          onClick = function() F.Clear() end } } } }
   end })
 end
 
