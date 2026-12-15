@@ -41,6 +41,9 @@ local function Store()
   return s
 end
 
+-- 0.62.0: which character posted it (first name; the store is per server).
+local function Me() return (UnitName and UnitName("player")) or "?" end
+
 local function NameOf(id)
   local name = id and C_Item and C_Item.GetItemNameByID and C_Item.GetItemNameByID(id)
   return name or (id and ("item " .. id)) or "?"
@@ -52,7 +55,8 @@ function P.Add(itemID, qty, unit, duration)
   local id = s.nextId
   s.nextId = id + 1
   s.list[id] = { id = id, item = itemID, name = NameOf(itemID), qty = math.max(tonumber(qty) or 1, 1),
-    unit = tonumber(unit), t = time(), hours = P.HOURS[tonumber(duration) or 1] or 2, state = "open" }
+    unit = tonumber(unit), t = time(), hours = P.HOURS[tonumber(duration) or 1] or 2, state = "open",
+    char = Me() }
   CM.Debug(("Posted #%d: %d x %s at %s each."):format(id, s.list[id].qty, s.list[id].name, tostring(unit)))
   if CM.Holdings then CM.Holdings.Posting(itemID, s.list[id].qty) end -- 0.55.0
   return id
@@ -110,7 +114,7 @@ function P.Sold(itemID, name, qty, bid, cut)
     e.qty = e.qty - qty
     local s = Store()
     local part = { id = s.nextId, item = e.item, name = e.name, qty = qty, unit = e.unit, t = e.t, hours = e.hours,
-      state = "open", from = e.id }
+      state = "open", from = e.id, char = e.char }
     s.nextId = s.nextId + 1
     s.list[part.id] = part
     e = part
@@ -172,6 +176,105 @@ function P.Stats(days)
   return r
 end
 
+-- ------------------------------------------------------------------
+-- 0.62.0 (a tester's wish): expired auctions per character, for the Task
+-- List. Two kinds: items back in a character's mailbox (read when that
+-- character opens the mailbox: s.mail[char] = { t, items = { [id] = n } }),
+-- and auctions past their time whose mail nobody has seen yet (open posts,
+-- overdue). Posts from before 0.62.0 have no character: "?".
+-- ------------------------------------------------------------------
+local function IsExpiredMail(i) return API.GetMailKind and API.GetMailKind(i) == "expired" end
+
+function P.ReadExpiredMail()
+  if not (GetInboxNumItems and GetInboxItem) then return end
+  local items = {}
+  for i = 1, GetInboxNumItems() do
+    if IsExpiredMail(i) then
+      for a = 1, (ATTACHMENTS_MAX_RECEIVE or 16) do
+        local _, id, _, n = GetInboxItem(i, a)
+        if id then items[id] = (items[id] or 0) + (n or 1) end
+      end
+    end
+  end
+  local s = Store()
+  -- Our own posts whose expired mail is here are no longer "mail coming"
+  -- (the Ledger closes them when it reads the mail; it may not be loaded).
+  local left = {}
+  for id, n in pairs(items) do left[id] = n end
+  for _, e in ipairs(P.Open()) do
+    if e.overdue and e.char == Me() and (left[e.item] or 0) >= e.qty then
+      e.mailSeen = true
+      left[e.item] = left[e.item] - e.qty
+    end
+  end
+  s.mail = type(s.mail) == "table" and s.mail or {}
+  local before = s.mail[Me()]
+  s.mail[Me()] = next(items) and { t = time(), items = items } or nil
+  if before or s.mail[Me()] then CM.SendMessage("CM_EXPIRED_CHANGED") end
+end
+
+-- { { char, mine, items = { { id, name, n, where = "mail" | "due" } } } },
+-- your own character first, then by name.
+function P.Expired()
+  local s, by, list = Store(), {}, {}
+  local function Add(char, id, n, where)
+    local c = by[char]
+    if not c then
+      c = { char = char, mine = char == Me(), items = {} }
+      by[char] = c
+      list[#list + 1] = c
+    end
+    for _, it in ipairs(c.items) do
+      if it.id == id and it.where == where then it.n = it.n + n; return end
+    end
+    c.items[#c.items + 1] = { id = id, name = NameOf(id), n = n, where = where }
+  end
+  for char, m in pairs(type(s.mail) == "table" and s.mail or {}) do
+    for id, n in pairs(type(m) == "table" and m.items or {}) do Add(char, id, n, "mail") end
+  end
+  for _, e in ipairs(P.Open()) do
+    -- mailSeen: its mail was in the mailbox (listed above, or taken).
+    if e.overdue and not e.mailSeen then Add(e.char or "?", e.item, e.qty, "due") end
+  end
+  table.sort(list, function(a, b)
+    if a.mine ~= b.mine then return a.mine end
+    return a.char < b.char
+  end)
+  for _, c in ipairs(list) do table.sort(c.items, function(a, b) return a.name < b.name end) end
+  return list
+end
+
+-- At the mailbox: takes every item out of the expired-auction mails.
+function P.TakeExpired()
+  if not (MailFrame and MailFrame:IsShown()) then
+    CM.Print("Open a mailbox on this character to take the expired items.")
+    return
+  end
+  local takes = {}
+  for i = 1, GetInboxNumItems() do
+    if IsExpiredMail(i) then
+      for a = 1, (ATTACHMENTS_MAX_RECEIVE or 16) do
+        local _, id, _, n = GetInboxItem(i, a)
+        if id then takes[#takes + 1] = { id = id, n = n or 1, filter = IsExpiredMail } end
+      end
+    end
+  end
+  if #takes == 0 then
+    P.ReadExpiredMail()
+    CM.Print("No expired auctions in this mailbox.")
+    return
+  end
+  if CM.Stacks.FreeCount("allbags") < 1 then
+    CM.Print("|cffff4040Bags are full:|r free a bag slot to take the expired items.")
+    return
+  end
+  CM.Print(("Taking %d expired items out of the mailbox..."):format(#takes))
+  CM.Stacks.TakeFromInbox(takes, function(taken, why)
+    P.ReadExpiredMail()
+    if why == "full" then CM.Print(("|cffff4040Bags are full:|r took %d, the rest stay in the mail."):format(taken)) end
+  end)
+end
+
 -- The posts themselves (Blizzard's window and ours both end in these calls).
 if C_AuctionHouse and hooksecurefunc then
   local function ItemOf(loc)
@@ -193,11 +296,18 @@ if C_AuctionHouse and hooksecurefunc then
 end
 CM.RegisterEvent("Posted", "AUCTION_HOUSE_AUCTION_CREATED", function(_, auctionID) CM.Try("Posted", P.Created, auctionID) end)
 CM.RegisterEvent("Posted", "PLAYER_LOGIN", function() CM.Try("Posted", P.Tidy) end)
+CM.RegisterEvent("Posted", "MAIL_INBOX_UPDATE", function()
+  if P.readSoon then return end
+  P.readSoon = true
+  C_Timer.After(0.5, function() P.readSoon = nil; CM.Try("Expired mail", P.ReadExpiredMail) end)
+end)
 
 API.PostedSold = P.Sold         -- (itemID, name, qty, bid, cut) (API minor 22)
 API.PostedReturned = P.Returned -- (itemID, name, qty, "expired" | "cancelled") (API minor 22)
 API.GetOpenPosts = P.Open       -- (API minor 22)
 API.GetPostStats = P.Stats      -- (days) (API minor 22)
+API.GetExpiredAuctions = P.Expired -- per character (API minor 24)
+API.TakeExpiredAuctions = P.TakeExpired -- at the mailbox (API minor 24)
 
 -- Commands.lua loads later: the command is added at login.
 local function Command()

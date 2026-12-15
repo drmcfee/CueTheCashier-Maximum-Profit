@@ -113,6 +113,7 @@ SlashCmdList = {}
 function print(...) local t = {} for i = 1, select("#", ...) do t[#t + 1] = tostring((select(i, ...))) end
   M.printed[#M.printed + 1] = table.concat(t, " ") end
 function geterrorhandler() return function(e) M.errors[#M.errors + 1] = "handler: " .. tostring(e) end end
+function HandleModifiedItemClick() end
 function hooksecurefunc(a, b, c)
   if type(a) == "string" then a, b, c = _G, a, b end
   local old = a[b]
@@ -202,7 +203,7 @@ function M.LoadFiles(name)
   local a = M.addons[name]
   for _, f in ipairs(a.files) do
     if f:find("%.lua$") then
-      local chunk, err = loadfile(a.dir .. "/" .. f)
+      local chunk, err = loadfile(a.dir .. "/" .. f:gsub("\\", "/"))
       if not chunk then error(err) end
       chunk(name, a.ns)
     end

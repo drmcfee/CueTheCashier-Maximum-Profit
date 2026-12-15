@@ -647,7 +647,7 @@ local function Lines(sec, crafts)
       local id = e.id
       lines[#lines + 1] = { left = ("%d x %s"):format(e.alloc.mail, Name(id)), right = GRAY .. "take|r", itemID = id,
         tip = { "In your mailbox (bought items count here until you open it). Click with the mailbox open to take it." },
-        onClick = function() ns.Inventory.TakeFromMail(id) end }
+        onClick = function() ns.Inventory.TakeFromMail(id, e.alloc.mail) end }
     end
   end
   if #sec.bank > 0 then
@@ -655,8 +655,27 @@ local function Lines(sec, crafts)
     for _, e in ipairs(sec.bank) do
       local id = e.id
       lines[#lines + 1] = { left = ("%d x %s"):format(e.alloc.bank, Name(id)), right = GRAY .. "take|r", itemID = id,
-        tip = { "In your bank. Click with the bank open to move a stack to your bags." },
-        onClick = function() ns.Inventory.TakeFromBank(id) end }
+        tip = { "In your bank. Click with the bank open to move what is needed to your bags." },
+        onClick = function() ns.Inventory.TakeFromBank(id, e.alloc.bank) end }
+    end
+  end
+  -- Expired auctions per character (0.62.0, a tester's wish).
+  local expired = CM.API.GetExpiredAuctions and CM.API.GetExpiredAuctions() or {}
+  if #expired > 0 then
+    Header("Expired auctions")
+    for _, c in ipairs(expired) do
+      local who = c.char == "?" and "A character" or c.char
+      for _, it in ipairs(c.items) do
+        local inMail = it.where == "mail"
+        lines[#lines + 1] = { left = ("%s: %d x %s"):format(who, it.n, Name(it.id)),
+          right = GRAY .. (inMail and (c.mine and "take" or "in mail") or "mail coming") .. "|r", itemID = it.id,
+          tip = { inMail and ("Back in %s's mailbox."):format(who) or "Past its time; the mail with it comes back to the character who posted it.",
+            c.mine and "Click at a mailbox to take every expired item out." or ("Log in on %s to take it."):format(who) },
+          onClick = function()
+            if c.mine then CM.API.TakeExpiredAuctions()
+            else CM.Print(("Log in on %s and open a mailbox to take it."):format(who)) end
+          end }
+      end
     end
   end
   -- What to mail between your characters (0.57.0, a tester's wish): one

@@ -156,6 +156,7 @@ function Module:OnEnable()
 
   -- New prices (a scan, or vendor prices learned at a merchant).
   self:RegisterMessage("CM_PRICES_UPDATED", function() ns.Costs.Changed(); ns.Guides.Changed() end)
+  self:RegisterMessage("CM_EXPIRED_CHANGED", function() ns.CraftList.Refresh() end) -- 0.62.0
   self:RegisterMessage("CM_SHOP_SUPPLY_SEEN", function(_, _, itemID, forSale)
     ns.Safe("Supply seen", function() ns.CraftList.SupplySeen(itemID, forSale) end)
   end)

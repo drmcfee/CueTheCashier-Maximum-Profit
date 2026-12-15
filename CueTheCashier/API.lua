@@ -96,7 +96,7 @@
 -- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 
-local API = { VERSION = 1, MINOR = 23 }
+local API = { VERSION = 1, MINOR = 24 }
 CM.API = API
 CM.API_VERSION = API.VERSION
 

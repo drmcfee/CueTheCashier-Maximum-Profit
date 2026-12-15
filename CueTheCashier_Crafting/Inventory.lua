@@ -24,42 +24,16 @@ local function Inv()
   return c.inv
 end
 
-local function CountBags(list)
-  local counts, seen = {}, {}
-  for _, bag in ipairs(list) do
-    if bag and not seen[bag] then
-      seen[bag] = true
-      local ok, slots = pcall(C_Container.GetContainerNumSlots, bag)
-      for slot = 1, (ok and slots) or 0 do
-        local info = C_Container.GetContainerItemInfo(bag, slot)
-        if info and info.itemID then
-          counts[info.itemID] = (counts[info.itemID] or 0) + (info.stackCount or 1)
-        end
-      end
-    end
-  end
-  return counts
-end
-
+-- 0.62.0: bag and bank lists come from LibBagStacks-1.0 (bags include the
+-- reagent bag; the bank is the character bank tabs or the classic bank,
+-- its bags and the reagent bank).
 function I.ScanBags()
-  local list = {}
-  -- 0.55.0: the reagent bag (5) too, also when the client has no
-  -- NUM_TOTAL_EQUIPPED_BAG_SLOTS.
-  local last = math.max(NUM_TOTAL_EQUIPPED_BAG_SLOTS or 0, NUM_BAG_SLOTS or 4, 5)
-  for bag = 0, last do list[#list + 1] = bag end
   local inv = Inv()
-  inv.bags, inv.bagsT = CountBags(list), time()
+  inv.bags, inv.bagsT = CM.Stacks.Counts("allbags"), time()
 end
 
--- Every bank container this client may have: the classic bank, bank bags,
--- the reagent bank and the newer bank tabs.
 function I.ScanBank()
-  local B = Enum and Enum.BagIndex or {}
-  local list = { B.Bank or -1, B.Reagentbank or B.ReagentBank }
-  local first = (NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4) + 1
-  for bag = first, first + (NUM_BANKBAGSLOTS or 7) - 1 do list[#list + 1] = bag end
-  for i = 1, 6 do list[#list + 1] = B["CharacterBankTab_" .. i] end
-  local counts = CountBags(list)
+  local counts = CM.Stacks.Counts("bank")
   local inv = Inv()
   inv.bank, inv.bankT = counts, time()
   local n = 0
@@ -149,45 +123,48 @@ function I.Where(itemID)
 end
 
 -- Mailbox open: takes the first attachment of this item.
-function I.TakeFromMail(itemID)
+function I.TakeFromMail(itemID, want)
   if not (InboxFrame and InboxFrame:IsVisible() or (MailFrame and MailFrame:IsShown())) then
     CM.Print("Open your mailbox to take it.")
     return
   end
-  for i = 1, GetInboxNumItems() do
-    for a = 1, (ATTACHMENTS_MAX_RECEIVE or 16) do
-      local _, id = GetInboxItem(i, a)
-      if id == itemID then
-        TakeInboxItem(i, a)
-        return true
-      end
-    end
+  -- 0.62.0: takes as many attachments as the Task List needs (want), one
+  -- at a time (LibBagStacks-1.0); mails with cash on delivery are skipped.
+  local takes = CM.Stacks.InboxPlan({ { id = itemID, count = want or 1 } }, function() return 0 end)
+  if #takes > 0 then
+    CM.Stacks.TakeFromInbox(takes, function(_, why)
+      if why == "full" then CM.Print("|cffff4040Bags are full:|r free a bag slot and click again.") end
+    end)
+    return true
   end
   CM.Print("No mail with " .. ns.Costs.ItemName(itemID) .. " found.")
 end
 
--- Bank open: moves one stack of this item to your bags.
-function I.TakeFromBank(itemID)
+-- Bank open: moves what the Task List needs to your bags. 0.62.0 (a tester
+-- needed 4 Wool Cloth and got the whole stack of 15): a stack of exactly
+-- that many, else whole stacks while they fit, then one split into a free
+-- bag slot (LibBagStacks-1.0 does the careful part).
+function I.TakeFromBank(itemID, want)
   if not I.bankOpen then
     CM.Print("Open your bank to take it.")
     return
   end
-  local B = Enum and Enum.BagIndex or {}
-  local list = { B.Bank or -1, B.Reagentbank or B.ReagentBank }
-  local first = (NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4) + 1
-  for bag = first, first + (NUM_BANKBAGSLOTS or 7) - 1 do list[#list + 1] = bag end
-  for i = 1, 6 do list[#list + 1] = B["CharacterBankTab_" .. i] end
-  for _, bag in ipairs(list) do
-    local ok, slots = pcall(C_Container.GetContainerNumSlots, bag)
-    for slot = 1, (ok and slots) or 0 do
-      local info = C_Container.GetContainerItemInfo(bag, slot)
-      if info and info.itemID == itemID then
-        C_Container.UseContainerItem(bag, slot)
-        return true
-      end
-    end
+  local S = CM.Stacks
+  local name = ns.Costs.ItemName(itemID)
+  local stacks = S.Stacks(itemID, "bank")
+  if #stacks == 0 then
+    CM.Print("No " .. name .. " found in the bank.")
+    return
   end
-  CM.Print("No " .. ns.Costs.ItemName(itemID) .. " found in the bank.")
+  if not want or want <= 0 then want = stacks[1].count end
+  S.Move(itemID, want, "bank", "bags", function(moved, short, why)
+    if why == "full" then
+      CM.Print(("|cffff4040Bags are full:|r take %d %s from the bank by hand."):format(short, name))
+    elseif short > 0 and moved < want then
+      CM.Log(("Bank take: %d of %d %s moved (%s)."):format(moved, want, name, tostring(why)))
+    end
+  end)
+  return true
 end
 
 -- Your own auctions still up (not sold), read whenever the AH lists them.

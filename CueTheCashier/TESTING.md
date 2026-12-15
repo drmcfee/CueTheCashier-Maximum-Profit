@@ -4,8 +4,45 @@ One list per module. Run a module's list when it is new or changed, tick each li
 anything odd together with the debug log: `/cmp debug` first, then `/cmp log`, Pause, Select All,
 Ctrl+C. Chat can't be copied, the log can.
 
-Before every list: install all seven folders, log in, `/cmp status` shows version 0.61.0 and every
+Before every list: install all seven folders, log in, `/cmp status` shows version 0.62.0 and every
 module, and there is no Lua error box.
+
+## Expired auctions (0.62.0)
+
+1. Post something at a price that won't sell, with the shortest time. Once it is past its time the
+   Task List shows "Expired auctions" with "<you>: n x Item" and "mail coming" (also on other characters).
+2. Open the mailbox: the row says "take". Click it: only the expired items come out of the mail.
+3. On another character the row says "in mail"; clicking it says to log in on that character.
+
+## Posting single items (0.62.0)
+
+1. Put 3 bags of the same kind in your bags with a Posting operation, Post Scan.
+2. Ctrl + mouse wheel (or Post): each press posts one bag; the row says "posted 1 of 3" and stays
+   until all are up. Only then does the next item come.
+3. Scroll fast: nothing new starts while the last post is still busy; no item stays stuck.
+
+## Shared library (0.62.0)
+
+Everything below used its own code before and now uses LibBagStacks-1.0. Check each still works:
+
+1. `/cmp status`: no Lua error at login (the library loads first).
+2. Mail filling for another character: exact counts, a split from a bigger stack, full bags warning.
+3. Mail row at a mailbox with the reagents still in the inbox: taken out, then the mail is filled.
+4. Task List Mailbox row: takes as many attachments as the row says (several mails), skips cash on
+   delivery mails.
+5. Bank Moves: To Bank and To Bags, including a split (Keep in bags 5 of a stack of 20).
+6. The Mail button (Send Mail and Open Mail), vendor selling, Post scan, the Destroy list.
+7. Shift-click an item into the Groups, Operations and Prices tabs; Shift- or Ctrl-click into the Buy
+   and Sell tabs.
+8. Auction house: Sell tab, Post scan, Deals page and item page with an item not seen this session
+   (the search waits until the game knows the item).
+
+## Bank take (0.62.0)
+
+1. Have a craft that needs 4 of an item, with a stack of 15 of it in the bank. Open the bank, click the
+   Bank row in the Task List: 4 go to your bags, 11 stay in the bank.
+2. With a stack of exactly 4 in the bank too: that stack is taken, the 15 stay.
+3. With full bags: chat says to take the rest by hand.
 
 ## Farm List clear (0.61.0)
 

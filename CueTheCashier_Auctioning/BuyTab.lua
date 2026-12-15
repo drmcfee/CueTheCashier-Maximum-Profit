@@ -649,17 +649,13 @@ function BuyTab:Build(parent)
 
   -- Shift- or Ctrl-click an item (bags, chat links, ...) while the Buy tab
   -- is open: put its name in the search box and search, like Blizzard.
-  if HandleModifiedItemClick then
-    hooksecurefunc("HandleModifiedItemClick", function(link)
-      if not (f:IsVisible() and type(link) == "string") then return end
-      if not (IsShiftKeyDown() or IsControlKeyDown()) then return end
-      local name = (C_Item.GetItemInfo and C_Item.GetItemInfo(link)) or link:match("%[(.-)%]")
-      if not name then return end
-      box:SetText(name)
-      box:ClearFocus()
-      BuyTab:Search()
-    end)
-  end
+  CM.OnItemClick(f, function(link)
+    local name = (C_Item.GetItemInfo and C_Item.GetItemInfo(link)) or link:match("%[(.-)%]")
+    if not name then return end
+    box:SetText(name)
+    box:ClearFocus()
+    BuyTab:Search()
+  end, "shift|ctrl")
 
   -- Category list on the left.
   local catInset = CreateFrame("Frame", nil, f, "InsetFrameTemplate")

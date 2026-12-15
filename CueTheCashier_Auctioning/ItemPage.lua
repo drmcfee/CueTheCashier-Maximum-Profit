@@ -221,12 +221,15 @@ function ItemPage:Show(result, opts)
     -- The game drops searches for items it hasn't loaded yet, so wait for
     -- the item's info first (at most 5 seconds).
     current.pending = { result = result, opts = opts }
-    C_Timer.After(5, function()
+    CM.WhenItemKeyReady(key, function()
       if current.pending and current.pending.result == result then
         current.pending = nil
-        ItemPage:Show(result, { quantity = opts and opts.quantity, noWait = true })
+        local o = {}
+        for k, v in pairs(opts or {}) do o[k] = v end
+        o.noWait = true
+        ItemPage:Show(result, o)
       end
-    end)
+    end, 5)
     return
   end
   info = info or {}
@@ -441,20 +444,11 @@ function ItemPage:Build(parent, tab)
   page:RegisterEvent("ITEM_SEARCH_RESULTS_ADDED")
   page:RegisterEvent("COMMODITY_SEARCH_RESULTS_UPDATED")
   page:RegisterEvent("AUCTION_HOUSE_FAVORITES_UPDATED")
-  page:RegisterEvent("ITEM_KEY_ITEM_INFO_RECEIVED")
   page:RegisterEvent("COMMODITY_PRICE_UPDATED")
   page:RegisterEvent("COMMODITY_PRICE_UNAVAILABLE")
   page:RegisterEvent("COMMODITY_PURCHASE_SUCCEEDED")
   page:RegisterEvent("COMMODITY_PURCHASE_FAILED")
   page:SetScript("OnEvent", function(_, event, arg, arg2)
-    if event == "ITEM_KEY_ITEM_INFO_RECEIVED" then
-      local p = current.pending
-      if p and p.result.itemKey.itemID == arg then
-        current.pending = nil
-        ItemPage:Show(p.result, p.opts)
-      end
-      return
-    end
     if not current.itemKey then return end
     local purchaseEvent = event:find("^COMMODITY_P") ~= nil
     if purchaseEvent and not current.buying then

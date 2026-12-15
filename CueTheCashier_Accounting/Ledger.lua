@@ -367,23 +367,14 @@ local MAX_WAITS = 6
 -- Every bag the character carries, the reagent bag too (0.54.0: buys that
 -- went into the reagent bag were not seen when the client has no
 -- NUM_TOTAL_EQUIPPED_BAG_SLOTS).
-local function LastBag()
-  local n = NUM_TOTAL_EQUIPPED_BAG_SLOTS or 0
-  local r = Enum and Enum.BagIndex and Enum.BagIndex.ReagentBag
-  return math.max(n, r or 0, NUM_BAG_SLOTS or 4, 5)
-end
-
 local function BagCounts()
   local counts, names = {}, {}
-  for bag = 0, LastBag() do
-    for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
-      local info = C_Container.GetContainerItemInfo(bag, slot)
-      if info and info.itemID then
-        counts[info.itemID] = (counts[info.itemID] or 0) + (info.stackCount or 1)
-        names[info.itemID] = info.hyperlink and info.hyperlink:match("%[(.-)%]")
-      end
+  CM.Stacks.ForEachSlot("allbags", function(bag, slot, info)
+    if info and info.itemID then
+      counts[info.itemID] = (counts[info.itemID] or 0) + (info.stackCount or 1)
+      names[info.itemID] = info.hyperlink and info.hyperlink:match("%[(.-)%]")
     end
-  end
+  end)
   return counts, names
 end
 

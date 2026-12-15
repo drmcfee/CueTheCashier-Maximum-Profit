@@ -325,17 +325,13 @@ local function Build(p)
     state.testItem = text ~= "" and (CM.ParseItemID(text) or API.FindItemID(text)) or nil
     Refresh()
   end)
-  if HandleModifiedItemClick then
-    hooksecurefunc("HandleModifiedItemClick", function(link)
-      if not (p:IsVisible() and type(link) == "string" and IsShiftKeyDown()) then return end
-      local id = CM.ParseItemID(link)
-      if id then
-        state.testItem = id
-        p.testBox:SetText((C_Item.GetItemInfo(id)) or tostring(id))
-        Refresh()
-      end
-    end)
-  end
+  CM.OnItemClick(p, function(_, id)
+    if id then
+      state.testItem = id
+      p.testBox:SetText((C_Item.GetItemInfo(id)) or tostring(id))
+      Refresh()
+    end
+  end)
 
   p.forms = {}
   for _, k in ipairs(G.OPERATION_KINDS) do p.forms[k.key] = BuildForm(r, k.key) end

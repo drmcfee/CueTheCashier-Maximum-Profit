@@ -506,9 +506,9 @@ function Page:SearchListings(r)
     -- The game drops searches for items it hasn't loaded yet: wait for
     -- ITEM_KEY_ITEM_INFO_RECEIVED (at most 2 seconds).
     r.waitingForKey, r.waitedForKey = true, true
-    C_Timer.After(2, function()
+    CM.WhenItemKeyReady(r.itemKey, function()
       if r.waitingForKey then r.waitingForKey = false; self:SearchListings(r) end
-    end)
+    end, 2)
     return
   end
   r.waitingForKey = false
@@ -876,8 +876,6 @@ function Page:Build(parent)
     elseif event == "GET_ITEM_INFO_RECEIVED" then
       if self:OnItemInfo(arg) then self:RefreshSoon() end
     elseif event == "ITEM_KEY_ITEM_INFO_RECEIVED" then
-      local w = Waiting(function(row) return row.waitingForKey and row.itemID == arg end)
-      if w then w.waitingForKey = false; self:SearchListings(w) end
       if self:OnItemInfo(arg) then self:RefreshSoon() end
     elseif event == "COMMODITY_SEARCH_RESULTS_UPDATED" then
       local w = Waiting(function(row) return row.isCommodity and row.itemID == arg end)

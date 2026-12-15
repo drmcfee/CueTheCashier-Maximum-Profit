@@ -19,7 +19,6 @@ local Mail = {}
 CM.Mailing = Mail
 
 local function MaxAttach() return ATTACHMENTS_MAX_SEND or 12 end
-local function LastBag() return NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 end
 local function ItemName(id) return (C_Item.GetItemInfo(id)) or ("item " .. id) end
 
 -- Same character? Names on Forever have two parts; compare the first.
@@ -33,15 +32,12 @@ end
 -- and { { itemID, target, count, op } } for the tooltip.
 function Mail.Plan()
   local stacks, inBags = {}, {}
-  for bag = 0, LastBag() do
-    for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
-      local info = C_Container.GetContainerItemInfo(bag, slot)
-      if info and info.itemID and not info.isLocked and not info.isBound then
-        stacks[#stacks + 1] = { bag = bag, slot = slot, itemID = info.itemID, count = info.stackCount or 1 }
-        inBags[info.itemID] = (inBags[info.itemID] or 0) + (info.stackCount or 1)
-      end
+  CM.Stacks.ForEachSlot("allbags", function(bag, slot, info)
+    if info and info.itemID and not info.isLocked and not info.isBound then
+      stacks[#stacks + 1] = { bag = bag, slot = slot, itemID = info.itemID, count = info.stackCount or 1 }
+      inBags[info.itemID] = (inBags[info.itemID] or 0) + (info.stackCount or 1)
     end
-  end
+  end)
   -- How many of each item may go, and to whom.
   local want, targets, summary = {}, {}, {}
   for id, have in pairs(inBags) do
@@ -98,16 +94,11 @@ local function SendNext()
   local m = queue and table.remove(queue, 1)
   if not m then return Finish("Mailing done.") end
   if ClearSendMail then ClearSendMail() end
-  local attached = 0
-  for i, s in ipairs(m.stacks) do
-    local info = C_Container.GetContainerItemInfo(s.bag, s.slot)
-    if info and info.itemID == s.itemID and not info.isLocked then
-      C_Container.PickupContainerItem(s.bag, s.slot)
-      ClickSendMailItemButton(i)
-      attached = attached + 1
-    end
+  local parts = {}
+  for _, s in ipairs(m.stacks) do
+    parts[#parts + 1] = { bag = s.bag, slot = s.slot, id = s.itemID, count = s.count }
   end
-  if GetCursorInfo and GetCursorInfo() then ClearCursor() end
+  local attached = CM.Stacks.MailAttach(parts)
   if attached == 0 then return SendNext() end
   local cost = GetSendMailPrice and GetSendMailPrice() or 0
   if cost > GetMoney() then
@@ -271,14 +262,7 @@ function Mail.Kind(i)
   return "other"
 end
 
-local function FreeSlots()
-  local free = 0
-  for bag = 0, LastBag() do
-    local ok, n = pcall(C_Container.GetContainerNumFreeSlots, bag)
-    if ok and n then free = free + n end
-  end
-  return free
-end
+local function FreeSlots() return CM.Stacks.FreeCount("allbags") end
 
 -- Inbox indexes to open for a filter (last first, so indexes stay right).
 function Mail.ToOpen(filter)

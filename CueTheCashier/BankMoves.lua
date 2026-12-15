@@ -22,55 +22,14 @@ local STEP = 0.15
 local MAX_STEPS = 300
 local running
 
-function B.Bags()
-  local list = {}
-  for bag = 0, NUM_BAG_SLOTS or 4 do list[#list + 1] = bag end
-  return list
-end
+-- Bag lists, stacks and moves come from LibBagStacks-1.0 (0.62.0).
+local Stacks = LibStub("LibBagStacks-1.0")
 
-function B.BankBags()
-  local list = {}
-  local idx = Enum and Enum.BagIndex
-  if idx and idx.CharacterBankTab_1 then
-    for i = 1, 6 do
-      local id = idx["CharacterBankTab_" .. i]
-      if id and (C_Container.GetContainerNumSlots(id) or 0) > 0 then list[#list + 1] = id end
-    end
-  end
-  if #list == 0 then
-    list[#list + 1] = BANK_CONTAINER or -1
-    local first = (NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4) + 1
-    for bag = first, first + (NUM_BANKBAGSLOTS or 7) - 1 do
-      if (C_Container.GetContainerNumSlots(bag) or 0) > 0 then list[#list + 1] = bag end
-    end
-  end
-  return list
-end
+function B.Bags() return Stacks.Bags(false) end
+function B.BankBags() return Stacks.Bank(true) end
 
--- { [itemID] = { count, slots = { {bag, slot, count, locked}, ... } } }
-local function Contents(bags)
-  local out = {}
-  for _, bag in ipairs(bags) do
-    for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
-      local info = C_Container.GetContainerItemInfo(bag, slot)
-      if info and info.itemID then
-        local e = out[info.itemID] or { count = 0, slots = {} }
-        out[info.itemID] = e
-        e.count = e.count + (info.stackCount or 1)
-        e.slots[#e.slots + 1] = { bag = bag, slot = slot, count = info.stackCount or 1, locked = info.isLocked }
-      end
-    end
-  end
-  return out
-end
-
-local function EmptySlot(bags)
-  for _, bag in ipairs(bags) do
-    for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
-      if not C_Container.GetContainerItemInfo(bag, slot) then return bag, slot end
-    end
-  end
-end
+local Contents = Stacks.Contents
+local function EmptySlot(bags) return Stacks.FreeSlot(bags) end
 
 -- The items to move and their limits. which = "ops" or a group id.
 -- Returns { [itemID] = { keep = n, take = n } } (take 0 = all).
@@ -150,15 +109,15 @@ local function Step(direction, which, steps, moved)
     if CM.Debug then CM.Debug("Bank moves: " .. direction .. " " .. tostring(which) .. " " .. moved .. " moves") end
     return
   end
-  ClearCursor()
+  local function Again() C_Timer.After(STEP, function() Step(direction, which, steps + 1, moved + 1) end) end
+  local from, to = { bag = move.from[1], slot = move.from[2] }, { bag = move.to[1], slot = move.to[2] }
   if move.split then
-    C_Container.SplitContainerItem(move.from[1], move.from[2], move.count)
+    -- 0.62.0: wait for the split part to reach the cursor before placing it.
+    Stacks.SplitTo(from, move.count, to, Again)
   else
-    C_Container.PickupContainerItem(move.from[1], move.from[2])
+    Stacks.MoveStack(from, to)
+    Again()
   end
-  C_Container.PickupContainerItem(move.to[1], move.to[2])
-  ClearCursor()
-  C_Timer.After(STEP, function() Step(direction, which, steps + 1, moved + 1) end)
 end
 
 -- direction "bank" or "bags"; which "ops" or a group id.

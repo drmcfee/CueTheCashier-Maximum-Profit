@@ -1822,6 +1822,191 @@ lua.execute("""
 print("0.61 mail from mailbox:", lua.eval("_GMB"))
 check(lua, "0.61 mail from mailbox")
 lua.execute("""
+  local ns = _MOCK.addons.CueTheCashier_Crafting.ns
+  local I = ns.Inventory
+  local out = {}
+  local realC, realCur, realPick = C_Container, GetCursorInfo, nil
+  -- bank bag -1 holds 15 Wool (2592) + 3 Wool; bag 0 has 2 slots, both free
+  local bank = { { itemID = 2592, stackCount = 15 }, { itemID = 2592, stackCount = 3 } }
+  local bags = {}
+  local cursor
+  C_Container = {
+    GetContainerNumSlots = function(b) if b == -1 then return 2 elseif b == 0 then return 2 end return 0 end,
+    GetContainerItemInfo = function(b, s) if b == -1 then return bank[s] elseif b == 0 then return bags[s] end end,
+    UseContainerItem = function(b, s) if b == -1 and bank[s] then
+      for k = 1, 2 do if not bags[k] then bags[k] = bank[s]; bank[s] = nil; return end end end end,
+    SplitContainerItem = function(b, s, n) local st = b == -1 and bank[s]
+      if st and st.stackCount > n then st.stackCount = st.stackCount - n; cursor = { itemID = st.itemID, stackCount = n } end end,
+    PickupContainerItem = function(b, s)
+      local t = b == -1 and bank or bags
+      if cursor then if not t[s] then t[s] = cursor; cursor = nil end
+      else cursor = t[s]; t[s] = nil end end }
+  GetCursorInfo = function() return cursor and 'item' or nil end
+  local realClear = ClearCursor
+  ClearCursor = function() cursor = nil end
+  I.bankOpen = true
+  local function Bags() local t = {} for k = 1, 2 do if bags[k] then t[#t+1] = bags[k].stackCount end end return table.concat(t, '+') end
+  I.TakeFromBank(2592, 4)
+  _MOCK.RunTimers(20)
+  out[#out+1] = 'need 4: bags ' .. Bags() .. ', bank left ' .. (bank[1] and bank[1].stackCount or 0) .. '/' .. (bank[2] and bank[2].stackCount or 0)
+  bank = { { itemID = 2592, stackCount = 15 }, { itemID = 2592, stackCount = 4 } }; bags = {}
+  I.TakeFromBank(2592, 4)
+  _MOCK.RunTimers(20)
+  out[#out+1] = 'exact stack: bags ' .. Bags() .. ', 15 kept ' .. tostring(bank[1] and bank[1].stackCount == 15)
+  bank = { { itemID = 2592, stackCount = 15 } }; bags = {}
+  I.TakeFromBank(2592, 15)
+  _MOCK.RunTimers(20)
+  out[#out+1] = 'need 15: bags ' .. Bags()
+  C_Container, GetCursorInfo, ClearCursor = realC, realCur, realClear
+  I.bankOpen = false
+  _BANK = table.concat(out, ' | ')
+""")
+print("0.62 bank take:", lua.eval("_BANK"))
+check(lua, "0.62 bank take")
+lua.execute("""
+  local S = LibStub("LibBagStacks-1.0")
+  local out = {}
+  local function St(...) local t = {} for i, n in ipairs({...}) do t[i] = { bag = 0, slot = i, count = n } end return t end
+  local function P(stacks, want, max)
+    local whole, split, short = S.Plan(stacks, want, max)
+    local w = {} for _, x in ipairs(whole) do w[#w+1] = x.count end
+    return table.concat(w, '+') .. (split and ('|split ' .. split.count .. ' of ' .. split.stack.count) or '') .. (short > 0 and ('|short ' .. short) or '')
+  end
+  out[#out+1] = 'plan 4 of 15,3: ' .. P(St(15, 3), 4)
+  out[#out+1] = '4 of 15,4: ' .. P(St(15, 4), 4)
+  out[#out+1] = '25 of 20,20,1: ' .. P(St(20, 20, 1), 25)
+  out[#out+1] = '50 of 20,20: ' .. P(St(20, 20), 50)
+  out[#out+1] = '45 of 20x3 max 2: ' .. P(St(20, 20, 20), 45, 2)
+  -- Sequence runs steps in order with the stop check
+  local seq = {}
+  S.Sequence({ function(n) seq[#seq+1] = 'a'; n() end, function(n) seq[#seq+1] = 'b'; n() end }, 0.1,
+    function(done, k) seq[#seq+1] = tostring(done) .. k end)
+  _MOCK.RunTimers(5)
+  out[#out+1] = 'sequence ' .. table.concat(seq, ',')
+  -- a step error is reported, not thrown
+  local err
+  S.onError = function(t) err = t end
+  S.Sequence({ function() error('boom') end }, 0, function(done) seq.done = done end)
+  out[#out+1] = 'step error logged ' .. tostring(err ~= nil) .. ', ended ' .. tostring(seq.done)
+  S.onError = function(t) CueTheCashier.Log(t) end
+  -- Inbox: COD left out
+  local realN, realItem, realHead = GetInboxNumItems, GetInboxItem, GetInboxHeaderInfo
+  local mails = { { cod = 0, items = { { 2318, 5 } } }, { cod = 100, items = { { 2318, 9 } } }, { cod = 0, items = { { 2318, 3 }, { 10940, 2 } } } }
+  GetInboxNumItems = function() return #mails end
+  GetInboxHeaderInfo = function(i) return nil, nil, nil, nil, 0, mails[i].cod end
+  GetInboxItem = function(i, a) local it = mails[i].items[a]; if it then return 'x', it[1], nil, it[2] end end
+  local inbox = S.Inbox(2318)
+  out[#out+1] = 'inbox 2318: ' .. #inbox .. ' (cod skipped ' .. tostring(inbox[1].n == 5 and inbox[2].n == 3) .. ')'
+  local takes = S.InboxPlan({ { id = 2318, count = 6 } }, function() return 0 end)
+  out[#out+1] = 'take for 6: ' .. #takes
+  GetInboxNumItems, GetInboxItem, GetInboxHeaderInfo = realN, realItem, realHead
+  -- Mail trim
+  local realGet, realClick = GetSendMailItem, ClickSendMailItemButton
+  local att = { { 2318, 20 }, { 2318, 1 } }
+  GetSendMailItem = function(i) local a = att[i]; if a then return 'x', a[1], nil, a[2] end end
+  ClickSendMailItemButton = function(i, clear) if clear then att[i] = nil end end
+  local bad = S.MailTrim({ [2318] = 1 })
+  out[#out+1] = 'trim 21 for 1: left ' .. ((att[1] and att[1][2] or 0) + (att[2] and att[2][2] or 0)) .. ', missing ' .. bad[1].missing
+  GetSendMailItem, ClickSendMailItemButton = realGet, realClick
+  -- item key wait: at once when known, on the event, or after the timeout
+  local CM = CueTheCashier
+  local known = {}
+  local realKey = C_AuctionHouse.GetItemKeyInfo
+  C_AuctionHouse.GetItemKeyInfo = function(k) return known[k.itemID] end
+  local got = {}
+  known[1] = { itemName = 'One' }
+  CM.WhenItemKeyReady({ itemID = 1 }, function(l) got[#got+1] = '1:' .. tostring(l) end, 2)
+  CM.WhenItemKeyReady({ itemID = 2 }, function(l) got[#got+1] = '2:' .. tostring(l) end, 2)
+  CM.WhenItemKeyReady({ itemID = 3 }, function(l) got[#got+1] = '3:' .. tostring(l) end, 2)
+  _MOCK.FireEvent('ITEM_KEY_ITEM_INFO_RECEIVED', 2)
+  _MOCK.RunTimers(3)
+  out[#out+1] = 'key waits ' .. table.concat(got, ',')
+  C_AuctionHouse.GetItemKeyInfo = realKey
+  -- item click: only visible frames, ctrl only where asked
+  local realHMIC, realShift, realCtrl = HandleModifiedItemClick, IsShiftKeyDown, IsControlKeyDown
+  local f1, f2 = _MOCK.NewWidget('Frame'), _MOCK.NewWidget('Frame')
+  f1:Show(); f2:Show()
+  local hits = {}
+  CM.OnItemClick(f1, function(_, id) hits[#hits+1] = 'f1:' .. tostring(id) end)
+  CM.OnItemClick(f2, function(_, id) hits[#hits+1] = 'f2:' .. tostring(id) end, 'shift|ctrl')
+  local shift, ctrl = false, true
+  IsShiftKeyDown = function() return shift end
+  IsControlKeyDown = function() return ctrl end
+  if HandleModifiedItemClick then
+    HandleModifiedItemClick('|Hitem:2318::|h[Light Leather]|h')
+    shift, ctrl = true, false
+    f2:Hide()
+    HandleModifiedItemClick('|Hitem:2318::|h[Light Leather]|h')
+  end
+  out[#out+1] = 'item clicks ' .. table.concat(hits, ',')
+  IsShiftKeyDown, IsControlKeyDown = realShift, realCtrl
+  _LIB = table.concat(out, ' | ')
+""")
+print("0.62 library:", lua.eval("_LIB"))
+check(lua, "0.62 library")
+lua.execute("""
+  local CM = CueTheCashier
+  local P = CM.Posted
+  local ns = _MOCK.addons.CueTheCashier_Crafting.ns
+  local out = {}
+  CueTheCashierDB.posted = nil
+  -- two posts by this character, one by an older version (no character)
+  P.Add(2318, 5, 40, 1)
+  P.Add(10940, 2, 900, 1)
+  local s = CueTheCashierDB.posted[CM:GetAuctionKey()]
+  s.list[s.nextId] = { id = s.nextId, item = 2318, name = 'Light Leather', qty = 3, t = 0, hours = 2, state = 'open' }
+  s.nextId = s.nextId + 1
+  out[#out+1] = 'char saved ' .. tostring(s.list[1].char)
+  _MOCK.now = _MOCK.now + 3 * 3600
+  -- an alt's mailbox read earlier: 1 Strange Dust back there
+  s.mail = { Altie = { t = 1, items = { [10940] = 1 } } }
+  local ex = CM.API.GetExpiredAuctions()
+  local t = {}
+  for _, c in ipairs(ex) do for _, it in ipairs(c.items) do t[#t+1] = c.char .. ':' .. it.n .. 'x' .. it.id .. '=' .. it.where end end
+  out[#out+1] = 'expired ' .. table.concat(t, ', ')
+  -- this character's mailbox now has the 5 Light Leather back (Ledger not loaded): counted once
+  local realN, realItem, realHead, realKind = GetInboxNumItems, GetInboxItem, GetInboxHeaderInfo, CM.API.GetMailKind
+  local mails = { { kind = 'expired', items = { { 2318, 5 } } }, { kind = 'other', items = { { 2318, 7 } } } }
+  GetInboxNumItems = function() return #mails end
+  GetInboxHeaderInfo = function() return nil, nil, nil, 'x', 0, 0 end
+  GetInboxItem = function(i, a) local it = mails[i] and mails[i].items[a]; if it then return 'x', it[1], nil, it[2] end end
+  CM.API.GetMailKind = function(i) return mails[i] and mails[i].kind end
+  P.ReadExpiredMail()
+  ex = CM.API.GetExpiredAuctions()
+  t = {}
+  for _, c in ipairs(ex) do for _, it in ipairs(c.items) do t[#t+1] = c.char .. ':' .. it.n .. 'x' .. it.id .. '=' .. it.where end end
+  out[#out+1] = 'after mailbox ' .. table.concat(t, ', ')
+  -- Task List rows
+  ns.TaskList.Show(); ns.TaskList.Refresh()
+  local rows, take = {}, nil
+  for _, row in ipairs(CueTheCashierTaskListFrame.rows) do
+    local l = row:IsShown() and row.line
+    if l and l.header == 'Expired auctions' then rows[#rows+1] = 'HEADER' end
+    if l and l.left and l.left:find(': %d+ x') then rows[#rows+1] = l.left .. '/' .. tostring(l.right):gsub('|c%x%x%x%x%x%x%x%x', ''):gsub('|r', ''); if l.left:find('^Mainchar') and tostring(l.right):find('take') then take = l end end
+  end
+  out[#out+1] = 'rows ' .. table.concat(rows, ' ; ')
+  -- click take: only the expired mail is emptied
+  MailFrame = MailFrame or _MOCK.NewWidget('Frame', 'MailFrame'); MailFrame:Show()
+  local realTake = TakeInboxItem
+  TakeInboxItem = function(i, a) table.remove(mails[i].items, a) end
+  local realC = C_Container
+  C_Container = { GetContainerNumSlots = function(b) return b == 0 and 4 or 0 end, GetContainerItemInfo = function() return nil end }
+  if take then take.onClick('LeftButton') end
+  _MOCK.RunTimers(10)
+  out[#out+1] = 'taken: expired mail items ' .. #mails[1].items .. ', other mail kept ' .. #mails[2].items
+  ex = CM.API.GetExpiredAuctions()
+  t = {}
+  for _, c in ipairs(ex) do for _, it in ipairs(c.items) do t[#t+1] = c.char .. ':' .. it.n .. 'x' .. it.id .. '=' .. it.where end end
+  out[#out+1] = 'left ' .. table.concat(t, ', ')
+  MailFrame:Hide(); CueTheCashierTaskListFrame:Hide()
+  TakeInboxItem, C_Container = realTake, realC
+  GetInboxNumItems, GetInboxItem, GetInboxHeaderInfo, CM.API.GetMailKind = realN, realItem, realHead, realKind
+  CueTheCashierDB.posted = nil
+  _EXP = table.concat(out, ' | ')
+""")
+print("0.62 expired auctions:", lua.eval("_EXP"))
+check(lua, "0.62 expired auctions")
+lua.execute("""
   local H = CueTheCashier.Holdings
   local API = CueTheCashier.API
   local out = {}
@@ -2218,6 +2403,43 @@ lua.execute("""
 """)
 print("post scan:", lua.eval("_PI"), "| posts:", lua.eval("table.concat(_POSTS, ', ')"))
 check(lua, "post scan")
+lua.execute("""
+  -- 0.62: three single bags (they don't stack) post one per press, and the
+  -- row stays until all are up; the next item waits.
+  local d = CueTheCashier:GetRealmData()
+  _SAVEDC = { C_Container.GetContainerNumSlots, C_Container.GetContainerItemInfo, C_AuctionHouse.GetItemCommodityStatus, d.items[10940].marketValue }
+  d.items[10940].marketValue = 80
+  local bags = { [0] = { { itemID = 2318, stackCount = 15 }, { itemID = 10940, stackCount = 1 },
+    { itemID = 10940, stackCount = 1 }, { itemID = 10940, stackCount = 1 } } }
+  C_Container.GetContainerNumSlots = function(b) return bags[b] and #bags[b] or 0 end
+  C_Container.GetContainerItemInfo = function(b, s) return bags[b] and bags[b][s] end
+  C_AuctionHouse.GetItemCommodityStatus = function(loc) return loc.slot == 1 and 2 or 1 end
+  _POSTS = {}
+  _BAGROWS = bags
+""")
+lua.execute("_MOCK.addons.CueTheCashier_Auctioning.ns.PostTab:Start('post')")
+M.FireEvent("OWNED_AUCTIONS_UPDATED")
+answer_all(lua, M)
+lua.execute("""
+  local ns = _MOCK.addons.CueTheCashier_Auctioning.ns
+  local out = {}
+  -- post the single items first: skip rows until the bag row is next
+  local function Press()
+    ns.PostTab:DoNext()
+    local p = _POSTS[#_POSTS]
+    if p and p:find('^I') then
+      for s = 4, 2, -1 do if _BAGROWS[0][s] then _BAGROWS[0][s] = nil; break end end
+    end
+    _MOCK.FireEvent('AUCTION_HOUSE_AUCTION_CREATED', #_POSTS)
+  end
+  for _ = 1, 4 do Press() end
+  _BAGP = table.concat(_POSTS, ', ')
+  C_Container.GetContainerNumSlots, C_Container.GetContainerItemInfo, C_AuctionHouse.GetItemCommodityStatus = _SAVEDC[1], _SAVEDC[2], _SAVEDC[3]
+  CueTheCashier:GetRealmData().items[10940].marketValue = _SAVEDC[4]
+  _POSTS = {}
+""")
+print("0.62 single items:", lua.eval("_BAGP"))
+check(lua, "0.62 single items")
 lua.execute("""
   _POSTS = {}
   _MOCK.addons.CueTheCashier_Auctioning.ns.PostTab:Start('cancel')
@@ -2658,6 +2880,8 @@ lua.execute("""
     local it = _BAGS[b][s]; it.stackCount = it.stackCount - n; _CUR = { itemID = it.itemID, stackCount = n }
   end
   function ClearCursor() _CUR = nil end
+  _REALCUR = GetCursorInfo
+  function GetCursorInfo() return _CUR and 'item' or nil end
   BankFrame = _MOCK.NewWidget('Frame', 'BankFrame')
   _MOCK.FireEvent('BANKFRAME_OPENED')
   CueTheCashier.BankMoves.Start('bank', 'ops')
@@ -2674,7 +2898,7 @@ lua.execute("""
   _DUMP = Dump
 """)
 M.RunTimers(10)
-lua.execute("_BM2 = _DUMP(); local b = CueTheCashier.BankMoves.button; b.__scripts.OnClick(b)")
+lua.execute("GetCursorInfo = _REALCUR; _BM2 = _DUMP(); local b = CueTheCashier.BankMoves.button; b.__scripts.OnClick(b)")
 print("bank to bank:", lua.eval("_BM1"), "| to bags:", lua.eval("_BM2"))
 check(lua, "0.35 disenchant tooltip, destroy, bank")
 # 0.36: accounting extras, gold history, inventory tab, cooldowns

@@ -128,32 +128,28 @@ local function RowMenu(row)
   end)
 end
 
-local function LastBag() return NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 end
 
 -- { [itemID] = { count, location } } of items that can go on the AH.
 local function BagItems()
   local out, refused = {}, {}
-  for bag = 0, LastBag() do
-    for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
-      local info = C_Container.GetContainerItemInfo(bag, slot)
-      if info and info.itemID and not info.isLocked then
-        local e = out[info.itemID]
-        if not e then
-          local loc = ItemLocation and ItemLocation:CreateFromBagAndSlot(bag, slot)
-          local ok = loc and (not C_AuctionHouse.IsSellItemValid
-            or select(2, pcall(C_AuctionHouse.IsSellItemValid, loc, false)) ~= false)
-          if ok then
-            e = { count = 0, location = loc }
-            out[info.itemID] = e
-          elseif not refused[info.itemID] then
-            refused[info.itemID] = true
-            refused[#refused + 1] = (C_Item.GetItemInfo(info.itemID)) or ("item " .. info.itemID)
-          end
+  CM.Stacks.ForEachSlot("allbags", function(bag, slot, info)
+    if info and info.itemID and not info.isLocked then
+      local e = out[info.itemID]
+      if not e then
+        local loc = ItemLocation and ItemLocation:CreateFromBagAndSlot(bag, slot)
+        local ok = loc and (not C_AuctionHouse.IsSellItemValid
+          or select(2, pcall(C_AuctionHouse.IsSellItemValid, loc, false)) ~= false)
+        if ok then
+          e = { count = 0, location = loc }
+          out[info.itemID] = e
+        elseif not refused[info.itemID] then
+          refused[info.itemID] = true
+          refused[#refused + 1] = (C_Item.GetItemInfo(info.itemID)) or ("item " .. info.itemID)
         end
-        if e then e.count = e.count + (info.stackCount or 1) end
       end
+      if e then e.count = e.count + (info.stackCount or 1) end
     end
-  end
+  end)
   if #refused > 0 then
     CM.Debug(("Post scan: Blizzard says these can't be sold here: %s."):format(table.concat(refused, ", ")))
   end
@@ -161,14 +157,10 @@ local function BagItems()
 end
 
 local function FindLocation(itemID)
-  for bag = 0, LastBag() do
-    for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
-      local info = C_Container.GetContainerItemInfo(bag, slot)
-      if info and info.itemID == itemID and not info.isLocked then
-        return ItemLocation:CreateFromBagAndSlot(bag, slot)
-      end
-    end
-  end
+  local bag, slot = CM.Stacks.ForEachSlot("allbags", function(_, _, info)
+    return info and info.itemID == itemID and not info.isLocked
+  end)
+  if bag then return ItemLocation:CreateFromBagAndSlot(bag, slot) end
 end
 
 local function IsCommodity(loc)
@@ -365,7 +357,7 @@ LookupNext = function()
           -- Searches for items whose info isn't loaded are dropped (seen
           -- in game): wait for it first.
           r.waitingKey = true
-          C_Timer.After(2, function() if r.waitingKey and state.current == r then Search(r, 1) end end)
+          CM.WhenItemKeyReady(r.itemKey, function() if r.waitingKey and state.current == r then Search(r, 1) end end, 2)
         end
         PostTab:Refresh()
         return
@@ -455,16 +447,13 @@ end
 -- wait (at most 3 seconds) before building the list.
 local function NotLoaded()
   local list = {}
-  for bag = 0, LastBag() do
-    for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
-      local info = C_Container.GetContainerItemInfo(bag, slot)
-      local id = info and info.itemID
-      if id and not list[id] and not C_Item.GetItemInfo(id) then
-        list[id] = true
-        if C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
-      end
+  CM.Stacks.ForEachSlot("allbags", function(bag, slot, info)
+    local id = info and info.itemID
+    if id and not list[id] and not C_Item.GetItemInfo(id) then
+      list[id] = true
+      if C_Item.RequestLoadItemDataByID then pcall(C_Item.RequestLoadItemDataByID, id) end
     end
-  end
+  end)
   return next(list) and list or nil
 end
 
@@ -539,22 +528,45 @@ local function Call(r)
   local duration = DURATIONS[tostring(r.settings.duration)] or 2
   r.duration = duration
   if r.isCommodity then
+    r.sendQty = r.qty
     return "PostCommodity", C_AuctionHouse.PostCommodity, { loc, duration, r.qty, r.price }
   end
-  return "PostItem", C_AuctionHouse.PostItem, { loc, duration, r.qty, nil, r.price }
+  -- 0.62.0 (a tester posting several bags with the one-key wheel): items
+  -- that don't stack go up one per post. The row stays until all of them
+  -- are up, so the next press posts the next bag, not the next item.
+  r.sendQty = 1
+  return "PostItem", C_AuctionHouse.PostItem, { loc, duration, 1, nil, r.price }
 end
 
 local function Sent(r)
   r.action, r.note = "sent", r.kind == "cancel" and "cancelling..." or "posting..."
   state.pending = r
-  -- No answer in 5 seconds: let the next one go anyway.
-  C_Timer.After(5, function()
-    if state.pending == r then
-      state.pending = nil
-      r.action, r.note = "done", "sent (no answer)"
+  -- No answer in 5 seconds: let the next one go anyway. 0.62.0: but not
+  -- while the game still holds the item (locked in the bags), so a fast
+  -- one-key wheel can't start a new post on top of it (up to 30 seconds).
+  local waited = 0
+  local function Check()
+    if state.pending ~= r then return end
+    waited = waited + 5
+    local busy = r.kind == "post" and CM.Stacks.ForEachSlot("allbags", function(_, _, info)
+      return info and info.itemID == r.itemID and info.isLocked
+    end)
+    if busy and waited < 30 then
+      r.note = "waiting for the game..."
       PostTab:Refresh()
+      C_Timer.After(5, Check)
+      return
     end
-  end)
+    state.pending = nil
+    r.postedN = (r.postedN or 0) + (r.sendQty or r.qty or 0)
+    if r.kind == "post" and r.postedN < (r.qty or 0) then
+      r.action, r.note = "post", ("sent %d of %d (no answer)"):format(r.postedN, r.qty)
+    else
+      r.action, r.note = "done", "sent (no answer)"
+    end
+    PostTab:Refresh()
+  end
+  C_Timer.After(5, Check)
   PostTab:Refresh()
 end
 
@@ -570,7 +582,7 @@ function PostTab:DoNext()
   end
   local text = r.action == "cancel"
     and ("Cancel your %s at %s?"):format(r.name, Money(r.price))
-    or ("Post %d %s at %s each?"):format(r.qty, r.name, Money(r.price))
+    or ("Post %d %s at %s each?"):format(r.sendQty or r.qty, r.name, Money(r.price))
   if state.usePopup then
     ns.ProtectedCall({ label = label, fn = fn, args = args, ask = text, onDone = function() Sent(r) end,
       onBlocked = function() CM.Print("Blizzard blocked that even from the box. Post it in the Sell tab.") end })
@@ -769,16 +781,12 @@ function PostTab:Build(parent)
   tab:RegisterEvent("OWNED_AUCTIONS_UPDATED")
   tab:RegisterEvent("COMMODITY_SEARCH_RESULTS_UPDATED")
   tab:RegisterEvent("ITEM_SEARCH_RESULTS_UPDATED")
-  tab:RegisterEvent("ITEM_KEY_ITEM_INFO_RECEIVED")
   tab:RegisterEvent("AUCTION_HOUSE_AUCTION_CREATED")
   tab:RegisterEvent("AUCTION_CANCELED")
   tab:RegisterEvent("AUCTION_HOUSE_POST_WARNING")
   tab:SetScript("OnEvent", function(_, event, arg)
     if event == "OWNED_AUCTIONS_UPDATED" then
       if state.waitingOwned then AfterOwned() end
-    elseif event == "ITEM_KEY_ITEM_INFO_RECEIVED" then
-      local r = state.current
-      if r and r.waitingKey and arg == r.itemID then Search(r, 1) end
     elseif event == "COMMODITY_SEARCH_RESULTS_UPDATED" or event == "ITEM_SEARCH_RESULTS_UPDATED" then
       local r = state.current
       local id = type(arg) == "table" and arg.itemID or arg
@@ -793,8 +801,16 @@ function PostTab:Build(parent)
       local r = state.pending
       if r then
         state.pending = nil
+        local sent = r.sendQty or r.qty or 0
         r.action, r.note = "done", r.kind == "cancel" and "cancelled" or "posted"
-        if r.kind == "post" then state.owned[r.itemID] = (state.owned[r.itemID] or 0) + (r.qty or 0) end
+        if r.kind == "post" then
+          state.owned[r.itemID] = (state.owned[r.itemID] or 0) + sent
+          r.postedN = (r.postedN or 0) + sent
+          if r.postedN < (r.qty or 0) then
+            -- One of several single items is up: the rest are next.
+            r.action, r.note = "post", ("posted %d of %d"):format(r.postedN, r.qty)
+          end
+        end
         PostTab:Refresh()
       end
     elseif event == "AUCTION_HOUSE_POST_WARNING" then
@@ -804,7 +820,7 @@ function PostTab:Build(parent)
         if r.isCommodity then
           CM.Try("ConfirmPostCommodity", C_AuctionHouse.ConfirmPostCommodity, r.location, r.duration, r.qty, r.price)
         else
-          CM.Try("ConfirmPostItem", C_AuctionHouse.ConfirmPostItem, r.location, r.duration, r.qty, nil, r.price)
+          CM.Try("ConfirmPostItem", C_AuctionHouse.ConfirmPostItem, r.location, r.duration, r.sendQty or 1, nil, r.price)
         end
       end)
     end

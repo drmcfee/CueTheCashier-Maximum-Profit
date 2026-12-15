@@ -267,12 +267,9 @@ end
 -- ------------------------------------------------------------------
 local function BagItems(list)
   local last = math.max(NUM_TOTAL_EQUIPPED_BAG_SLOTS or 0, NUM_BAG_SLOTS or 4, 5)
-  for bag = 0, last do
-    for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
-      local info = C_Container.GetContainerItemInfo(bag, slot)
-      if info and info.itemID then list[info.itemID] = true end
-    end
-  end
+  CM.Stacks.ForEachSlot("allbags", function(bag, slot, info)
+    if info and info.itemID then list[info.itemID] = true end
+  end)
 end
 
 local bankItems = {}
@@ -410,17 +407,7 @@ CM.RegisterEvent("Holdings", "TRADE_CLOSED", function() C_Timer.After(1, functio
 CM.RegisterEvent("Holdings", "BAG_UPDATE_DELAYED", CheckSoon)
 CM.RegisterEvent("Holdings", "BANKFRAME_OPENED", function()
   -- Items only in the bank show up here.
-  local B = Enum and Enum.BagIndex or {}
-  local list = { B.Bank or -1, B.Reagentbank or B.ReagentBank }
-  local first = math.max(NUM_TOTAL_EQUIPPED_BAG_SLOTS or 0, NUM_BAG_SLOTS or 4, 5) + 1
-  for bag = first, first + (NUM_BANKBAGSLOTS or 7) - 1 do list[#list + 1] = bag end
-  for i = 1, 6 do list[#list + 1] = B["CharacterBankTab_" .. i] end
-  for _, bag in ipairs(list) do
-    for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
-      local info = C_Container.GetContainerItemInfo(bag, slot)
-      if info and info.itemID then bankItems[info.itemID] = true end
-    end
-  end
+  for id in pairs(CM.Stacks.Counts("bank")) do bankItems[id] = true end
   CheckSoon()
 end)
 CM.RegisterEvent("Holdings", "UNIT_SPELLCAST_SUCCEEDED", function(_, unit, _, spellID)

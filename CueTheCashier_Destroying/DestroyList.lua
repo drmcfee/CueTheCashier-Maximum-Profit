@@ -35,29 +35,25 @@ local function SpellName()
   if GetSpellInfo then return (GetSpellInfo(id)) end
 end
 
-local function LastBag() return NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 end
 
 -- { { bag, slot, itemID, link, name, quality, value, market }, ... } best value first.
 function D.Scan()
   local list, ignore = {}, Ignored()
-  for bag = 0, LastBag() do
-    for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
-      local info = C_Container.GetContainerItemInfo(bag, slot)
-      local id = info and info.itemID
-      if id and not ignore[id] and not info.isLocked then
-        local quality = API.GetDisenchantInfo(id)
-        if QUALITIES[quality] then
-          local value = API.GetDisenchantValue(id)
-          list[#list + 1] = {
-            bag = bag, slot = slot, itemID = id, link = info.hyperlink, quality = quality,
-            name = C_Item.GetItemInfo(id) or ("Item " .. id),
-            value = type(value) == "number" and value or nil,
-            market = API.GetPrice(id, "auction.market"),
-          }
-        end
+  CM.Stacks.ForEachSlot("allbags", function(bag, slot, info)
+    local id = info and info.itemID
+    if id and not ignore[id] and not info.isLocked then
+      local quality = API.GetDisenchantInfo(id)
+      if QUALITIES[quality] then
+        local value = API.GetDisenchantValue(id)
+        list[#list + 1] = {
+          bag = bag, slot = slot, itemID = id, link = info.hyperlink, quality = quality,
+          name = C_Item.GetItemInfo(id) or ("Item " .. id),
+          value = type(value) == "number" and value or nil,
+          market = API.GetPrice(id, "auction.market"),
+        }
       end
     end
-  end
+  end)
   table.sort(list, function(a, b)
     if (a.value or 0) ~= (b.value or 0) then return (a.value or 0) > (b.value or 0) end
     return a.name < b.name

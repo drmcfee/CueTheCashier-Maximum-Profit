@@ -323,14 +323,11 @@ end
 local function BagCounts()
   local counts = {}
   local last = NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4
-  for bag = 0, last do
-    for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
-      local info = C_Container.GetContainerItemInfo(bag, slot)
-      if info and info.itemID then
-        counts[info.itemID] = (counts[info.itemID] or 0) + (info.stackCount or 1)
-      end
+  CM.Stacks.ForEachSlot("allbags", function(bag, slot, info)
+    if info and info.itemID then
+      counts[info.itemID] = (counts[info.itemID] or 0) + (info.stackCount or 1)
     end
-  end
+  end)
   return counts
 end
 
@@ -852,14 +849,10 @@ local function Build(p)
   end
 
   -- Shift-click an item anywhere while this tab is open: add it.
-  if HandleModifiedItemClick then
-    hooksecurefunc("HandleModifiedItemClick", function(link)
-      if not (p:IsVisible() and type(link) == "string" and IsShiftKeyDown()) then return end
-      if p.textBox:IsShown() then return end
-      local itemID = CM.ParseItemID(link)
-      if itemID then AddItem(itemID) end
-    end)
-  end
+  CM.OnItemClick(p, function(_, itemID)
+    if p.textBox:IsShown() then return end
+    if itemID then AddItem(itemID) end
+  end)
 end
 
 CM.RegisterMessage("GroupsTab", "CM_GROUPS_CHANGED", function() Refresh() end)

@@ -190,17 +190,13 @@ local function Build(p)
     GameTooltip:Show()
   end)
   p.itemBox:SetScript("OnLeave", GameTooltip_Hide)
-  if HandleModifiedItemClick then
-    hooksecurefunc("HandleModifiedItemClick", function(link)
-      if not (p:IsVisible() and type(link) == "string" and IsShiftKeyDown()) then return end
-      local id = CM.ParseItemID(link)
-      if id then
-        state.item = id
-        p.itemBox:SetText((C_Item.GetItemInfo(id)) or tostring(id))
-        Refresh()
-      end
-    end)
-  end
+  CM.OnItemClick(p, function(_, id)
+    if id then
+      state.item = id
+      p.itemBox:SetText((C_Item.GetItemInfo(id)) or tostring(id))
+      Refresh()
+    end
+  end)
   p.tryResult = Label(p, "", "GameFontHighlightSmall")
   p.tryResult:SetPoint("TOPLEFT", 16, TOP - 30)
   p.tryResult:SetPoint("RIGHT", p, "RIGHT", -20, 0)

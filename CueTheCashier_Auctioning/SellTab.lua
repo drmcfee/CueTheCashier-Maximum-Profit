@@ -155,12 +155,12 @@ local function SearchCurrent()
   if ok and info then return SendQuery() end
   state.waitingForKeyInfo = true
   local key = state.itemKey
-  C_Timer.After(5, function()
+  CM.WhenItemKeyReady(key, function(loaded)
     if state.waitingForKeyInfo and state.itemKey == key then
-      CM.Debug("Sell: item info never arrived, searching anyway.")
+      if not loaded then CM.Debug("Sell: item info never arrived, searching anyway.") end
       SendQuery()
     end
-  end)
+  end, 5)
 end
 
 function SellTab:SetItem(location)
@@ -534,26 +534,19 @@ function SellTab:Build(parent)
   -- puts it in the slot.
   local function FindInBags(link)
     local itemID = tonumber(link:match("item:(%d+)"))
-    for bag = 0, (NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4) do
-      for slotIndex = 1, C_Container.GetContainerNumSlots(bag) or 0 do
-        local l = C_Container.GetContainerItemLink(bag, slotIndex)
-        if l == link or (l and itemID and tonumber(l:match("item:(%d+)")) == itemID) then
-          return ItemLocation:CreateFromBagAndSlot(bag, slotIndex)
-        end
-      end
-    end
-  end
-  if HandleModifiedItemClick then
-    hooksecurefunc("HandleModifiedItemClick", function(link, location)
-      if not (tab:IsVisible() and type(link) == "string") then return end
-      if not (IsShiftKeyDown() or IsControlKeyDown()) then return end
-      -- Newer clients pass where the item is; otherwise find it in the bags.
-      if not (type(location) == "table" and location.IsBagAndSlot and location:IsBagAndSlot()) then
-        location = FindInBags(link)
-      end
-      if location then SellTab:SetItem(location) end
+    local bag, slot = CM.Stacks.ForEachSlot("allbags", function(b, s, info)
+      local l = info and C_Container.GetContainerItemLink(b, s)
+      return l == link or (l and itemID and tonumber(l:match("item:(%d+)")) == itemID)
     end)
+    if bag then return ItemLocation:CreateFromBagAndSlot(bag, slot) end
   end
+  CM.OnItemClick(tab, function(link, _, location)
+    -- Newer clients pass where the item is; otherwise find it in the bags.
+    if not (type(location) == "table" and location.IsBagAndSlot and location:IsBagAndSlot()) then
+      location = FindInBags(link)
+    end
+    if location then SellTab:SetItem(location) end
+  end, "shift|ctrl")
 
   -- Right-click in bags: Blizzard hands the item to its own (hidden) sell
   -- page; we pick it up when our Sell tab is open.
@@ -569,7 +562,6 @@ function SellTab:Build(parent)
   tab:RegisterEvent("ITEM_SEARCH_RESULTS_UPDATED")
   tab:RegisterEvent("COMMODITY_SEARCH_RESULTS_UPDATED")
   tab:RegisterEvent("AUCTION_HOUSE_AUCTION_CREATED")
-  tab:RegisterEvent("ITEM_KEY_ITEM_INFO_RECEIVED")
   tab:RegisterEvent("AUCTION_HOUSE_POST_WARNING")
   tab:RegisterEvent("PLAYER_MONEY")
   tab:SetScript("OnEvent", function(_, event, arg)
@@ -589,8 +581,6 @@ function SellTab:Build(parent)
             GetCopper(tab.buyoutInput))
         end
       end)
-    elseif event == "ITEM_KEY_ITEM_INFO_RECEIVED" then
-      if state.waitingForKeyInfo and state.itemKey and arg == state.itemKey.itemID then SendQuery() end
     elseif state.location and tab:IsVisible() and state.itemKey
         and (arg == state.itemKey.itemID or (type(arg) == "table" and arg.itemID == state.itemKey.itemID)) then
       state.answered = true

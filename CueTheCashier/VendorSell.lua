@@ -45,7 +45,6 @@ local function BagsAndBank(id)
   return ok and n or 0
 end
 
-local function LastBag() return NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4 end
 
 -- ------------------------------------------------------------------
 -- The vendor-buy list
@@ -172,14 +171,11 @@ function V.Plan(withOps)
   V.Clamp()
   local c = Char()
   local bags = {}
-  for bag = 0, LastBag() do
-    for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
-      local info = C_Container.GetContainerItemInfo(bag, slot)
-      if info and info.itemID and not info.isLocked and not info.hasNoValue then
-        bags[info.itemID] = (bags[info.itemID] or 0) + (info.stackCount or 1)
-      end
+  CM.Stacks.ForEachSlot("allbags", function(bag, slot, info)
+    if info and info.itemID and not info.isLocked and not info.hasNoValue then
+      bags[info.itemID] = (bags[info.itemID] or 0) + (info.stackCount or 1)
     end
-  end
+  end)
   local plan, total = {}, 0
   for id, inBags in pairs(bags) do
     local price = SellPrice(id)
@@ -211,14 +207,11 @@ local function Slots(plan)
   local want = {}
   for _, p in ipairs(plan) do want[p.itemID] = p.count end
   local stacks = {}
-  for bag = 0, LastBag() do
-    for slot = 1, (C_Container.GetContainerNumSlots(bag) or 0) do
-      local info = C_Container.GetContainerItemInfo(bag, slot)
-      if info and info.itemID and want[info.itemID] and not info.isLocked then
-        stacks[#stacks + 1] = { bag = bag, slot = slot, itemID = info.itemID, count = info.stackCount or 1 }
-      end
+  CM.Stacks.ForEachSlot("allbags", function(bag, slot, info)
+    if info and info.itemID and want[info.itemID] and not info.isLocked then
+      stacks[#stacks + 1] = { bag = bag, slot = slot, itemID = info.itemID, count = info.stackCount or 1 }
     end
-  end
+  end)
   table.sort(stacks, function(a, b) return a.count > b.count end)
   local out = {}
   for _, s in ipairs(stacks) do

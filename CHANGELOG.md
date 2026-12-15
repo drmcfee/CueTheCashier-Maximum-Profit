@@ -3,6 +3,32 @@
 All notable changes to CueTheCashier: Maximum Profit. Newest first.
 Versions below 1.0 are beta: saved data is kept between versions, but settings and commands can still change.
 
+## 0.62.0
+
+- Task List: **Expired auctions**, per character. Items back in a character's mailbox ("in mail"),
+  and auctions past their time whose mail hasn't been seen yet ("mail coming"). On the character
+  itself at a mailbox, click a row to take every expired item out of the mail (other mail stays).
+  Each post now remembers which character made it; older posts show as "A character".
+- Fix: posting several items that don't stack (bags, gear) from the Post tab or the one-key wheel
+  went on to the next item after the first one, and the rest could stay stuck until a relog. Now
+  each one is posted on its own press, the row stays until all of them are up ("posted 1 of 3"), and
+  no new post starts while the game still holds the last one.
+- New shared library **LibBagStacks-1.0** (in `CueTheCashier/Libs`, loaded with LibStub, GPL-3). It
+  finds stacks and free slots in bags and bank, picks the stacks that make an exact count, splits
+  stacks safely (waits until the split part is on the cursor, then until the new stack is there),
+  attaches and trims mails, and takes mail attachments one at a time. Other addons can use it too.
+- Mail filling for other characters, the Task List's Bank and Mailbox rows, Bank Moves, the Mail
+  button, posting, vendor selling, the Ledger, Holdings, the Destroy list and the Groups tab now all
+  use it instead of their own copies, so a fix in one place fixes all of them.
+- Bank Moves now waits for a split part before placing it (the same timing problem the mail filler
+  had).
+- The Task List's Mailbox row takes as many attachments as are needed, not just one.
+- Shift-click (and Ctrl-click) on items for the Groups, Operations, Prices, Buy and Sell tabs goes
+  through one shared hook; waiting until the auction house knows an item before searching is one
+  shared helper for the Sell, Post, Deal and item pages.
+- Fix: a Bank row in the Task List took a whole stack (15 Wool Cloth when 4 were needed). It now
+  takes whole stacks only while they fit and splits off the rest into a free bag slot.
+
 ## 0.61.0
 
 - Farm List: **Clear all** empties the whole list (also from the Control Center's Farming row, the top

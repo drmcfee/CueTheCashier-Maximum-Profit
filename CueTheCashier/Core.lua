@@ -12,13 +12,17 @@ local ADDON_NAME, CM = ...
 _G.CueTheCashier = CM
 
 CM.ADDON_NAME = ADDON_NAME
-CM.version = "0.61.0"
+CM.version = "0.62.0"
 CM.NAME = "CueTheCashier: Maximum Profit"
 -- Icons (TGA, power of two). Folder names stay CueTheCashier* so saved data keeps working.
 CM.ICON = "Interface\\AddOns\\CueTheCashier\\Media\\icon128"
 CM.ICON_ROUND = "Interface\\AddOns\\CueTheCashier\\Media\\icon_round"
 
 -- Bump when the saved data layout changes.
+-- Shared bag and mail moves (0.62.0): their step errors go to our log.
+CM.Stacks = LibStub("LibBagStacks-1.0")
+CM.Stacks.onError = function(text) if CM.Log then CM.Log(text) end end
+
 local DB_VERSION = 3
 
 local function Print(msg)

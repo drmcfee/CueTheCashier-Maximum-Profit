@@ -17,14 +17,11 @@ local pending -- { bags = counts, t = time }
 
 local function BagCounts()
   local counts = {}
-  for bag = 0, (NUM_TOTAL_EQUIPPED_BAG_SLOTS or NUM_BAG_SLOTS or 4) do
-    for slot = 1, C_Container.GetContainerNumSlots(bag) or 0 do
-      local info = C_Container.GetContainerItemInfo(bag, slot)
-      if info and info.itemID then
-        counts[info.itemID] = (counts[info.itemID] or 0) + (info.stackCount or 1)
-      end
+  CM.Stacks.ForEachSlot("allbags", function(bag, slot, info)
+    if info and info.itemID then
+      counts[info.itemID] = (counts[info.itemID] or 0) + (info.stackCount or 1)
     end
-  end
+  end)
   return counts
 end
 

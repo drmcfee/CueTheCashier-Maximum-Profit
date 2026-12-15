@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Public beta</b> · version 0.61.0 · GPL-3.0 · <code>/cmp</code>
+  <b>Public beta</b> · version 0.62.0 · GPL-3.0 · <code>/cmp</code>
 </p>
 
 ---
@@ -109,7 +109,8 @@ button switches back. Its tabs:
   **Still up** (what the rest brings if it all sells, after the auction house cut).
 - **Post**: **Post Scan** lists bag items with the price and amount your Posting operations give.
   Right-click an item there and pick **Never post this** to leave it out for good (the **Ignored**
-  button lists them and lets you undo it).
+  button lists them and lets you undo it). Items that don't stack (bags, gear) post one per click; the
+  row stays ("posted 1 of 3") until all are up.
   **Cancel Scan** lists your auctions that someone undercut. The button at the bottom right posts or
   cancels the top line, one click each. **Anti-bait**: when the cheapest auction is one stack or less and
   far under the next price (50% by default), the Posting operation decides: post against the next price
@@ -169,6 +170,9 @@ them yourself with a recipe any of your characters knows.
   farm it: the zones and creatures (with level) your characters got it from, plus a rough tip for common
   materials. **Clear all** (also in the Control Center or `/cmp farm clear`) sends unfinished items back
   to the Task List to buy; **Remove done** takes off only the finished ones.
+- **Expired auctions** (Task List): per character, what came back from the auction house ("in mail")
+  and what is past its time but not seen in the mail yet ("mail coming"). On that character at a
+  mailbox, click the row to take only the expired items out of the mail.
 - **Never craft something**: Ctrl+right-click a craft in the Task List or the What to craft guide (or
   `/cmp prof block <item>`) to block it on all your characters; Control Center > Blocked crafts undoes
   it. A Crafting operation with **Most to craft at once** 0 does the same for its groups. What to craft
@@ -224,6 +228,8 @@ undercutting only costs you), and crafting wants at least 30% profit over the cr
 - **Send Mail**: the small arrow right of the To: box opens a menu with your alts, recent names, friends
   and guild, and **Send by Mailing operations**, which mails group items to the characters your rules name.
 - **Bank Moves** (bank window): **To Bank** and **To Bags** by your Warehousing operations, or a whole group.
+  Splits wait until the split part is really there, and a Task List Bank row takes only what is
+  needed (4 of a stack of 15 leaves 11 in the bank).
 - **Sell to Vendor** (merchant window): sells what you bought to vendor, and with Shift also items whose
   Vendoring operation says so.
 
@@ -317,6 +323,7 @@ to hear whether it works for you, even if the answer is just "fine". Step-by-ste
 
 | Feature | Since | What to check |
 |---|---|---|
+| [Expired auctions, single posts, bank take](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#expired-auctions-0620) | 0.62.0 | Expired auctions in the Task List, posting bags and gear one per press, Bank rows taking only what is needed, everything that now uses LibBagStacks. |
 | [Farm List clear, mail from the mailbox](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#farm-list-clear-0610) | 0.61.0 | Clear all in four places, Mail rows taking bought items out of the inbox and filling the mail. |
 | [Farm List](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#farm-list-0600) | 0.60.0 | The Farm List: adding from the Task List, crafted items as their reagents, goals, where to farm, Clear. |
 | [Escape and the Task List](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#escape-and-the-task-list-0590) | 0.59.0 | Escape closes other windows first and the Task List last, without opening the game menu. |
@@ -402,6 +409,10 @@ Not yet. Everything comes from your own scans and mail. A desktop companion app 
 CMP has a public API (`CueTheCashier.API`) for price sources, groups, the Task List and more, and
 you can write your own modules. See the API section in
 [`CueTheCashier/README.md`](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/README.md#for-addon-makers-the-api) and `CueTheCashier/API.lua`.
+
+**LibBagStacks-1.0** (in `CueTheCashier/Libs`, loaded with LibStub) finds stacks and free slots in
+bags and bank, picks stacks for an exact count, splits safely, fills and trims mails and takes mail
+attachments one at a time. Other addons can embed it too (GPL-3).
 
 Pull requests are welcome. Please open an issue first for anything big, so we can talk about it.
 
