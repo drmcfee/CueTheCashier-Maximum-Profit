@@ -1069,6 +1069,8 @@ function L.Clear()
   wipe(Accepted())
   wipe(Limited())
   Answered()
+  -- 0.63.0: also the Expired auctions rows (they stayed after Clear).
+  if CM.API.DismissExpiredAuctions then CM.Try("Clear expired", CM.API.DismissExpiredAuctions) end
   L.Refresh()
 end
 

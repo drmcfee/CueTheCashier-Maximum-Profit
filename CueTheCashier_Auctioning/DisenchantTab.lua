@@ -12,6 +12,8 @@ local function DisenchantDeal(b)
   local value, complete = API.GetDisenchantValue(b.itemKey.itemID, b.itemKey.itemLevel)
   if value == "wait" then return "wait" end
   if not value or value <= 0 or not complete then return end -- a material without a price
+  -- Enchanting too low on this character (by the table or an earlier refusal).
+  if API.CanDisenchantNow and not API.CanDisenchantNow(b.itemKey.itemID, b.itemKey.itemLevel) then return end
   if b.minPrice and b.minPrice > 0 and value > b.minPrice then
     return { disenchant = value, ref = value, limit = value - 1, why = "Market" }
   end

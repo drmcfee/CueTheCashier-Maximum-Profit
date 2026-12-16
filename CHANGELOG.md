@@ -3,6 +3,44 @@
 All notable changes to CueTheCashier: Maximum Profit. Newest first.
 Versions below 1.0 are beta: saved data is kept between versions, but settings and commands can still change.
 
+## 0.63.0
+
+- Fix: the **Disenchant** tab could suggest buying gear you can't disenchant (a wand was reported).
+  Two causes are now handled. Your Enchanting skill must be high enough for the item's level (the
+  classic skill table; a character without Enchanting is not checked, so you can still buy for an
+  enchanter alt). And some items are flagged by the game as not disenchantable, which nothing in the
+  item info shows: when the game refuses a disenchant, the item is remembered for the whole account
+  and left out of the Disenchant tab, the Destroy list and the disenchant tooltip lines. If the
+  refusal was "skill too low", the item comes back once your Enchanting is higher.
+  `/cmp dis reset` forgets the remembered items.
+- Fix: **Buy Reagents** at a merchant had to be clicked several times because the game answered
+  "object is busy" and dropped some purchases. Purchases now go one at a time: each waits until it
+  has arrived, and a "busy" answer tries the same purchase again with a slightly longer pause. The
+  pause starts at nothing, grows in small steps only when the merchant is busy, and shrinks again
+  after a run of smooth buys, so buying stays as fast as the server allows. The pause is remembered
+  between sessions.
+- Fix: the Task List's **Expired auctions** kept "mail coming" rows after the mail was taken, and
+  Clear didn't remove them. Posts from before 0.62.0 (shown as "A character") are closed at login,
+  since no mailbox can tell whose they are. At a mailbox, an auction that ended over 15 minutes ago
+  with no expired mail there has sold (or its mail was taken) and leaves the list; a sale mail that
+  comes later still counts it as sold.
+- Task List: **Clear** also takes away the Expired auctions rows, and **Ctrl-click** takes one row
+  off. The mail itself is not touched; items still in a mailbox show again when that character
+  opens it.
+- Fix: the **Ledger** could list one auction sale (or buy, or expired auction) twice. A mail has no
+  id, so it was recognised by its contents, and some of them (like the buyer's name) can arrive a
+  moment after the first read, so the same mail looked new. Now a mail is recognised by its item,
+  money and expiry time, a value missing in one read matches any value, and equal mails are counted
+  (two equal sales in the mailbox are two lines, never more). Taking or deleting a mail is noted, so
+  an equal sale that comes later is still counted.
+- Ledger: lines added twice before this version are taken out once, when the Ledger first loads
+  (at a mailbox, merchant, the auction house or the main window), using the list of mails the
+  ledger kept (the last 31 days). This includes doubles recorded within the same second. Two equal
+  sales to two different buyers stay. Nothing is lost:
+  the lines taken out are kept, and `/cmp ledger restore` puts them back.
+- Fix: the Ledger read the wrong invoice value as the count of a sale or buy from mail, so a stack
+  sold or bought through Blizzard's window could be recorded as 1.
+
 ## 0.62.0
 
 - Task List: **Expired auctions**, per character. Items back in a character's mailbox ("in mail"),

@@ -49,7 +49,7 @@ local function Build()
   f:LoadPosition(ns.db.settings, "shopPos")
   f.OnMoved = function(self) self:SavePosition(ns.db.settings, "shopPos") end
   -- The Crafting List's buttons (0.46.0, a tester: one list).
-  f:AddButton("Clear", 60, function() ns.CraftList.Clear() end, "Takes every craft off the list, on all your characters (also crafts already mailed or made).")
+  f:AddButton("Clear", 60, function() ns.CraftList.Clear() end, "Takes every craft off the list, on all your characters (also crafts already mailed or made), and the Expired auctions rows.")
   local queue = f:AddButton("Queue...", 90, function(self, button)
     if button == "RightButton" then ns.CraftList.QueueMenu(self) else ns.GroupPicker.Show() end
   end, "Click: pick groups and queue their profitable recipes.\nRight-click: all profitable recipes, only the open profession, or restock items.")
@@ -663,15 +663,21 @@ local function Lines(sec, crafts)
   local expired = CM.API.GetExpiredAuctions and CM.API.GetExpiredAuctions() or {}
   if #expired > 0 then
     Header("Expired auctions")
+    -- 0.63.0: Ctrl-click takes a row off (a tester's wish); Clear takes all.
+    local dismiss = CM.API.DismissExpiredAuctions
     for _, c in ipairs(expired) do
-      local who = c.char == "?" and "A character" or c.char
+      local who = c.char == "?" and "Unknown character" or c.char
       for _, it in ipairs(c.items) do
         local inMail = it.where == "mail"
+        local char, id, where = c.char, it.id, it.where
         lines[#lines + 1] = { left = ("%s: %d x %s"):format(who, it.n, Name(it.id)),
           right = GRAY .. (inMail and (c.mine and "take" or "in mail") or "mail coming") .. "|r", itemID = it.id,
           tip = { inMail and ("Back in %s's mailbox."):format(who) or "Past its time; the mail with it comes back to the character who posted it.",
-            c.mine and "Click at a mailbox to take every expired item out." or ("Log in on %s to take it."):format(who) },
-          onClick = function()
+            c.mine and "Click at a mailbox to take every expired item out." or ("Log in on %s to take it."):format(who),
+            dismiss and "Ctrl-click: take this row off the list (the mail itself is not touched)." or nil },
+          onClick = function(button)
+            if button ~= "LeftButton" then return end
+            if dismiss and IsControlKeyDown and IsControlKeyDown() then dismiss(char, id, where); return end
             if c.mine then CM.API.TakeExpiredAuctions()
             else CM.Print(("Log in on %s and open a mailbox to take it."):format(who)) end
           end }

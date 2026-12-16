@@ -40,7 +40,14 @@ function Module:OnEnable()
   end)
   self:RegisterEvent("LOOT_OPENED", Recorder.LootShown)
   self:RegisterEvent("LOOT_READY", Recorder.LootShown)
-  self:RegisterCommand("dis", function() ns.Recorder.Report() end, "/cmp dis")
+  self:RegisterCommand("dis", function(_, rest)
+    if (rest or ""):lower():match("^%s*reset") then
+      CM.API.ForgetDisenchantRefused()
+      Module:Print("Forgot the items that couldn't be disenchanted.")
+    else
+      ns.Recorder.Report()
+    end
+  end, "/cmp dis [reset]")
   self:RegisterCommand("destroy", function(_, rest)
     if rest == "list" then ns.DestroyList.Report() else ns.DestroyList.Toggle() end
   end, "/cmp destroy [list]")

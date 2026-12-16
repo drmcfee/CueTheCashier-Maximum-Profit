@@ -4,8 +4,30 @@ One list per module. Run a module's list when it is new or changed, tick each li
 anything odd together with the debug log: `/cmp debug` first, then `/cmp log`, Pause, Select All,
 Ctrl+C. Chat can't be copied, the log can.
 
-Before every list: install all seven folders, log in, `/cmp status` shows version 0.62.0 and every
+Before every list: install all seven folders, log in, `/cmp status` shows version 0.63.0 and every
 module, and there is no Lua error box.
+
+## Stuck "mail coming" rows (0.63.0)
+
+1. Log in: the old "A character: ... mail coming" rows are gone.
+2. Post something cheap with the shortest time on this character; when it sells, open the mailbox
+   and take the sale mail. Its row doesn't stay as "mail coming".
+3. Ctrl-click an Expired auctions row: only that row goes. Clear: all of them go (with the crafts).
+
+## Ledger double lines (0.63.0)
+
+Back up `WTF/Account/<account>/SavedVariables/CueTheCashier_Accounting.lua` first.
+
+1. Log in on the character whose sales showed twice. Chat says "Ledger: took out n lines that one
+   auction mail had added twice". The Ledger's Sold page shows each of those sales once; real equal
+   sales (two buyers) still show twice. With no doubles, there is no message.
+2. `/cmp ledger restore` puts the taken-out lines back (only to check; the doubles come back too).
+3. Sell a few items, then open the mailbox and let all the sale mails show: each sale is one line,
+   also after closing and opening the mailbox again.
+4. Sell two of the same item at the same price: two lines. Take one mail, sell one more of the same,
+   open the mailbox again: three lines.
+5. A stack sold through Blizzard's window shows the right count, not 1.
+6. An expired auction mail adds one Expired line, also after reopening the mailbox.
 
 ## Expired auctions (0.62.0)
 
@@ -841,6 +863,16 @@ Other characters
 
 Found in game, to look at later (a tester decides when).
 
+- FIXED in 0.63.0, tested in game 15 Dec (14 Dec, bug): the Disenchant tab suggested a wand that couldn't be
+  disenchanted. Now checks Enchanting skill against the item level (classic table, a guess for Forever)
+  and remembers items the game refuses ("cannot be disenchanted" or "skill too low"). Test: try to
+  disenchant the item once; with `/cmp debug` the log says "Disenchant: item N can't be disenchanted"
+  (or "Enchanting X is too low"); search the Disenchant tab again: the item is gone. `/cmp dis reset`
+  brings it back.
+- FIXED in 0.63.0, tested in game 15 Dec (14 Dec, bug): Buy Reagents had to be clicked several times ("object
+  is busy"). Purchases now go one at a time and a busy one is tried again with a slightly longer pause.
+  Test: need 40+ of a vendor reagent, click Buy Reagents once: everything arrives with one click. With
+  `/cmp debug` the log shows "Merchant: N of N purchases done, X busy answers, gap Y s".
 - FIXED in 0.58.0, needs testing (10 Dec, bug): mail fill put whole stacks in (20 Light Leather for 1, 40
   Linen Cloth for 30) with "The item was not found" errors. Likely cause: the split part reaches the
   cursor a moment later, so placing it at once failed and later clicks mixed up stacks. Splits now wait

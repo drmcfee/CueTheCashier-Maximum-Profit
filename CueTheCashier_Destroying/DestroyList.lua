@@ -43,7 +43,7 @@ function D.Scan()
     local id = info and info.itemID
     if id and not ignore[id] and not info.isLocked then
       local quality = API.GetDisenchantInfo(id)
-      if QUALITIES[quality] then
+      if QUALITIES[quality] and (not API.CanDisenchantNow or API.CanDisenchantNow(id)) then
         local value = API.GetDisenchantValue(id)
         list[#list + 1] = {
           bag = bag, slot = slot, itemID = id, link = info.hyperlink, quality = quality,

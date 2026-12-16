@@ -63,6 +63,11 @@ function Module:OnEnable()
 
   -- Mail and merchants.
   self:RegisterEvent("MAIL_INBOX_UPDATE", function() Try("Ledger mail", Ledger.ScanMail, Ledger) end)
+  -- 0.63.0: mails taken or deleted (only watched, never replaced), so an
+  -- equal mail that comes later is counted.
+  for _, fn in ipairs({ "TakeInboxMoney", "AutoLootMailItem", "TakeInboxItem", "DeleteInboxItem" }) do
+    if _G[fn] then hooksecurefunc(fn, function(i) Try("Ledger mail taken", Ledger.MailTaken, Ledger, i) end) end
+  end
   self:RegisterEvent("MERCHANT_SHOW", function() Try("Ledger merchant", Ledger.StartMerchant) end)
   self:RegisterEvent("MERCHANT_CLOSED", function() Try("Ledger merchant", Ledger.MerchantClosed) end)
   self:RegisterEvent("BAG_UPDATE_DELAYED", Ledger.BagsOrMoneyChanged)
@@ -91,7 +96,9 @@ function Module:OnEnable()
       1, 1, 1, p < 0 and 1 or 0, p < 0 and 0.13 or 1, p < 0 and 0.13 or 0)
   end)
 
-  self:RegisterCommand("ledger", function() ns.LedgerUI:Toggle() end, "/cmp ledger")
+  self:RegisterCommand("ledger", function(_, rest)
+    if (rest or ""):lower():match("^%s*restore") then Ledger:RestoreDoubles() else ns.LedgerUI:Toggle() end
+  end, "/cmp ledger [restore]")
   Try("Sale rates", Ledger.SaleRates, Ledger)
   ns.AddToMainWindow()
 end

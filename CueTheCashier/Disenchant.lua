@@ -111,10 +111,107 @@ function DE.ItemFacts(itemID, level)
   local _, _, _, equipLoc, _, classID = C_Item.GetItemInfoInstant(itemID)
   if classID ~= ARMOR and classID ~= WEAPON then return nil end
   if NOT_DISENCHANTABLE_SLOT[equipLoc] or equipLoc == "" then return nil end
+  if DE.NeverDisenchant(itemID) then return nil end
   local name, _, quality, itemLevel = C_Item.GetItemInfo(itemID)
   if not name then return "wait" end
   if not level or level <= 0 then level = itemLevel end
   return quality, level, classID
+end
+
+-- ------------------------------------------------------------------
+-- Items the game refused to disenchant. Some gear (several wands among
+-- them) is flagged as not disenchantable, and nothing in the item info
+-- says so. When a disenchant fails, the item is remembered (account wide,
+-- CueTheCashierDB.noDisenchant):
+--   [itemID] = true        the game said it can't be disenchanted at all
+--   [itemID] = { skill = n } Enchanting skill n was too low for it
+-- ------------------------------------------------------------------
+local function NoDE()
+  if not CueTheCashierDB then return nil end
+  CueTheCashierDB.noDisenchant = CueTheCashierDB.noDisenchant or {}
+  return CueTheCashierDB.noDisenchant
+end
+
+function DE.NeverDisenchant(itemID)
+  local t = NoDE()
+  return t and t[itemID] == true or false
+end
+
+-- This character's Enchanting skill, or nil when it doesn't know Enchanting.
+function DE.EnchantingSkill()
+  if not (GetProfessions and GetProfessionInfo) then return nil end
+  local p1, p2 = GetProfessions()
+  for _, i in ipairs({ p1, p2 }) do
+    local _, _, rank, _, _, _, skillLine = GetProfessionInfo(i)
+    if skillLine == 333 then return rank end
+  end
+end
+
+-- Enchanting skill needed to disenchant, by item level (the classic rule;
+-- a guess for Forever until tested). { maxLevel, skill }
+local SKILL_NEEDED = {
+  { 20, 1 }, { 25, 25 }, { 30, 50 }, { 35, 75 }, { 40, 100 }, { 45, 125 },
+  { 50, 150 }, { 55, 175 }, { 60, 200 }, { 65, 225 }, { 1000, 300 },
+}
+function DE.SkillNeeded(quality, level)
+  if not level then return nil end
+  if quality == 4 then return level <= 60 and 225 or 300 end
+  for _, t in ipairs(SKILL_NEEDED) do
+    if level <= t[1] then return t[2] end
+  end
+end
+
+-- true when this character can disenchant the item now (false when its
+-- Enchanting is too low, by the table or by an earlier refusal). A
+-- character without Enchanting (buying for an alt) is not checked.
+function DE.CanDisenchantNow(itemID, level)
+  local quality, lvl = DE.ItemFacts(itemID, level)
+  if not quality then return false end
+  if quality == "wait" then return true end
+  local skill = DE.EnchantingSkill()
+  if not skill then return true end
+  local need = DE.SkillNeeded(quality, lvl)
+  if need and skill < need then return false end
+  local t = NoDE()
+  local e = t and t[itemID]
+  if type(e) == "table" and e.skill and skill <= e.skill then return false end
+  return true
+end
+
+-- Which item the Disenchant spell was used on: the last bag item used
+-- while a spell waited for a target (bag click or the Destroy macro).
+local lastTarget -- { id, t }
+local function NoteTarget(bag, slot)
+  if not (SpellIsTargeting and SpellIsTargeting()) then return end
+  local info = C_Container and C_Container.GetContainerItemInfo and C_Container.GetContainerItemInfo(bag, slot)
+  if info and info.itemID then lastTarget = { id = info.itemID, t = GetTime() } end
+end
+if C_Container and C_Container.UseContainerItem and hooksecurefunc then
+  hooksecurefunc(C_Container, "UseContainerItem", NoteTarget)
+end
+
+function DE.OnError(_, a, b)
+  local msg = type(b) == "string" and b or a
+  if type(msg) ~= "string" or not lastTarget or GetTime() - lastTarget.t > 2 then return end
+  local t = NoDE()
+  if not t then return end
+  local id = lastTarget.id
+  if msg == ERR_CANT_BE_DISENCHANTED then
+    t[id] = true
+    lastTarget = nil
+    CM.Debug(("Disenchant: item %d can't be disenchanted; it is left out from now on."):format(id))
+  elseif msg == ERR_CANT_BE_DISENCHANTED_SKILL then
+    local skill = DE.EnchantingSkill()
+    if skill and t[id] ~= true then t[id] = { skill = skill } end
+    lastTarget = nil
+    CM.Debug(("Disenchant: Enchanting %s is too low for item %d."):format(tostring(skill), id))
+  end
+end
+CM.RegisterEvent(DE, "UI_ERROR_MESSAGE", function(...) CM.Try("Disenchant error", DE.OnError, ...) end)
+
+-- /cmp dis reset: forget the refused items.
+function DE.ForgetRefused()
+  if CueTheCashierDB then CueTheCashierDB.noDisenchant = {} end
 end
 
 function DE.MaterialPrice(itemID)

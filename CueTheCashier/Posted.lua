@@ -13,10 +13,12 @@
 -- Saved (new table, nothing old is touched):
 --   CueTheCashierDB.posted["<server key>"] = { nextId = n, list = {
 --     [id] = { id, item, name, qty, unit (copper each), t (posted), hours,
---              auctionID?, state = "open" | "sold" | "expired" | "cancelled" | "lost",
+--              auctionID?, state = "open" | "sold" | "expired" | "cancelled" | "lost" | "gone",
 --              closed?, money? (after the cut) } } }
 -- Closed entries are kept 30 days. An open entry with no mail 31 days
 -- after its end (the mail would be gone by then) is closed as "lost".
+-- 0.63.0: "gone" = past its time, but no expired mail came for it (sold
+-- and its sale mail missed, or dismissed); a sale mail can still close it.
 -- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 local API = CM.API
@@ -79,12 +81,13 @@ local function Same(e, itemID, name)
 end
 
 -- The open entry that fits a mail best: same item; then the same count;
--- then the price closest to money / qty; oldest first.
+-- then the price closest to money / qty; oldest first. 0.63.0: an entry
+-- closed as "gone" still fits, after every open one.
 function P.Match(itemID, name, qty, each)
   local best, bestScore
   for _, e in pairs(Store().list) do
-    if e.state == "open" and Same(e, itemID, name) then
-      local score = 0
+    if (e.state == "open" or e.state == "gone") and Same(e, itemID, name) then
+      local score = e.state == "gone" and 10000 or 0
       if qty and e.qty ~= qty then score = score + 1000 end
       if each and e.unit and e.unit > 0 then
         score = score + math.min(math.abs(each - e.unit) / e.unit, 1) * 100
@@ -157,6 +160,12 @@ function P.Tidy()
       Store().list[id] = nil
     elseif e.state == "open" and e.t + (e.hours or 2) * 3600 + MAIL_DAYS < now then
       Close(e, "lost")
+    elseif e.state == "open" and not e.char and e.t + (e.hours or 2) * 3600 < now then
+      -- 0.63.0: posts from before 0.62.0 don't know who posted them, so no
+      -- mailbox can ever settle them (they stayed as "A character: mail
+      -- coming"). Their mail, if any, still shows when its character opens
+      -- a mailbox.
+      Close(e, "gone")
     end
   end
 end
@@ -185,10 +194,14 @@ end
 -- ------------------------------------------------------------------
 local function IsExpiredMail(i) return API.GetMailKind and API.GetMailKind(i) == "expired" end
 
+-- How long after its end an expired auction's mail may take to arrive.
+local MAIL_GRACE = 15 * 60
+
 function P.ReadExpiredMail()
   if not (GetInboxNumItems and GetInboxItem) then return end
+  local shown, total = GetInboxNumItems()
   local items = {}
-  for i = 1, GetInboxNumItems() do
+  for i = 1, shown do
     if IsExpiredMail(i) then
       for a = 1, (ATTACHMENTS_MAX_RECEIVE or 16) do
         local _, id, _, n = GetInboxItem(i, a)
@@ -201,16 +214,61 @@ function P.ReadExpiredMail()
   -- (the Ledger closes them when it reads the mail; it may not be loaded).
   local left = {}
   for id, n in pairs(items) do left[id] = n end
+  -- 0.63.0: the whole inbox is in view (not over the 50 shown), so an
+  -- auction of ours that ended a while ago and has no expired mail here
+  -- won't get one: it sold (or its mail was taken). It leaves "mail
+  -- coming" (closed as "gone"; a late sale mail still closes it as sold).
+  local whole = MailFrame and MailFrame:IsShown() and (total or shown) <= shown
+  local now, changed = time(), false
   for _, e in ipairs(P.Open()) do
-    if e.overdue and e.char == Me() and (left[e.item] or 0) >= e.qty then
-      e.mailSeen = true
-      left[e.item] = left[e.item] - e.qty
+    if e.overdue and e.char == Me() then
+      if (left[e.item] or 0) >= e.qty then
+        if not e.mailSeen then e.mailSeen, changed = true, true end
+        left[e.item] = left[e.item] - e.qty
+      elseif whole and now > e.t + (e.hours or 2) * 3600 + MAIL_GRACE then
+        -- seen in the mail before and now taken: it came back
+        Close(e, e.mailSeen and "expired" or "gone")
+        if e.mailSeen and CM.Holdings then CM.Holdings.Returned(e.item, e.qty) end
+        changed = true
+      end
     end
   end
   s.mail = type(s.mail) == "table" and s.mail or {}
   local before = s.mail[Me()]
   s.mail[Me()] = next(items) and { t = time(), items = items } or nil
-  if before or s.mail[Me()] then CM.SendMessage("CM_EXPIRED_CHANGED") end
+  if changed or before or s.mail[Me()] then CM.SendMessage("CM_EXPIRED_CHANGED") end
+end
+
+-- 0.63.0 (a tester's wish): take rows off the Task List's Expired
+-- auctions. char/id given: that row; nothing given: all of them. "due"
+-- posts close as "gone"; "mail" rows are forgotten until that character
+-- next opens a mailbox (the mail itself is not touched).
+function P.Dismiss(char, id, where)
+  local s, n = Store(), 0
+  if where ~= "mail" then
+    for _, e in ipairs(P.Open()) do
+      if e.overdue and not e.mailSeen and (not char or (e.char or "?") == char) and (not id or e.item == id) then
+        Close(e, "gone")
+        n = n + 1
+      end
+    end
+  end
+  if where ~= "due" and type(s.mail) == "table" then
+    for c, m in pairs(s.mail) do
+      if not char or c == char then
+        if not id then
+          s.mail[c] = nil
+          n = n + 1
+        elseif type(m) == "table" and type(m.items) == "table" and m.items[id] then
+          m.items[id] = nil
+          n = n + 1
+          if not next(m.items) then s.mail[c] = nil end
+        end
+      end
+    end
+  end
+  if n > 0 then CM.SendMessage("CM_EXPIRED_CHANGED") end
+  return n
 end
 
 -- { { char, mine, items = { { id, name, n, where = "mail" | "due" } } } },
@@ -308,6 +366,7 @@ API.GetOpenPosts = P.Open       -- (API minor 22)
 API.GetPostStats = P.Stats      -- (days) (API minor 22)
 API.GetExpiredAuctions = P.Expired -- per character (API minor 24)
 API.TakeExpiredAuctions = P.TakeExpired -- at the mailbox (API minor 24)
+API.DismissExpiredAuctions = P.Dismiss -- ([char, itemID, "mail" | "due"]) (API minor 25)
 
 -- Commands.lua loads later: the command is added at login.
 local function Command()

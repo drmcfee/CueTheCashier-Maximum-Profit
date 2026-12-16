@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Public beta</b> · version 0.62.0 · GPL-3.0 · <code>/cmp</code>
+  <b>Public beta</b> · version 0.63.0 · GPL-3.0 · <code>/cmp</code>
 </p>
 
 ---
@@ -117,7 +117,8 @@ button switches back. Its tabs:
   (default) or don't post.
 - **Vendor**: items on the auction house priced below what a vendor pays for them.
 - **Snipe**: watches for new postings priced well under market value (60% by default) or under vendor price.
-- **Disenchant**: gear selling below what it disenchants into.
+- **Disenchant**: gear selling below what it disenchants into. Gear your Enchanting skill is too low
+  for, or that the game refused to disenchant, is left out (`/cmp dis reset` forgets the refused ones).
 - **Shopping**: buys what your Task List still needs, up to 120% of the price it planned for.
   **Group Scan** looks up everything in your groups that has a Shopping operation.
 
@@ -151,7 +152,8 @@ them yourself with a recipe any of your characters knows.
   "Crafting done" on screen (Settings > Crafting: pick the sound or Off). An auction house reagent that a vendor also sells says "vendor item, AH cheaper"
   when the auction house is at least 5% cheaper. It pops up at
   the auction house, a merchant, the mailbox or the bank when there is something for you there. At a
-  merchant, **Buy Reagents** buys exactly what's missing. Clicking a vendor row puts a map pin on the
+  merchant, **Buy Reagents** buys exactly what's missing, one purchase at a time, pausing a little
+  longer whenever the merchant says it is busy. Clicking a vendor row puts a map pin on the
   nearest vendor you have visited that sells it.
 - **Control Center** (click the minimap button; right-click opens the Ledger): the Task List and Queue..., groups for every
   profession, one row per profession with Open, **Advertise** and Group, the last full scan with Scan now,
@@ -172,7 +174,8 @@ them yourself with a recipe any of your characters knows.
   to the Task List to buy; **Remove done** takes off only the finished ones.
 - **Expired auctions** (Task List): per character, what came back from the auction house ("in mail")
   and what is past its time but not seen in the mail yet ("mail coming"). On that character at a
-  mailbox, click the row to take only the expired items out of the mail.
+  mailbox, click the row to take only the expired items out of the mail. Ctrl-click takes one row off,
+  and Clear takes them all off (the mail itself stays).
 - **Never craft something**: Ctrl+right-click a craft in the Task List or the What to craft guide (or
   `/cmp prof block <item>`) to block it on all your characters; Control Center > Blocked crafts undoes
   it. A Crafting operation with **Most to craft at once** 0 does the same for its groups. What to craft
@@ -237,7 +240,7 @@ undercutting only costs you), and crafting wants at least 30% profit over the cr
 
 The **Ledger** tab lists what you bought and sold on the auction house and at vendors, profit per item,
 and other costs (repairs, postage, cut, lost deposits). It reads your auction mails, so open your mailbox
-now and then. The **Gold** tab shows gold per day for all your characters; the **Inventory** tab shows
+now and then. Each mail is counted once, even when the mailbox is read several times. The **Gold** tab shows gold per day for all your characters; the **Inventory** tab shows
 what every character has in bags, bank, mail and on the auction house.
 
 From your ledger CMP works out each item's **sale rate** (how many of your auctions sold),
@@ -287,6 +290,7 @@ you through it and lists every field; `CueTheCashier/SkinDark.lua` is a full exa
 | `/cmp vendor [item]` | Vendor buy and sell price |
 | `/cmp fullscan` | Full auction house scan (auction house must be open) |
 | `/cmp ledger` | Open the ledger |
+| `/cmp ledger restore` | Put back ledger lines that 0.63.0 took out as doubles |
 | `/cmp guides` | Open the Guides window (profession levelling, vendor to AH) |
 | `/cmp prof` | Professions report (written to the log) |
 | `/cmp prof queue` | Queue crafts from chosen groups |
@@ -302,7 +306,7 @@ you through it and lists every field; `CueTheCashier/SkinDark.lua` is a full exa
 | `/cmp vendors` (or `/cmp prof vendors`) | Vendors you have visited |
 | `/cmp macro [wheel or next]` | Make the one-key macro, or see its next step |
 | `/cmp destroy` | Open the Destroy list |
-| `/cmp dis` | Your disenchant results compared with the expected table |
+| `/cmp dis [reset]` | Your disenchant results compared with the expected table; `reset` forgets items the game refused to disenchant |
 | `/cmp mail` | Mailing report |
 | `/cmp minimap` | Show or hide the minimap button |
 | `/cmp holdings [item]` | Items with a number on this character and what they cost |
@@ -323,6 +327,7 @@ to hear whether it works for you, even if the answer is just "fine". Step-by-ste
 
 | Feature | Since | What to check |
 |---|---|---|
+| [Ledger doubles, stuck mail rows, busy merchant, disenchant](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#ledger-double-lines-0630) | 0.63.0 | Each auction mail once in the Ledger, no stuck "mail coming" rows, Buy Reagents in one click, the Disenchant tab leaving out gear you can't disenchant. |
 | [Expired auctions, single posts, bank take](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#expired-auctions-0620) | 0.62.0 | Expired auctions in the Task List, posting bags and gear one per press, Bank rows taking only what is needed, everything that now uses LibBagStacks. |
 | [Farm List clear, mail from the mailbox](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#farm-list-clear-0610) | 0.61.0 | Clear all in four places, Mail rows taking bought items out of the inbox and filling the mail. |
 | [Farm List](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#farm-list-0600) | 0.60.0 | The Farm List: adding from the Task List, crafted items as their reagents, goals, where to farm, Clear. |

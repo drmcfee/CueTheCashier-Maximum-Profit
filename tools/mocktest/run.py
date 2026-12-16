@@ -552,7 +552,8 @@ lua.execute("""
   function GetMerchantItemInfo(i) return 'x', 0, items[i][2], items[i][3], -1, true, false, false end
   function GetMerchantItemMaxStack() return 20 end
   _BOUGHT = {}
-  function BuyMerchantItem(i, n) _BOUGHT[#_BOUGHT+1] = items[i][1] .. 'x' .. tostring(n) end
+  function BuyMerchantItem(i, n) _BOUGHT[#_BOUGHT+1] = items[i][1] .. 'x' .. tostring(n)
+    _MOCK.money = (_MOCK.money or 100000) - items[i][2] * (n or 1) end
 """)
 lua.execute("""
   function UnitGUID(u) if u == 'npc' then return 'Creature-0-1-2-3-3366-0000' end end
@@ -576,6 +577,8 @@ print("0.49 old Crafting vendor adopted:", lua.eval("CueTheCashierTravelDB.vendo
 slash(lua, "prof buy")
 print("merchant popup:", lua.eval("_MOCK.popups[#_MOCK.popups].text"))
 lua.execute("_MOCK.popups[#_MOCK.popups].data.accept()")
+M.RunTimers(10)
+lua.execute("_MOCK.money = nil")
 print("bought:", list(lua.eval("_BOUGHT").values()))
 check(lua, "merchant buy")
 # Click a reagent in the craft list with the AH open: Shopping tab buys it
@@ -2007,6 +2010,67 @@ lua.execute("""
 print("0.62 expired auctions:", lua.eval("_EXP"))
 check(lua, "0.62 expired auctions")
 lua.execute("""
+  -- 0.63: stuck "mail coming" rows: old posts without a character close at
+  -- login; at a mailbox with no expired mail, ended posts leave; Ctrl-click
+  -- dismisses one row; Clear removes the rest; a late sale mail still counts.
+  local CM = CueTheCashier
+  local P = CM.Posted
+  local ns = _MOCK.addons.CueTheCashier_Crafting.ns
+  local out = {}
+  CueTheCashierDB.posted = nil
+  P.Add(2318, 5, 40, 1)
+  P.Add(10940, 2, 900, 1)
+  P.Add(2320, 4, 50, 1)
+  local s = CueTheCashierDB.posted[CM:GetAuctionKey()]
+  s.list[s.nextId] = { id = s.nextId, item = 2589, name = 'Linen Cloth', qty = 3, t = 0, hours = 2, state = 'open' }
+  s.nextId = s.nextId + 1
+  _MOCK.now = _MOCK.now + 3 * 3600
+  s.mail = { Altie = { t = 1, items = { [10940] = 1, [2318] = 2 } } }
+  P.Tidy()
+  local function List()
+    local t = {}
+    for _, c in ipairs(CM.API.GetExpiredAuctions()) do for _, it in ipairs(c.items) do t[#t+1] = c.char .. ':' .. it.n .. 'x' .. it.id .. '=' .. it.where end end
+    return table.concat(t, ', ')
+  end
+  out[#out+1] = 'after login ' .. List()
+  -- Ctrl-click the Mainchar 10940 row and the Altie 2318 row
+  ns.TaskList.Show(); ns.TaskList.Refresh()
+  local realCtrl = IsControlKeyDown
+  IsControlKeyDown = function() return true end
+  local hits = {}
+  for _, row in ipairs(CueTheCashierTaskListFrame.rows) do
+    local l = row:IsShown() and row.line
+    if l and l.left and (l.left:find('^Mainchar: 2 x') or l.left:find('^Altie: 2 x')) then hits[#hits+1] = l end
+  end
+  local clicked = #hits
+  for _, l in ipairs(hits) do l.onClick('LeftButton') end
+  IsControlKeyDown = realCtrl
+  out[#out+1] = 'ctrl-clicked ' .. clicked .. ': ' .. List()
+  -- empty mailbox, fully in view: the 2318 post (ended long ago) leaves
+  local realN, realKind = GetInboxNumItems, CM.API.GetMailKind
+  GetInboxNumItems = function() return 0, 0 end
+  MailFrame = MailFrame or _MOCK.NewWidget('Frame', 'MailFrame'); MailFrame:Show()
+  P.ReadExpiredMail()
+  MailFrame:Hide()
+  out[#out+1] = 'empty mailbox: ' .. List()
+  -- a late sale mail for 2318 still closes it as sold
+  local e = CM.API.PostedSold(2318, 'Light Leather', 5, 200, 10)
+  out[#out+1] = 'late sale ' .. tostring(e and e.state) .. ' #' .. tostring(e and e.id)
+  -- Clear takes the rest
+  P.Add(2321, 1, 10, 1)
+  _MOCK.now = _MOCK.now + 3 * 3600
+  s.mail = { Altie = { t = 1, items = { [10940] = 1 } } }
+  out[#out+1] = 'before Clear: ' .. List()
+  ns.CraftList.Clear()
+  out[#out+1] = 'after Clear: [' .. List() .. '] stats gone ' .. tostring(P.Stats(30).gone)
+  CueTheCashierTaskListFrame:Hide()
+  GetInboxNumItems, CM.API.GetMailKind = realN, realKind
+  CueTheCashierDB.posted = nil
+  _EXP3 = table.concat(out, ' | ')
+""")
+print("0.63 stuck mail rows:", lua.eval("_EXP3"))
+check(lua, "0.63 stuck mail rows")
+lua.execute("""
   local H = CueTheCashier.Holdings
   local API = CueTheCashier.API
   local out = {}
@@ -3213,6 +3277,43 @@ print("0.42.1 ungrouped post/mail (want Base/nil):", lua.eval("_G0"))
 print("0.42 none:", lua.eval("_G1"), lua.eval("_G2"), lua.eval("_G3"), "| deleted mail Base:", lua.eval("_G4"))
 print("0.42 supply (<=12, exact, <=15, <=9, all):", lua.eval("_SUP"), "| name:", lua.eval("_NAME"))
 check(lua, "0.42 defaults and base operations")
+# ---------- 0.63.0: Buy Reagents one purchase at a time, "busy" retried ----------
+lua.execute("""
+  local ns = _MOCK.addons.CueTheCashier_Crafting.ns
+  local out = {}
+  MerchantFrame = MerchantFrame or _MOCK.NewWidget('Frame', 'MerchantFrame')
+  MerchantFrame:Show()
+  GetMerchantItemID = function() return 2320 end
+  GetMerchantItemMaxStack = function() return 20 end
+  ns.db.merchantGap = nil
+  local calls, sent = 0, {}
+  BuyMerchantItem = function(i, n)
+    calls = calls + 1
+    if calls == 2 or calls == 3 then
+      _MOCK.FireEvent('UI_ERROR_MESSAGE', 51, 'That object is busy.')  -- not bought
+    else
+      sent[#sent + 1] = n
+      _MOCK.money = (_MOCK.money or 100000) - 10 * n
+    end
+  end
+  local plan = { { index = 1, itemID = 2320, want = 45, bundle = 1, price = 10, buys = 45, cost = 450 } }
+  ns.Merchant.Buy(plan)
+  out[#out + 1] = 'first sent at once ' .. #sent
+  ns.Merchant.Buy(plan)
+  _MOCK.RunTimers(20)
+  out[#out + 1] = 'bought ' .. table.concat(sent, '+') .. ' in ' .. calls .. ' calls'
+  out[#out + 1] = 'gap ' .. tostring(ns.db.merchantGap) .. ' busy now ' .. tostring(ns.Merchant.IsBuying())
+  -- closing the merchant stops a run
+  calls, sent = 0, {}
+  ns.Merchant.Buy(plan)
+  MerchantFrame:Hide()
+  _MOCK.RunTimers(20)
+  out[#out + 1] = 'closed after ' .. #sent .. ' running ' .. tostring(ns.Merchant.IsBuying())
+  _MOCK.money = nil
+  _OUT63 = table.concat(out, ' | ')
+""")
+print("0.63 merchant:", lua.eval("_OUT63"))
+check(lua, "0.63 merchant buy busy")
 print("TOTAL ERRORS (all):", TOTAL_ERR)
 
 # ---------- Scenario 0.43: own sale numbers on all servers, region prices ----------

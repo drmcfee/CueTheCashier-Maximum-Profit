@@ -25,7 +25,10 @@
 -- Saved in CueTheCashierAccountingDB.ledger["<server> - <faction>"] = {
 --   bought = { {t, id, name, qty, money, source, char}, ... },
 --   sold   = { {t, id, name, qty, money, source, char}, ... },
---   mails  = { [signature] = time } -- mails already counted
+--   seen   = { ["kind|item|money"] = { {h, t, buyer, count}, ... } } -- mails already counted (0.63.0)
+--   mails  = { [signature] = time } -- the same up to 0.62.0; read once, then left to age out
+--   removedDoubles = { {list, line}, ... } -- lines 0.63.0 took out as recorded twice
+--   doublesRun = 2 -- which run of that clean-up was done
 --   other  = { {t, kind, money (+ income, - cost), note, char}, ... }
 -- }
 -- (Before 0.14.0 this was CueTheCashierDB.ledger; Module.lua moves it once.)
@@ -48,6 +51,21 @@ function Ledger:Data()
     ledger[key] = d
   end
   d.other = d.other or {}
+  d.mails = d.mails or {}
+  -- 0.63.0: one sale recorded twice up to 0.62.0 is taken out once, and
+  -- the mails already counted move to d.seen.
+  if not d.seen or (d.doublesRun or 1) < 2 then
+    local again = d.seen ~= nil
+    local ok, n = CM.Try("Ledger doubles", Ledger.RemoveDoubles, d, again)
+    -- Should that fail, every old entry still counts as a mail seen.
+    if not d.seen then CM.Try("Ledger old mails", Ledger.KeepOldMails, d) end
+    d.seen = d.seen or {}
+    d.doublesRun = 2
+    if ok and n and n > 0 then
+      CM.Print(("Ledger: took out %d line%s that one auction mail had added twice (kept: /cmp ledger restore puts them back).")
+        :format(n, n == 1 and "" or "s"))
+    end
+  end
   if not d.qtyFixed then
     d.qtyFixed = true
     Ledger.FixZeroQty(d)
@@ -266,15 +284,45 @@ end
 -- ------------------------------------------------------------------
 -- Recording: auction house mails (purchases and sales)
 -- ------------------------------------------------------------------
--- A mail has no id, so it is recognised by its contents and the time it
--- expires (which doesn't change while it sits in the mailbox).
-local function MailSignature(kind, itemName, other, bid, count, daysLeft)
-  local expires = math.floor((time() + (daysLeft or 0) * 86400) / 3600)
-  return ("%s|%s|%s|%d|%d"):format(kind, itemName or "", other or "", bid or 0, count or 0), expires
+-- A mail has no id. 0.63.0: a mail is known by its kind, its item, its
+-- money and the hour it expires (that hour doesn't change while it sits in
+-- the mailbox), plus the buyer's name and the count when the game has them.
+-- Up to 0.62.0 all of these had to be the same, but the buyer's name (and
+-- other invoice values) can come in a moment after the first read, so one
+-- mail could look new on the second read and be recorded twice. Now a value
+-- that is missing in one read matches any value. Mails that look the same
+-- are counted: two of them in the mailbox mean two lines, never more.
+--
+-- d.seen[key] = { { h = expires hour, t = time recorded, buyer, count }, ... }
+local function MailKey(kind, itemName, money)
+  return ("%s|%s|%d"):format(kind, itemName or "", money or 0)
 end
 
--- The invoice's count can be 0 on Forever (seen in game: a sword and a
--- stack of 2 claws were both recorded as 0). Then count what's attached.
+local function ExpiresHour(daysLeft)
+  return math.floor((time() + (daysLeft or 0) * 86400) / 3600)
+end
+
+local function Known(v) return v ~= nil and v ~= "" and v ~= 0 end
+
+-- How well a mail fits a remembered one: nil when it can't be that mail,
+-- else a cost (hours off, plus one for each value only one of them knows).
+local function Fit(s, m)
+  local off = math.abs(s.h - m.h)
+  if off > 1 then return nil end
+  local cost = off * 4
+  for _, f in ipairs({ "buyer", "count" }) do
+    if Known(s[f]) and Known(m[f]) then
+      if s[f] ~= m[f] then return nil end
+    elseif Known(s[f]) or Known(m[f]) then
+      cost = cost + 1
+    end
+  end
+  return cost
+end
+
+-- The invoice's count can be 0 on Forever. Then count what's attached.
+-- (Up to 0.62.0 the 10th invoice value was read as the count; it is the
+-- minute the money arrives. The count is the 11th.)
 local function MailCount(i, count)
   if count and count > 0 then return count end
   local n = 0
@@ -287,70 +335,357 @@ local function MailCount(i, count)
   return n > 0 and n or 1
 end
 
+-- Matches the mails in the mailbox now (list of { key, h, buyer, count })
+-- with the ones already recorded, best fits first; each recorded mail
+-- matches one mail at most. Returns the mails not seen before and
+-- remembers them.
+local scanNo = 0
+local function NewMails(d, found)
+  local byKey = {}
+  for _, m in ipairs(found) do
+    byKey[m.key] = byKey[m.key] or {}
+    table.insert(byKey[m.key], m)
+  end
+  local new = {}
+  for key, mails in pairs(byKey) do
+    local seen = d.seen[key] or {}
+    local pairsList = {}
+    for mi, m in ipairs(mails) do
+      for si, s in ipairs(seen) do
+        local cost = Fit(s, m)
+        if cost then pairsList[#pairsList + 1] = { cost = cost, mi = mi, si = si } end
+      end
+    end
+    table.sort(pairsList, function(a, b)
+      if a.cost ~= b.cost then return a.cost < b.cost end
+      if a.mi ~= b.mi then return a.mi < b.mi end
+      return a.si < b.si
+    end)
+    local usedS, usedM = {}, {}
+    for _, p in ipairs(pairsList) do
+      if not usedS[p.si] and not usedM[p.mi] then
+        usedS[p.si], usedM[p.mi] = true, true
+        local s, m = seen[p.si], mails[p.mi]
+        s.scan = scanNo
+        -- What this read knows that the first one didn't.
+        if not Known(s.buyer) and Known(m.buyer) then s.buyer = m.buyer end
+        if not Known(s.count) and Known(m.count) then s.count = m.count end
+      end
+    end
+    for mi, m in ipairs(mails) do
+      if not usedM[mi] then
+        seen[#seen + 1] = { h = m.h, t = time(), buyer = Known(m.buyer) and m.buyer or nil,
+          count = Known(m.count) and m.count or nil }
+        new[#new + 1] = m
+      end
+    end
+    d.seen[key] = seen
+  end
+  table.sort(new, function(a, b) return a.i < b.i end)
+  return new
+end
+
+-- What the mail at inbox index i is, for the ledger: an auction invoice
+-- (sale or buy), a returned auction (expired or cancelled), or nil.
+local function ReadMail(i)
+  local invoiceType, itemName, other, bid, _, _, consignment, _, _, _, count = GetInboxInvoiceInfo(i)
+  if (invoiceType == "seller" or invoiceType == "buyer") and itemName and bid then
+    local daysLeft = select(7, GetInboxHeaderInfo(i))
+    return { i = i, key = MailKey(invoiceType, itemName, bid), h = ExpiresHour(daysLeft),
+      kind = invoiceType, itemName = itemName, bid = bid, consignment = consignment,
+      count = count, buyer = other }
+  elseif API.GetMailKind then
+    local kind = API.GetMailKind(i)
+    if kind == "expired" or kind == "cancelled" then
+      local daysLeft = select(7, GetInboxHeaderInfo(i))
+      local name, itemID, _, count = GetInboxItem(i, 1)
+      if name then
+        return { i = i, key = MailKey(kind, name, 0), h = ExpiresHour(daysLeft),
+          kind = kind, name = name, itemID = itemID, count = count, returned = true }
+      end
+    end
+  end
+end
+
+-- 0.63.0: a mail being taken or deleted (by anyone: Blizzard's mail
+-- window, us or another addon). Its entry in d.seen is marked; the next
+-- mailbox read that no longer finds the mail forgets it, so an equal mail
+-- that comes later counts as new. If the mail stays (bags full), the mark
+-- goes away again after 30 seconds.
+function Ledger:MailTaken(i)
+  if not (i and GetInboxNumItems and i <= GetInboxNumItems()) then return end
+  local m = ReadMail(i)
+  local list = m and self:Data().seen[m.key]
+  if not list then return end
+  local best, bestCost
+  for _, s in ipairs(list) do
+    local cost = not s.taken and Fit(s, m)
+    if cost and (not bestCost or cost < bestCost) then best, bestCost = s, cost end
+  end
+  if best then best.taken = time() end
+end
+
 function Ledger:ScanMail()
   if not (GetInboxNumItems and GetInboxInvoiceInfo) then return end
   local d = self:Data()
+  scanNo = scanNo + 1
+  local invoices, returned = {}, {}
   for i = 1, GetInboxNumItems() do
-    local invoiceType, itemName, other, bid, _, _, consignment, _, _, count = GetInboxInvoiceInfo(i)
-    if (invoiceType == "seller" or invoiceType == "buyer") and itemName and bid then
-      -- The signature uses the invoice's own count: the attachment count
-      -- changes when you take the items, and the same mail then looked new
-      -- (0.10.10 counted 2 bought Dire Wolf Fangs as 3).
-      local daysLeft = select(7, GetInboxHeaderInfo(i))
-      local sig, expires = MailSignature(invoiceType, itemName, other, bid, count, daysLeft)
-      count = MailCount(i, count)
-      -- The same mail read an hour later may round to the next hour.
-      local seen = d.mails[sig .. "|" .. expires] or d.mails[sig .. "|" .. (expires - 1)]
-        or d.mails[sig .. "|" .. (expires + 1)]
-      if not seen then
-        d.mails[sig .. "|" .. expires] = time()
-        local id = API.FindItemID(itemName)
-        if invoiceType == "seller" then
-          -- 0.55.0: which post it was, and what those very items cost you.
-          local pe = API.PostedSold and select(2, CM.Try("Posted sold", API.PostedSold, id, itemName, count, bid, consignment))
-          self:AddSold(id, itemName, count, bid - (consignment or 0), "AH", type(pe) == "table" and pe.cost or nil)
-          if API.LotSold then CM.Try("Lot sold", API.LotSold, id, count) end -- 0.46.1
-          if consignment and consignment > 0 then
-            self:AddOther("AH cut", -consignment, ("%d x %s"):format(count, itemName))
-          end
-        elseif self:MatchRecordedBuy(itemName, count, bid) then
-          CM.Debug(("Ledger: mail for %d x %s already recorded."):format(count, itemName))
-        else
-          self:AddBought(id, itemName, count, bid, "AH")
-        end
-      end
+    local m = ReadMail(i)
+    if m and m.returned then
+      returned[#returned + 1] = m
+    elseif m then
+      invoices[#invoices + 1] = m
     end
   end
+
+  for _, m in ipairs(NewMails(d, invoices)) do
+    local itemName, bid, consignment = m.itemName, m.bid, m.consignment
+    local count = MailCount(m.i, m.count)
+    CM.Debug(("Ledger: new %s mail %d: %d x %s, %d, expires hour %d, buyer %s."):format(m.kind, m.i, count,
+      itemName, bid, m.h, Known(m.buyer) and "known" or "not known yet"))
+    local id = API.FindItemID(itemName)
+    if m.kind == "seller" then
+      -- 0.55.0: which post it was, and what those very items cost you.
+      local pe = API.PostedSold and select(2, CM.Try("Posted sold", API.PostedSold, id, itemName, count, bid, consignment))
+      self:AddSold(id, itemName, count, bid - (consignment or 0), "AH", type(pe) == "table" and pe.cost or nil)
+      if API.LotSold then CM.Try("Lot sold", API.LotSold, id, count) end -- 0.46.1
+      if consignment and consignment > 0 then
+        self:AddOther("AH cut", -consignment, ("%d x %s"):format(count, itemName))
+      end
+    elseif self:MatchRecordedBuy(itemName, count, bid) then
+      CM.Debug(("Ledger: mail for %d x %s already recorded."):format(count, itemName))
+    else
+      self:AddBought(id, itemName, count, bid, "AH")
+    end
+  end
+
   -- Expired and cancelled auctions: the deposit stays with the auction
   -- house. The mail doesn't say how much, so it is estimated.
-  if API.GetMailKind then
-    for i = 1, GetInboxNumItems() do
-      local kind = API.GetMailKind(i)
-      if kind == "expired" or kind == "cancelled" then
-        local subject, _, _, daysLeft = select(4, GetInboxHeaderInfo(i))
-        local name, itemID, _, count = GetInboxItem(i, 1)
-        local sig, expires = MailSignature(kind, subject, name, 0, count or 0, daysLeft)
-        local seen = d.mails[sig .. "|" .. expires] or d.mails[sig .. "|" .. (expires - 1)]
-          or d.mails[sig .. "|" .. (expires + 1)]
-        if not seen and name then
-          d.mails[sig .. "|" .. expires] = time()
-          local n = (count and count > 0) and count or 1
-          local deposit = itemID and API.GetAuctionDeposit and API.GetAuctionDeposit(itemID, n) or 0
-          local line = { kind = kind == "expired" and "Expired" or "Cancelled", money = -deposit, id = itemID,
-            note = ("%d x %s (deposit, estimate)"):format(n, name) }
-          -- Listed even when the deposit is unknown (0), so you see it expired.
-          Add(d.other, line)
-          -- 0.46.1: those units are back, one more failed try when expired.
-          if API.LotReturned and itemID then CM.Try("Lot returned", API.LotReturned, itemID, n, kind == "expired") end
-          if API.PostedReturned then CM.Try("Posted returned", API.PostedReturned, itemID, name, n, kind) end -- 0.54.0
+  for _, m in ipairs(NewMails(d, returned)) do
+    local name, itemID, kind = m.name, m.itemID, m.kind
+    local n = (m.count and m.count > 0) and m.count or 1
+    local deposit = itemID and API.GetAuctionDeposit and API.GetAuctionDeposit(itemID, n) or 0
+    local line = { kind = kind == "expired" and "Expired" or "Cancelled", money = -deposit, id = itemID,
+      note = ("%d x %s (deposit, estimate)"):format(n, name) }
+    -- Listed even when the deposit is unknown (0), so you see it expired.
+    Add(d.other, line)
+    -- 0.46.1: those units are back, one more failed try when expired.
+    if API.LotReturned and itemID then CM.Try("Lot returned", API.LotReturned, itemID, n, kind == "expired") end
+    if API.PostedReturned then CM.Try("Posted returned", API.PostedReturned, itemID, name, n, kind) end -- 0.54.0
+  end
+
+  CM.Try("Sale rates", Ledger.SaleRates, Ledger)
+  -- Forget mails that can no longer be in the mailbox (expired a day ago,
+  -- or recorded more than 31 days ago).
+  -- Mails marked as taken are forgotten once this read doesn't find them.
+  local nowHour, cutoff = math.floor(time() / 3600), time() - 31 * 86400
+  for key, list in pairs(d.seen) do
+    for k = #list, 1, -1 do
+      local s = list[k]
+      if s.taken and s.scan ~= scanNo then
+        table.remove(list, k)
+      elseif s.h < nowHour - 24 or s.t < cutoff then
+        table.remove(list, k)
+      elseif s.taken and time() - s.taken > 30 then
+        s.taken = nil
+      end
+    end
+    if #list == 0 then d.seen[key] = nil end
+  end
+  for k, t in pairs(d.mails) do if t < cutoff then d.mails[k] = nil end end
+end
+
+-- ------------------------------------------------------------------
+-- 0.63.0: lines recorded twice from one mail (up to 0.62.0) are taken out
+-- once, using the old mail list (d.mails, the last 31 days). Two old
+-- entries are one mail read twice when they have the same kind, item,
+-- money and expiry hour (one hour off at most), came from two different
+-- mailbox reads, and differ only in a value that one read didn't have yet
+-- (an empty buyer name, a 0). Two sales to two different named buyers are
+-- two real mails and stay. Lines taken out are kept in d.removedDoubles;
+-- /cmp ledger restore puts them back.
+-- ------------------------------------------------------------------
+local function ParseOldSignature(sig, t)
+  local p = {}
+  for part in (sig .. "|"):gmatch("(.-)|") do p[#p + 1] = part end
+  if #p ~= 6 then return nil end
+  local kind, h = p[1], tonumber(p[6])
+  if not h then return nil end
+  if kind == "seller" or kind == "buyer" then
+    local bid = tonumber(p[4])
+    if not bid then return nil end
+    -- kind|item|buyer|money|10th invoice value|hour
+    return { kind = kind, item = p[2], buyer = p[3], extra = tonumber(p[5]) or 0, money = bid, h = h, t = t,
+      key = MailKey(kind, p[2], bid) }
+  elseif kind == "expired" or kind == "cancelled" then
+    -- kind|subject|item|0|attachment count|hour
+    return { kind = kind, item = p[3], buyer = "", extra = tonumber(p[5]) or 0, money = 0, h = h, t = t,
+      key = MailKey(kind, p[3], 0) }
+  end
+end
+
+local function SoftSame(a, b) return not Known(a) or not Known(b) or a == b end
+
+-- Groups the old entries into real mails. Returns the mails and the
+-- entries that were a second read of a mail already recorded.
+local function GroupOldMails(mails)
+  local sigs = {}
+  for sig, t in pairs(mails) do
+    local s = type(t) == "number" and ParseOldSignature(sig, t)
+    if s then sigs[#sigs + 1] = s end
+  end
+  table.sort(sigs, function(a, b)
+    if a.t ~= b.t then return a.t < b.t end
+    if a.key ~= b.key then return a.key < b.key end
+    if a.h ~= b.h then return a.h < b.h end
+    return a.buyer < b.buyer
+  end)
+  local groups, real, doubles = {}, {}, {}
+  for _, s in ipairs(sigs) do
+    local group = groups[s.key] or {}
+    groups[s.key] = group
+    local joined
+    for _, m in ipairs(group) do
+      -- (The two reads can be in the same second: the mailbox is read
+      -- several times when it opens, and the name came in between.)
+      if not joined and math.abs(m.h - s.h) <= 1
+          and SoftSame(m.buyer, s.buyer) and SoftSame(m.extra, s.extra) then
+        joined = m
+      end
+    end
+    if joined then
+      if Known(s.buyer) then joined.buyer = s.buyer end
+      if Known(s.extra) then joined.extra = s.extra end
+      doubles[#doubles + 1] = s
+    else
+      local m = { kind = s.kind, key = s.key, h = s.h, firstT = s.t, buyer = s.buyer, extra = s.extra }
+      table.insert(group, m)
+      real[#real + 1] = m
+    end
+  end
+  return real, doubles
+end
+
+-- again (0.63.0 second build): the first build only took out doubles
+-- from two different seconds; this run finds the rest. A double already
+-- taken out (in d.removedDoubles) is not taken out again, and the mails
+-- seen since are kept.
+function Ledger.RemoveDoubles(d, again)
+  local real, doubles = GroupOldMails(d.mails or {})
+  d.removedDoubles = d.removedDoubles or {}
+  local removed = 0
+  local done = {}
+  local function Keep(listName, line)
+    if line then
+      table.insert(d.removedDoubles, { list = listName, line = line })
+      done[line] = true
+      removed = removed + 1
+    end
+    return line
+  end
+  -- A line already taken out by the first run counts as this double.
+  local function TakeLine(list, match)
+    local listName = list == d.sold and "sold" or list == d.bought and "bought" or "other"
+    for _, r in ipairs(d.removedDoubles) do
+      if r.list == listName and not done[r.line] and match(r.line) then
+        done[r.line] = true
+        return nil, r.line
+      end
+    end
+    for k = #list, 1, -1 do
+      if match(list[k]) then return table.remove(list, k) end
+    end
+  end
+  for _, s in ipairs(doubles) do
+    if s.kind == "seller" then
+      local taken, before = TakeLine(d.sold, function(l)
+        return l.source == "AH" and l.t == s.t and l.name == s.item and l.money and l.money <= s.money
+          and l.money >= s.money * 0.8
+      end)
+      local line = Keep("sold", taken) or before
+      if line then
+        local cut = s.money - line.money
+        Keep("other", TakeLine(d.other, function(l)
+          return l.kind == "AH cut" and l.t == s.t and l.money == -cut and type(l.note) == "string"
+            and l.note:sub(-(#s.item + 3)) == " x " .. s.item
+        end))
+      end
+    elseif s.kind == "buyer" then
+      Keep("bought", TakeLine(d.bought, function(l)
+        return l.source == "AH" and l.t == s.t and l.name == s.item and l.money == s.money
+      end))
+    else
+      local kind = s.kind == "expired" and "Expired" or "Cancelled"
+      Keep("other", TakeLine(d.other, function(l)
+        return l.kind == kind and l.t == s.t and type(l.note) == "string"
+          and l.note:find(" x " .. s.item .. " (deposit", 1, true) ~= nil
+      end))
+    end
+  end
+  if again then
+    -- d.seen came from the first run: forget an entry without a buyer when
+    -- the same mail is there with its buyer (same item, money, second).
+    for _, list in pairs(d.seen or {}) do
+      for k = #list, 1, -1 do
+        local e = list[k]
+        if not Known(e.buyer) then
+          for _, o in ipairs(list) do
+            if o ~= e and Known(o.buyer) and o.t == e.t and math.abs(o.h - e.h) <= 1 then
+              table.remove(list, k)
+              break
+            end
+          end
         end
       end
     end
+    return removed
   end
-  CM.Try("Sale rates", Ledger.SaleRates, Ledger)
-  -- Forget mails older than 31 days (they have expired from the mailbox).
-  local cutoff = time() - 31 * 86400
-  for k, t in pairs(d.mails) do if t < cutoff then d.mails[k] = nil end end
+  -- The mails already counted, in the new form (one entry per real mail),
+  -- so nothing in the mailbox now is counted again.
+  local seen = {}
+  for _, m in ipairs(real) do
+    seen[m.key] = seen[m.key] or {}
+    -- (The old 10th invoice value was not the count; for returned
+    -- auctions it was the attachment count.)
+    local isReturn = m.kind == "expired" or m.kind == "cancelled"
+    table.insert(seen[m.key], { h = m.h, t = m.firstT, buyer = Known(m.buyer) and m.buyer or nil,
+      count = isReturn and Known(m.extra) and m.extra or nil })
+  end
+  d.seen = seen
+  return removed
+end
+
+-- Fallback: every old entry becomes a mail seen (nothing taken out).
+function Ledger.KeepOldMails(d)
+  local seen = {}
+  for sig, t in pairs(d.mails or {}) do
+    local s = type(t) == "number" and ParseOldSignature(sig, t)
+    if s then
+      seen[s.key] = seen[s.key] or {}
+      table.insert(seen[s.key], { h = s.h, t = s.t, buyer = Known(s.buyer) and s.buyer or nil })
+    end
+  end
+  d.seen = seen
+end
+
+-- /cmp ledger restore: puts the lines RemoveDoubles took out back.
+function Ledger:RestoreDoubles()
+  local d = self:Data()
+  local list, n = d.removedDoubles or {}, 0
+  for _, r in ipairs(list) do
+    local into = d[r.list]
+    if type(into) == "table" and type(r.line) == "table" then
+      table.insert(into, r.line)
+      n = n + 1
+    end
+  end
+  for _, name in ipairs({ "sold", "bought", "other" }) do
+    table.sort(d[name], function(a, b) return (a.t or 0) < (b.t or 0) end)
+  end
+  d.removedDoubles = {}
+  CM.Print(("Ledger: put back %d line%s."):format(n, n == 1 and "" or "s"))
+  for _, fn in ipairs(listeners) do pcall(fn) end
 end
 
 -- ------------------------------------------------------------------

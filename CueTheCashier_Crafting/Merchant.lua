@@ -13,6 +13,7 @@ local M = {}
 ns.Merchant = M
 
 local button
+local Update -- set further down
 
 local function Info(i)
   if C_MerchantFrame and C_MerchantFrame.GetItemInfo then
@@ -128,28 +129,157 @@ local function Describe(plan)
   return table.concat(parts, ", ")
 end
 
--- Buys the plan. Must run from a click or a confirm box.
-function M.Buy(plan)
+-- ------------------------------------------------------------------
+-- Buying one purchase at a time (0.63.0). Several BuyMerchantItem calls
+-- in one go make the game answer "object is busy" and drop some of them,
+-- so the button had to be pressed again. Now each purchase waits until the
+-- items (or the gold drop) arrive, then waits a small learned gap before
+-- the next one. A "busy" answer makes the gap a little longer (GAP_STEP)
+-- and tries the same purchase again; a run of buys without one makes it a
+-- little shorter, so it stays as fast as the server allows. The gap is
+-- kept between sessions (ns.db.merchantGap).
+-- ------------------------------------------------------------------
+local GAP_STEP, GAP_EASE, GAP_MAX = 0.05, 0.01, 1.0
+local EASE_AFTER = 5       -- buys in a row without "busy" before the gap shrinks
+local TICK = 0.05          -- how often a purchase is checked
+local WAIT_MAX = 5         -- seconds to wait for a purchase's items or gold
+local TRIES_MAX = 8        -- tries per purchase before giving up
+
+local run          -- the purchases being made, or nil
+local busySeen     -- "busy" (or a stopping error) arrived for the current purchase
+
+local function Gap() return tonumber(ns.db.merchantGap) or 0 end
+local function SetGap(v)
+  v = math.min(GAP_MAX, math.max(0, v))
+  v = math.floor(v * 100 + 0.5) / 100
+  if v ~= Gap() then
+    CM.Debug(("Merchant: gap between buys now %.2f s."):format(v))
+    ns.db.merchantGap = v
+  end
+end
+
+local function IsMsg(msg, ...)
+  for i = 1, select("#", ...) do
+    local g = select(i, ...)
+    if g and msg == g then return true end
+  end
+end
+
+-- UI_ERROR_MESSAGE(errorType, message) while a purchase waits.
+local function OnError(_, _, a, b)
+  local msg = type(b) == "string" and b or a
+  if not (run and run.waiting) or type(msg) ~= "string" then return end
+  if IsMsg(msg, ERR_INV_FULL, ERR_NOT_ENOUGH_MONEY, ERR_BAG_FULL) then
+    busySeen = "stop"
+    run.stopMsg = msg
+  elseif IsMsg(msg, ERR_OBJECT_IS_BUSY, ERR_ITEM_BUSY) or msg:lower():find("busy", 1, true) then
+    busySeen = "busy"
+  end
+end
+
+-- One step per BuyMerchantItem call: { index, itemID, qty (nil = one bundle), gets }.
+local function Steps(plan)
+  local steps = {}
   for _, p in ipairs(plan) do
-    -- The item list may have changed since the plan was made.
-    if GetMerchantItemID(p.index) == p.itemID then
-      if p.bundle > 1 then
-        -- Bundles (e.g. 5 vials): one purchase per bundle.
-        for _ = 1, p.buys do BuyMerchantItem(p.index) end
-      else
-        local max = (GetMerchantItemMaxStack and GetMerchantItemMaxStack(p.index)) or 20
-        local left = p.buys
-        while left > 0 do
-          local n = math.min(left, math.max(max, 1))
-          BuyMerchantItem(p.index, n)
-          left = left - n
-        end
+    if p.bundle > 1 then
+      -- Bundles (e.g. 5 vials): one purchase per bundle.
+      for _ = 1, p.buys do steps[#steps + 1] = { p = p, gets = p.bundle } end
+    else
+      local max = (GetMerchantItemMaxStack and GetMerchantItemMaxStack(p.index)) or 20
+      local left = p.buys
+      while left > 0 do
+        local n = math.min(left, math.max(max, 1))
+        steps[#steps + 1] = { p = p, qty = n, gets = n }
+        left = left - n
       end
-      CM.Debug(("Merchant: bought %d x %s (%d each purchase of %d)."):format(p.buys * p.bundle,
+    end
+  end
+  return steps
+end
+
+local function Finish(text)
+  local r = run
+  run, busySeen = nil, nil
+  if not r then return end
+  for _, p in ipairs(r.plan) do
+    if (r.got[p] or 0) > 0 then
+      CM.Debug(("Merchant: bought %d x %s (%d each purchase of %d)."):format(r.got[p],
         ns.Costs.ItemName(p.itemID), p.price, p.bundle))
     end
   end
+  CM.Debug(("Merchant: %d of %d purchases done, %d busy answers, gap %.2f s."):format(r.done, #r.steps,
+    r.busy, Gap()))
+  if text then CM.Print(text) end
+  if Update then ns.Debounce("Merchant button", 0.3, Update) end
 end
+
+local Send
+
+-- Looks at the current purchase until it has arrived, was refused or timed out.
+local function Check()
+  local r = run
+  if not r then return end
+  local s = r.steps[r.i]
+  local p = s.p
+  local arrived = CM.ItemCount(p.itemID, false) > r.count or GetMoney() < r.money
+  if arrived then
+    r.waiting = false
+    r.done, r.got[p], r.calm = r.done + 1, (r.got[p] or 0) + s.gets, r.calm + 1
+    if r.calm >= EASE_AFTER then SetGap(Gap() - GAP_EASE); r.calm = 0 end
+    r.i, r.tries = r.i + 1, 0
+    C_Timer.After(Gap(), function() ns.Safe("Merchant buy", Send) end)
+  elseif busySeen == "stop" then
+    Finish("Buying stopped: " .. tostring(r.stopMsg))
+  elseif busySeen == "busy" or GetTime() - r.sent > WAIT_MAX then
+    -- Not bought: a little slower, and the same purchase again.
+    r.waiting = false
+    r.busy, r.calm = r.busy + 1, 0
+    SetGap(Gap() + GAP_STEP)
+    CM.Debug(("Merchant: %s %s, trying again."):format(ns.Costs.ItemName(p.itemID),
+      busySeen == "busy" and "was busy" or "didn't arrive"))
+    C_Timer.After(math.max(Gap(), TICK), function() ns.Safe("Merchant buy", Send) end)
+  else
+    C_Timer.After(TICK, function() ns.Safe("Merchant check", Check) end)
+  end
+end
+
+-- Sends the current purchase.
+function Send()
+  local r = run
+  if not r then return end
+  if not (MerchantFrame and MerchantFrame:IsShown()) then
+    Finish(("Merchant closed: %d of %d purchases done. Click Buy Reagents again for the rest."):format(r.done, #r.steps))
+    return
+  end
+  local s = r.steps[r.i]
+  if not s then Finish(); return end
+  local p = s.p
+  -- The item list may have changed since the plan was made.
+  if GetMerchantItemID(p.index) ~= p.itemID then
+    r.i, r.tries = r.i + 1, 0
+    return Send()
+  end
+  r.tries = r.tries + 1
+  if r.tries > TRIES_MAX then
+    Finish(("The merchant stayed busy: %d of %d purchases done. Click Buy Reagents again for the rest."):format(r.done, #r.steps))
+    return
+  end
+  r.count, r.money, r.sent = CM.ItemCount(p.itemID, false), GetMoney(), GetTime()
+  busySeen, r.waiting = nil, true
+  if s.qty then BuyMerchantItem(p.index, s.qty) else BuyMerchantItem(p.index) end
+  C_Timer.After(TICK, function() ns.Safe("Merchant check", Check) end)
+end
+
+-- Buys the plan. The first purchase must run from a click or a confirm box.
+function M.Buy(plan)
+  if run then CM.Print("Still buying the last reagents, one moment."); return end
+  local steps = Steps(plan)
+  if #steps == 0 then return end
+  run = { plan = plan, steps = steps, i = 1, tries = 0, done = 0, busy = 0, calm = 0, got = {} }
+  Send()
+end
+
+function M.IsBuying() return run ~= nil end
 
 -- itemID: only that item (a click on a reagent in the craft list).
 function M.BuyAll(itemID)
@@ -171,7 +301,7 @@ function M.BuyAll(itemID)
     function() ns.Safe("Merchant buy", M.Buy, plan) end)
 end
 
-local function Update()
+function Update()
   if not (MerchantFrame and MerchantFrame:IsShown()) then
     if button then button:Hide() end
     return
@@ -215,6 +345,7 @@ function M.Register(module)
     ns.Debounce("Merchant button", 0.3, Update)
     ns.Debounce("Task list flips", 0.5, function() if ns.TaskList then ns.TaskList.Refresh() end end)
   end)
+  module:RegisterEvent("UI_ERROR_MESSAGE", OnError)
   module:RegisterEvent("MERCHANT_CLOSED", function()
     if button then button:Hide() end
     ns.Costs.Changed() -- vendor prices may have been learned there
