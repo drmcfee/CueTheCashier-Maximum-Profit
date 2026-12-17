@@ -132,15 +132,19 @@ end
 -- ------------------------------------------------------------------
 -- Buying one purchase at a time (0.63.0). Several BuyMerchantItem calls
 -- in one go make the game answer "object is busy" and drop some of them,
--- so the button had to be pressed again. Now each purchase waits until the
--- items (or the gold drop) arrive, then waits a small learned gap before
--- the next one. A "busy" answer makes the gap a little longer (GAP_STEP)
--- and tries the same purchase again; a run of buys without one makes it a
--- little shorter, so it stays as fast as the server allows. The gap is
--- kept between sessions (ns.db.merchantGap).
+-- so each purchase waits until its items (or the gold drop) arrive.
+--
+-- 0.64.0: the pause before the next purchase is measured, not guessed.
+-- Each purchase is timed from the click until its items arrive, and every
+-- "busy" answer is counted. Both go into a recent-weighted average kept
+-- per character (newer buys count more, so it follows the server's mood).
+-- After a purchase arrives the next one waits that average time plus a
+-- small margin; the margin grows while "busy" answers are common and
+-- shrinks again when they stop.
 -- ------------------------------------------------------------------
-local GAP_STEP, GAP_EASE, GAP_MAX = 0.05, 0.01, 1.0
-local EASE_AFTER = 5       -- buys in a row without "busy" before the gap shrinks
+local WEIGHT = 0.3         -- share of the newest measurement in the average
+local MARGIN = 0.05        -- seconds added on top of the average
+local PACE_MAX = 2.0       -- never wait longer than this between buys
 local TICK = 0.05          -- how often a purchase is checked
 local WAIT_MAX = 5         -- seconds to wait for a purchase's items or gold
 local TRIES_MAX = 8        -- tries per purchase before giving up
@@ -148,14 +152,39 @@ local TRIES_MAX = 8        -- tries per purchase before giving up
 local run          -- the purchases being made, or nil
 local busySeen     -- "busy" (or a stopping error) arrived for the current purchase
 
-local function Gap() return tonumber(ns.db.merchantGap) or 0 end
-local function SetGap(v)
-  v = math.min(GAP_MAX, math.max(0, v))
-  v = math.floor(v * 100 + 0.5) / 100
-  if v ~= Gap() then
-    CM.Debug(("Merchant: gap between buys now %.2f s."):format(v))
-    ns.db.merchantGap = v
-  end
+-- This character's measurements: { avg = seconds click -> items, busy = share of busy answers, n = buys timed }.
+local function Pace()
+  ns.db.merchantGap = nil -- the 0.63.0 step-up gap is no longer used
+  local c = ns.Char()
+  if type(c.merchantPace) ~= "table" then c.merchantPace = { n = 0, busy = 0 } end
+  return c.merchantPace
+end
+
+-- Seconds to wait before the next purchase: average + margin (more while busy is common).
+local function Wait()
+  local pc = Pace()
+  local avg = tonumber(pc.avg) or 0
+  local w = avg + MARGIN + (tonumber(pc.busy) or 0) * math.max(avg, 0.2)
+  return math.min(PACE_MAX, w)
+end
+
+local function Blend(old, new)
+  if not old then return new end
+  return old * (1 - WEIGHT) + new * WEIGHT
+end
+
+-- A purchase arrived after `took` seconds.
+local function Measured(took)
+  local pc = Pace()
+  pc.avg = Blend(tonumber(pc.avg), math.min(took, WAIT_MAX))
+  pc.busy = Blend(tonumber(pc.busy) or 0, 0)
+  pc.n = (tonumber(pc.n) or 0) + 1
+end
+
+-- The server answered "busy" (or nothing came).
+local function WasBusy()
+  local pc = Pace()
+  pc.busy = Blend(tonumber(pc.busy) or 0, 1)
 end
 
 local function IsMsg(msg, ...)
@@ -207,8 +236,9 @@ local function Finish(text)
         ns.Costs.ItemName(p.itemID), p.price, p.bundle))
     end
   end
-  CM.Debug(("Merchant: %d of %d purchases done, %d busy answers, gap %.2f s."):format(r.done, #r.steps,
-    r.busy, Gap()))
+  local pc = Pace()
+  CM.Debug(("Merchant: %d of %d purchases done, %d busy answers; average %.2f s per buy, busy %d%%, wait %.2f s."):format(
+    r.done, #r.steps, r.busy, tonumber(pc.avg) or 0, math.floor((tonumber(pc.busy) or 0) * 100 + 0.5), Wait()))
   if text then CM.Print(text) end
   if Update then ns.Debounce("Merchant button", 0.3, Update) end
 end
@@ -224,20 +254,20 @@ local function Check()
   local arrived = CM.ItemCount(p.itemID, false) > r.count or GetMoney() < r.money
   if arrived then
     r.waiting = false
-    r.done, r.got[p], r.calm = r.done + 1, (r.got[p] or 0) + s.gets, r.calm + 1
-    if r.calm >= EASE_AFTER then SetGap(Gap() - GAP_EASE); r.calm = 0 end
+    r.done, r.got[p] = r.done + 1, (r.got[p] or 0) + s.gets
+    Measured(GetTime() - r.sent)
     r.i, r.tries = r.i + 1, 0
-    C_Timer.After(Gap(), function() ns.Safe("Merchant buy", Send) end)
+    C_Timer.After(Wait(), function() ns.Safe("Merchant buy", Send) end)
   elseif busySeen == "stop" then
     Finish("Buying stopped: " .. tostring(r.stopMsg))
   elseif busySeen == "busy" or GetTime() - r.sent > WAIT_MAX then
-    -- Not bought: a little slower, and the same purchase again.
+    -- Not bought: counted (the margin grows), and the same purchase again.
     r.waiting = false
-    r.busy, r.calm = r.busy + 1, 0
-    SetGap(Gap() + GAP_STEP)
+    r.busy = r.busy + 1
+    WasBusy()
     CM.Debug(("Merchant: %s %s, trying again."):format(ns.Costs.ItemName(p.itemID),
       busySeen == "busy" and "was busy" or "didn't arrive"))
-    C_Timer.After(math.max(Gap(), TICK), function() ns.Safe("Merchant buy", Send) end)
+    C_Timer.After(math.max(Wait(), TICK), function() ns.Safe("Merchant buy", Send) end)
   else
     C_Timer.After(TICK, function() ns.Safe("Merchant check", Check) end)
   end
@@ -275,7 +305,7 @@ function M.Buy(plan)
   if run then CM.Print("Still buying the last reagents, one moment."); return end
   local steps = Steps(plan)
   if #steps == 0 then return end
-  run = { plan = plan, steps = steps, i = 1, tries = 0, done = 0, busy = 0, calm = 0, got = {} }
+  run = { plan = plan, steps = steps, i = 1, tries = 0, done = 0, busy = 0, got = {} }
   Send()
 end
 

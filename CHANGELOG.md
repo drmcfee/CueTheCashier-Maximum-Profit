@@ -3,6 +3,25 @@
 All notable changes to CueTheCashier: Maximum Profit. Newest first.
 Versions below 1.0 are beta: saved data is kept between versions, but settings and commands can still change.
 
+## 0.64.0
+
+- **Buy Reagents** at a merchant: the pause between purchases is now measured instead of guessed.
+  Each purchase is timed from the click until its items arrive, and every "object is busy" answer is
+  counted. Both go into an average kept for each character, where recent buys count more than old
+  ones. After a purchase arrives, the next one waits that average time plus a small margin, and the
+  margin grows while "busy" answers are common and shrinks when they stop. This replaces the 0.63.0
+  pause that only grew or shrank in fixed steps. With debug on, `/cmp log` shows the average, the
+  busy share and the wait after each run.
+- **Disenchant values** now price each material at the lower of its latest seen lowest buyout and
+  its 7-day average. Material prices often fall, and an older, higher average made gear look worth
+  disenchanting when it wasn't. The Disenchant tab only suggests an item when it costs less than its
+  disenchant value at these prices; the tooltip and the Destroy list use the same value.
+- **Disenchant values** leave out results with a small chance: under 5% by default, changed in
+  Settings > Auction house ("Disenchant: skip results under %", 0 counts everything). A 0.5% Nexus
+  Crystal from a blue item takes about 200 disenchants to get, so its share made every such item look
+  worth far more than one disenchant usually gives. Results at exactly the limit (the 5% shard from
+  green items) still count.
+
 ## 0.63.0
 
 - Fix: the **Disenchant** tab could suggest buying gear you can't disenchant (a wand was reported).

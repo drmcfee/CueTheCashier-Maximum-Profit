@@ -3314,6 +3314,66 @@ lua.execute("""
 """)
 print("0.63 merchant:", lua.eval("_OUT63"))
 check(lua, "0.63 merchant buy busy")
+# ---------- 0.64.0: measured merchant pacing, DE material price = lower of latest and average ----------
+lua.execute("""
+  local ns = _MOCK.addons.CueTheCashier_Crafting.ns
+  local CM = CueTheCashier
+  local out = {}
+  MerchantFrame:Show()
+  ns.db.merchantGap = 0.4
+  ns.Char().merchantPace = nil
+  local calls, waits = 0, {}
+  local after = C_Timer.After
+  C_Timer.After = function(d, f) if d > 0.05 then waits[#waits + 1] = ('%.2f'):format(d) end return after(d, f) end
+  BuyMerchantItem = function(i, n)
+    calls = calls + 1
+    _MOCK.now = (_MOCK.now or 0) + 0.3   -- items arrive 0.3 s after the click
+    if calls == 3 then
+      _MOCK.FireEvent('UI_ERROR_MESSAGE', 51, 'That object is busy.')
+    else
+      _MOCK.money = (_MOCK.money or 100000) - 10 * n
+    end
+  end
+  local plan = { { index = 1, itemID = 2320, want = 60, bundle = 1, price = 10, buys = 60, cost = 600 } }
+  ns.Merchant.Buy(plan)
+  _MOCK.RunTimers(40)
+  C_Timer.After = after
+  local pc = ns.Char().merchantPace
+  out[#out + 1] = ('calls %d avg %.2f busy %.2f n %d old gap %s'):format(calls, pc.avg or -1, pc.busy or -1, pc.n or -1,
+    tostring(ns.db.merchantGap))
+  out[#out + 1] = 'waits ' .. table.concat(waits, ',')
+  out[#out + 1] = 'running ' .. tostring(ns.Merchant.IsBuying())
+  _MOCK.money = nil
+  -- Disenchant material price
+  local DE = CM.Disenchant
+  local ga, ge = CM.Data.GetAverage, CM.GetItemEntry
+  local avg, entry
+  CM.Data.GetAverage = function() return avg end
+  CM.GetItemEntry = function() return entry end
+  avg, entry = 30000, { minBuyout = 18400, marketValue = 25000 }; out[#out + 1] = 'fell ' .. tostring(DE.MaterialPrice(1))
+  avg, entry = 15000, { minBuyout = 18400 }; out[#out + 1] = 'rose ' .. tostring(DE.MaterialPrice(1))
+  avg, entry = nil, { minBuyout = 18400 }; out[#out + 1] = 'no avg ' .. tostring(DE.MaterialPrice(1))
+  avg, entry = 15000, nil; out[#out + 1] = 'no scan ' .. tostring(DE.MaterialPrice(1))
+  avg, entry = nil, { marketValue = 22000 }; out[#out + 1] = 'market only ' .. tostring(DE.MaterialPrice(1))
+  -- rare results (under 5% by default) count as nothing
+  local fo, fi = DE.Outcomes, DE.ItemFacts
+  DE.ItemFacts = function() return 3, 60, 4 end
+  DE.Outcomes = function() return { { 14344, 0.995, 1, 1 }, { 20725, 0.005, 1, 1 } } end
+  avg = nil
+  CM.GetItemEntry = function(_, id) return { minBuyout = id == 20725 and 1000000 or 18400 } end
+  local ps = CM.ProfileSettings()
+  ps.deMinChance = nil; out[#out + 1] = 'nexus skipped ' .. tostring(DE.Value(1))
+  ps.deMinChance = 0; out[#out + 1] = 'all counted ' .. tostring(DE.Value(1))
+  ps.deMinChance = nil
+  DE.Outcomes = function() return { { 1, 0.75, 1, 1 }, { 2, 0.2, 1, 1 }, { 3, 0.05, 1, 1 } } end
+  CM.GetItemEntry = function() return { minBuyout = 100 } end
+  out[#out + 1] = 'shard at 5% kept ' .. tostring(DE.Value(1))
+  DE.Outcomes, DE.ItemFacts = fo, fi
+  CM.Data.GetAverage, CM.GetItemEntry = ga, ge
+  _OUT64 = table.concat(out, ' | ')
+""")
+print("0.64 pacing + DE price (want avg 0.30, busy>0, waits ~0.35+, old gap nil; fell 18400 rose 15000 no avg 18400 no scan 15000 market only 22000; nexus skipped 18308 all counted 23308 shard at 5% kept 100):", lua.eval("_OUT64"))
+check(lua, "0.64 merchant pacing and DE price")
 print("TOTAL ERRORS (all):", TOTAL_ERR)
 
 # ---------- Scenario 0.43: own sale numbers on all servers, region prices ----------

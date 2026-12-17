@@ -8,7 +8,12 @@
 -- the table. The numbers need real testing before you trust them.
 --
 -- Value of an item = sum over materials of chance x average count x the
--- material's price (7-day market average, else the last scan).
+-- material's price: the LOWER of its latest seen lowest buyout and its
+-- 7-day market average (0.64.0), because material prices often fall and
+-- an old average would make gear look worth buying when it isn't.
+-- Results with a small chance (under 5% by default, a setting) count as
+-- nothing: a 0.5% Nexus Crystal is a gamble you only win after about 200
+-- disenchants, so its share must not make every item look worth more.
 -- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 
@@ -214,11 +219,24 @@ function DE.ForgetRefused()
   if CueTheCashierDB then CueTheCashierDB.noDisenchant = {} end
 end
 
+-- A material's price for disenchant values: the lower of the latest seen
+-- lowest buyout and the 7-day market average (whichever exists if only one).
 function DE.MaterialPrice(itemID)
   local avg = CM.Data:GetAverage(itemID, "market", 7)
-  if avg then return avg end
   local e = CM:GetItemEntry(itemID)
-  return e and (e.marketValue or e.minBuyout)
+  local latest = e and e.minBuyout
+  if latest and latest <= 0 then latest = nil end
+  if avg and avg <= 0 then avg = nil end
+  if avg and latest then return math.min(avg, latest) end
+  return avg or latest or (e and e.marketValue)
+end
+
+-- Results below this chance (0..1) are left out of disenchant values.
+function DE.MinChance()
+  local ps = CM.ProfileSettings and CM.ProfileSettings()
+  local pct = ps and tonumber(ps.deMinChance)
+  if not pct then pct = 5 end
+  return math.max(0, math.min(100, pct)) / 100
 end
 
 -- Expected copper from disenchanting one item. Returns value, complete
@@ -230,12 +248,16 @@ function DE.Value(itemID, level)
   local outcomes = DE.Outcomes(quality, lvl, classID)
   if not outcomes then return nil end
   local value, complete = 0, true
+  local minChance = DE.MinChance()
   for _, o in ipairs(outcomes) do
-    local price = DE.MaterialPrice(o[1])
-    if price then
-      value = value + o[2] * (o[3] + o[4]) / 2 * price
-    else
-      complete = false
+    -- Too rare to count on (see the top of this file).
+    if o[2] >= minChance - 1e-9 then
+      local price = DE.MaterialPrice(o[1])
+      if price then
+        value = value + o[2] * (o[3] + o[4]) / 2 * price
+      else
+        complete = false
+      end
     end
   end
   return math.floor(value + 0.5), complete

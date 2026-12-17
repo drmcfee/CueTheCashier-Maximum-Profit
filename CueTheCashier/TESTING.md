@@ -4,8 +4,21 @@ One list per module. Run a module's list when it is new or changed, tick each li
 anything odd together with the debug log: `/cmp debug` first, then `/cmp log`, Pause, Select All,
 Ctrl+C. Chat can't be copied, the log can.
 
-Before every list: install all seven folders, log in, `/cmp status` shows version 0.63.0 and every
+Before every list: install all seven folders, log in, `/cmp status` shows version 0.64.0 and every
 module, and there is no Lua error box.
+
+## Merchant pacing and disenchant values (0.64.0)
+
+1. `/cmp debug`, then at a merchant click Buy Reagents once for 40 or more of a reagent: everything
+   arrives with one click. `/cmp log` shows "average A s per buy, busy B%, wait W s".
+2. Buy again: the average stays close to the first run, and the wait gets shorter when there were no
+   busy answers.
+3. Scan a disenchant material whose price fell below its average, then hover gear that disenchants
+   into it: the Disenchant value uses the lower price.
+4. Hover a level 56-65 blue item: the value is about one Large Brilliant Shard (the 0.5% Nexus
+   Crystal is left out). Set Settings > Auction house > "Disenchant: skip results under %" to 0: the
+   value goes up. Set it back to 5.
+5. The Disenchant tab lists only gear that costs less than its value.
 
 ## Stuck "mail coming" rows (0.63.0)
 
@@ -862,6 +875,18 @@ Other characters
 # Known bugs
 
 Found in game, to look at later (a tester decides when).
+
+- BUILT in 0.64.0, needs testing (15 Dec, wish): Buy Reagents pause measured instead of stepped. Test:
+  `/cmp debug`, need 40+ of a vendor reagent, click Buy Reagents once: everything arrives with one click,
+  and the log shows "Merchant: N of N purchases done, X busy answers; average A s per buy, busy B%, wait
+  W s". Buy again: the average stays near the first one, and W shrinks when there were no busy answers.
+- BUILT in 0.64.0, needs testing (15 Dec, wish): disenchant values price each material at the lower of
+  its latest lowest buyout and its 7-day average. Test: scan a material whose price fell (a Large
+  Brilliant Shard below its average), hover a disenchantable item: the Disenchant value uses the lower
+  price; the Disenchant tab no longer lists gear that costs more than that value.
+- BUILT in 0.64.0, needs testing (15 Dec, wish): disenchant values skip results under 5% chance (Settings >
+  Auction house, "Disenchant: skip results under %"). Test: hover a level 56-65 blue item: the value is
+  about one Large Brilliant Shard, not raised by the Nexus Crystal; set the option to 0: the value rises.
 
 - FIXED in 0.63.0, tested in game 15 Dec (14 Dec, bug): the Disenchant tab suggested a wand that couldn't be
   disenchanted. Now checks Enchanting skill against the item level (classic table, a guess for Forever)

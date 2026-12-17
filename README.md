@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Public beta</b> · version 0.63.0 · GPL-3.0 · <code>/cmp</code>
+  <b>Public beta</b> · version 0.64.0 · GPL-3.0 · <code>/cmp</code>
 </p>
 
 ---
@@ -119,6 +119,8 @@ button switches back. Its tabs:
 - **Snipe**: watches for new postings priced well under market value (60% by default) or under vendor price.
 - **Disenchant**: gear selling below what it disenchants into. Gear your Enchanting skill is too low
   for, or that the game refused to disenchant, is left out (`/cmp dis reset` forgets the refused ones).
+  Disenchant values price each material at the lower of its latest lowest buyout and its 7-day average,
+  and leave out results rarer than 5% (Settings > Auction house > "Disenchant: skip results under %").
 - **Shopping**: buys what your Task List still needs, up to 120% of the price it planned for.
   **Group Scan** looks up everything in your groups that has a Shopping operation.
 
@@ -152,8 +154,9 @@ them yourself with a recipe any of your characters knows.
   "Crafting done" on screen (Settings > Crafting: pick the sound or Off). An auction house reagent that a vendor also sells says "vendor item, AH cheaper"
   when the auction house is at least 5% cheaper. It pops up at
   the auction house, a merchant, the mailbox or the bank when there is something for you there. At a
-  merchant, **Buy Reagents** buys exactly what's missing, one purchase at a time, pausing a little
-  longer whenever the merchant says it is busy. Clicking a vendor row puts a map pin on the
+  merchant, **Buy Reagents** buys exactly what's missing, one purchase at a time, pausing between
+  purchases for as long as this character's recent buys took to arrive (a little longer while the
+  merchant keeps saying it is busy). Clicking a vendor row puts a map pin on the
   nearest vendor you have visited that sells it.
 - **Control Center** (click the minimap button; right-click opens the Ledger): the Task List and Queue..., groups for every
   profession, one row per profession with Open, **Advertise** and Group, the last full scan with Scan now,
@@ -327,6 +330,7 @@ to hear whether it works for you, even if the answer is just "fine". Step-by-ste
 
 | Feature | Since | What to check |
 |---|---|---|
+| [Merchant pacing, disenchant values](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#merchant-pacing-and-disenchant-values-0640) | 0.64.0 | Buy Reagents in one click with a measured pause, disenchant values priced at the lower of latest and average and without results rarer than 5%. |
 | [Ledger doubles, stuck mail rows, busy merchant, disenchant](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#ledger-double-lines-0630) | 0.63.0 | Each auction mail once in the Ledger, no stuck "mail coming" rows, Buy Reagents in one click, the Disenchant tab leaving out gear you can't disenchant. |
 | [Expired auctions, single posts, bank take](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#expired-auctions-0620) | 0.62.0 | Expired auctions in the Task List, posting bags and gear one per press, Bank rows taking only what is needed, everything that now uses LibBagStacks. |
 | [Farm List clear, mail from the mailbox](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#farm-list-clear-0610) | 0.61.0 | Clear all in four places, Mail rows taking bought items out of the inbox and filling the mail. |
