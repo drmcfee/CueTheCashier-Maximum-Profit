@@ -1109,12 +1109,17 @@ end
 -- profession window closes, like at the other places.
 function L.WindowOpened()
   L.Refresh()
+  -- 0.65.0: recipes may load a moment later; draw the order again then
+  if ns.TaskList then ns.Debounce("Task list profession", 0.6, function() ns.TaskList.Refresh() end) end
   if ns.db.settings.shopAuto == false or not (next(Queue()) or #ns.AltCraft.MyCrafts() > 0) then return end
   ns.TaskList.Show()
   ns.TaskList.Refresh()
 end
 
-function L.WindowClosed() end
+-- 0.65.0: that profession's crafts leave the top of the Task List.
+function L.WindowClosed()
+  if ns.TaskList then ns.Debounce("Task list profession", 0.2, function() ns.TaskList.Refresh() end) end
+end
 
 function L.ForgetDock()
   CM.Print("The Crafting List is part of the Task List now (0.46.0): drag the Task List where you like it.")

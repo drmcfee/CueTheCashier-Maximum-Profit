@@ -17,6 +17,8 @@
 --              closed?, money? (after the cut) } } }
 -- Closed entries are kept 30 days. An open entry with no mail 31 days
 -- after its end (the mail would be gone by then) is closed as "lost".
+-- 0.65.0: deposit (copper paid to post it), depositEst (true when only
+-- estimated), depositLedger (the Ledger wrote it down as spent).
 -- 0.63.0: "gone" = past its time, but no expired mail came for it (sold
 -- and its sale mail missed, or dismissed); a sale mail can still close it.
 -- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
@@ -51,14 +53,14 @@ local function NameOf(id)
   return name or (id and ("item " .. id)) or "?"
 end
 
-function P.Add(itemID, qty, unit, duration)
+function P.Add(itemID, qty, unit, duration, deposit, depositEst)
   if not itemID then return end
   local s = Store()
   local id = s.nextId
   s.nextId = id + 1
   s.list[id] = { id = id, item = itemID, name = NameOf(itemID), qty = math.max(tonumber(qty) or 1, 1),
     unit = tonumber(unit), t = time(), hours = P.HOURS[tonumber(duration) or 1] or 2, state = "open",
-    char = Me() }
+    char = Me(), deposit = tonumber(deposit), depositEst = depositEst or nil }
   CM.Debug(("Posted #%d: %d x %s at %s each."):format(id, s.list[id].qty, s.list[id].name, tostring(unit)))
   if CM.Holdings then CM.Holdings.Posting(itemID, s.list[id].qty) end -- 0.55.0
   return id
@@ -72,7 +74,11 @@ function P.Created(auctionID)
   for _, e in pairs(Store().list) do
     if e.state == "open" and not e.auctionID and (not best or e.id < best.id) then best = e end
   end
-  if best then best.auctionID = auctionID end
+  if best then
+    best.auctionID = auctionID
+    -- 0.65.0: the post went up, so its deposit is paid (the Ledger listens).
+    if best.deposit and best.deposit > 0 then CM.SendMessage("CM_AUCTION_POSTED", best) end
+  end
 end
 
 local function Same(e, itemID, name)
@@ -117,7 +123,7 @@ function P.Sold(itemID, name, qty, bid, cut)
     e.qty = e.qty - qty
     local s = Store()
     local part = { id = s.nextId, item = e.item, name = e.name, qty = qty, unit = e.unit, t = e.t, hours = e.hours,
-      state = "open", from = e.id, char = e.char }
+      state = "open", from = e.id, char = e.char, depositLedger = e.depositLedger }
     s.nextId = s.nextId + 1
     s.list[part.id] = part
     e = part
@@ -339,16 +345,30 @@ if C_AuctionHouse and hooksecurefunc then
     local ok, id = pcall(C_Item.GetItemID, loc)
     return ok and id or nil
   end
+  -- 0.65.0: the deposit for this post, from the auction house when it
+  -- tells, else our estimate (second value true).
+  local function DepositOf(fn, what, duration, qty, itemID)
+    if fn then
+      local ok, c = pcall(fn, what, duration, qty)
+      if ok and tonumber(c) and c > 0 then return c, false end
+    end
+    local est = itemID and API.GetAuctionDeposit and API.GetAuctionDeposit(itemID, qty, duration)
+    if est and est > 0 then return est, true end
+  end
   if C_AuctionHouse.PostItem then
     hooksecurefunc(C_AuctionHouse, "PostItem", function(loc, duration, qty, bid, buyout)
       qty = tonumber(qty) or 1
       local each = buyout and qty > 0 and buyout / qty or (bid and qty > 0 and bid / qty) or nil
-      CM.Try("Posted", P.Add, ItemOf(loc), qty, each, duration)
+      local id = ItemOf(loc)
+      local dep, est = DepositOf(C_AuctionHouse.CalculateItemDeposit, loc, duration, qty, id)
+      CM.Try("Posted", P.Add, id, qty, each, duration, dep, est)
     end)
   end
   if C_AuctionHouse.PostCommodity then
     hooksecurefunc(C_AuctionHouse, "PostCommodity", function(loc, duration, qty, unitPrice)
-      CM.Try("Posted", P.Add, ItemOf(loc), qty, unitPrice, duration)
+      local id = ItemOf(loc)
+      local dep, est = DepositOf(C_AuctionHouse.CalculateCommodityDeposit, id, duration, qty, id)
+      CM.Try("Posted", P.Add, id, qty, unitPrice, duration, dep, est)
     end)
   end
 end

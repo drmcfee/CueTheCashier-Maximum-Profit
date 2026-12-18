@@ -653,9 +653,20 @@ lua.execute("""
   _MOCK.FireEvent('TRADE_SKILL_SHOW')
   r = Row(); if r then r.__scripts.OnClick(r, 'LeftButton') end -- second click crafts
   _C3 = tostring(_CRAFTED)
+  -- 0.65.0: the open profession's crafts come first
+  local function Headers()
+    local h = {}
+    for _, row in ipairs(CueTheCashierTaskListFrame.rows) do
+      if row:IsShown() and row.line and row.line.header then h[#h + 1] = row.line.header end
+    end
+    return table.concat(h, ' / ')
+  end
+  ns.TaskList.Refresh(); _H65 = 'cooking open: ' .. Headers()
+  _MOCK.FireEvent('TRADE_SKILL_CLOSE'); ns.TaskList.Refresh(); _H65 = _H65 .. ' || closed: ' .. Headers()
   _MOCK.profLine = 165
 """)
 print("task list first header:", lua.eval("_HDR"), "| missing row:", lua.eval("_R1"), "| opened:", lua.eval("_O1"))
+print("0.65 task order (want Cooking first while open, crafts before Auction House):", lua.eval("_H65"))
 print("ready row:", lua.eval("_R2"), "| opened:", lua.eval("_O2"), "| crafted after 1st click (want nil):", lua.eval("_C2"), "| after 2nd click (want 900x2):", lua.eval("_C3"))
 # 0.46.0: crafter per operation, recipe routing, elsewhere section
 lua.execute("""
@@ -3374,6 +3385,68 @@ lua.execute("""
 """)
 print("0.64 pacing + DE price (want avg 0.30, busy>0, waits ~0.35+, old gap nil; fell 18400 rose 15000 no avg 18400 no scan 15000 market only 22000; nexus skipped 18308 all counted 23308 shard at 5% kept 100):", lua.eval("_OUT64"))
 check(lua, "0.64 merchant pacing and DE price")
+print("TOTAL ERRORS (all):", TOTAL_ERR)
+
+# ---------- Scenario 0.65: deposits and gold mails in the Ledger ----------
+lua, M = new_runtime()
+startup(lua, M)
+lua.execute("""
+  local CM, API = CueTheCashier, CueTheCashier.API
+  C_AddOns.LoadAddOn('CueTheCashier_Accounting')
+  local ns = _MOCK.addons.CueTheCashier_Accounting.ns
+  local L = ns.Ledger
+  local out = {}
+  -- an old expired line from before 0.65.0 stays as it is
+  L:AddOther('Expired', -7, '1 x Old Thing (deposit, estimate)')
+  -- two posts go up with their deposits (one only estimated)
+  CM.Posted.Add(2318, 5, 100, 1, 30)
+  CM.Posted.Add(2319, 2, 400, 1, 12, true)
+  _MOCK.FireEvent('AUCTION_HOUSE_AUCTION_CREATED', 11)
+  _MOCK.FireEvent('AUCTION_HOUSE_AUCTION_CREATED', 12)
+  _MOCK.FireEvent('AUCTION_HOUSE_AUCTION_CREATED', 13) -- nothing open: nothing
+  AUCTION_EXPIRED_MAIL_SUBJECT = 'Auction expired: %s'; AUCTION_REMOVED_MAIL_SUBJECT = 'Auction cancelled: %s'
+  CM.API.FindItemID = function(name) return ({ ['Light Leather'] = 2318, ['Medium Leather'] = 2319, ['Rugged Leather'] = 8170 })[name] end
+  _INBOX = {
+    -- sale of the first post: 500 bid, 25 cut, 30 deposit back -> 505 in the mail
+    { subject = 'Auction successful: Light Leather', money = 505, inv = { 'seller', 'Light Leather', 'Bob', 500, 0, 30, 25, 0, 0, 0, 5 } },
+    -- a sale posted before 0.65.0; no deposit in the invoice, the mail money tells
+    { subject = 'Auction successful: Rugged Leather', money = 211, inv = { 'seller', 'Rugged Leather', 'Ann', 200, 0, 0, 10, 0, 0, 0, 1 } },
+    -- the second post expired: its deposit was already counted
+    { subject = 'Auction expired: Medium Leather', money = 0, item = { 'Medium Leather', 2319, nil, 2 } },
+    -- gold from an alt and an outbid refund
+    { subject = 'Gold', sender = 'Altchar', money = 1000 },
+    { subject = 'Outbid on Strange Dust', sender = 'Auction House', money = 250 },
+    -- COD mail: not money in
+    { subject = 'Pay me', sender = 'Bob', money = 0, cod = 50, item = { 'Light Leather', 2318, nil, 1 } },
+  }
+  function GetInboxNumItems() return #_INBOX end
+  function GetInboxHeaderInfo(i) local m = _INBOX[i]; return nil, nil, m.sender or 'x', m.subject, m.money or 0, m.cod or 0, 20, m.item and 1 or 0 end
+  function GetInboxInvoiceInfo(i) if _INBOX[i].inv then return unpack(_INBOX[i].inv) end end
+  function GetInboxItem(i, a) if a == 1 and _INBOX[i].item then return unpack(_INBOX[i].item) end end
+  L:ScanMail(); L:ScanMail() -- read twice: counted once
+  local d = L:Data()
+  local lines = {}
+  for _, l in ipairs(d.other) do lines[#lines + 1] = l.kind .. ' ' .. l.money .. (l.lost and (' lost ' .. l.lost) or '') end
+  out[#out + 1] = table.concat(lines, ', ')
+  local all, sales, income = L:Received(L:Today())
+  local mailGold = 0
+  for _, m in ipairs(_INBOX) do mailGold = mailGold + (m.money or 0) end
+  out[#out + 1] = ('received %d = sales %d + income %d; mail gold %d'):format(all, sales, income, mailGold)
+  local _, total = L:Summary(L:Today())
+  out[#out + 1] = 'profit ' .. total.profit
+  local stats = L.SaleStats(d)
+  out[#out + 1] = 'deposit lost 2319 ' .. tostring(stats.items[2319] and stats.items[2319][6])
+  -- gold mailed to an alt is a cost
+  GetSendMailPrice = function() return 30 end
+  GetSendMailMoney = function() return 400 end
+  L.MailSending('Altchar'); L.MailSent()
+  out[#out + 1] = 'sent: ' .. d.other[#d.other - 1].kind .. ' ' .. d.other[#d.other - 1].money .. ', ' .. d.other[#d.other].kind .. ' ' .. d.other[#d.other].money
+  GameTooltip.lines = {}; CM.SendMessage('CM_MINIMAP_TOOLTIP', GameTooltip)
+  for _, l in ipairs(GameTooltip.lines) do if tostring(l):find('Received') then out[#out + 1] = 'tooltip ' .. tostring(l) end end
+  _OUT65 = table.concat(out, ' | ')
+""")
+print("0.65 ledger deposits + mail gold (want old Expired -7 kept, Deposit -30, Deposit -12, AH cut -25, Deposit back 30, AH cut -10, Deposit -21, Deposit back 21, Expired 0 lost 12, Mail gold 1000, Mail gold 250; received = mail gold 1966; profit 665):", lua.eval("_OUT65"))
+check(lua, "0.65 ledger deposits")
 print("TOTAL ERRORS (all):", TOTAL_ERR)
 
 # ---------- Scenario 0.43: own sale numbers on all servers, region prices ----------

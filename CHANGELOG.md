@@ -3,6 +3,27 @@
 All notable changes to CueTheCashier: Maximum Profit. Newest first.
 Versions below 1.0 are beta: saved data is kept between versions, but settings and commands can still change.
 
+## 0.65.0
+
+- **Task List order**: the crafts of the profession whose window is open now come first, then the
+  other crafts this character can do, then everything else (Auction House, Vendor, farming, mailbox,
+  bank, expired auctions, mail between your characters, crafts only other characters can do). Mailing
+  finished crafts back to other characters is at the very bottom. Opening or closing a profession
+  window redraws the list.
+- **Ledger, "Received today"** on the minimap tooltip now matches the gold the game says you got from
+  the mailbox. It was a little short because the deposit that comes back with every sale was left out.
+  Received now counts every copper that came in: sales after the cut plus all income in Other.
+- **Ledger, deposits**: the deposit is written down as spent when an auction goes up ("Deposit", the
+  auction house's own number when it gives one, else our estimate), and the sale mail pays it back
+  ("Deposit back"). An expired or cancelled auction no longer estimates its lost deposit, because it
+  was already counted when posted; the line shows 0 and the sale numbers still count the deposit as
+  lost. Auctions posted before 0.65.0 work as before on expiry, and on a sale the deposit paid then
+  and paid back now are both written, so they cancel out.
+- **Ledger, mail gold**: gold in other mails (from your characters, outbid refunds, NPCs) is income
+  ("Mail gold"), and gold you mail is a cost. COD mails don't count.
+- Profit is unchanged (sales minus purchases), and nothing already in the ledger is changed.
+- API minor 27: message `CM_AUCTION_POSTED (entry)` when one of your auctions goes up.
+
 ## 0.64.0
 
 - **Buy Reagents** at a merchant: the pause between purchases is now measured instead of guessed.

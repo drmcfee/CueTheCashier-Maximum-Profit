@@ -14,9 +14,22 @@
 --   Other (0.36)      - money that isn't an item bought or sold: repairs
 --                       (gold gone at a merchant with no item), postage
 --                       (each mail you send), the auction house cut (from
---                       the sale mails), deposits lost on expired and
---                       cancelled auctions (an estimate: 5% of the vendor price per 2 hours of
---                       the item's Posting duration; the mails don't say) and gold traded.
+--                       the sale mails), deposits and gold traded.
+--   Deposits (0.65.0)  - paid when an auction goes up ("Deposit", the
+--                       auction house's own number when it gives one);
+--                       the sale mail pays it back ("Deposit back"). An
+--                       expired or cancelled auction keeps it (the line
+--                       shows 0, it was already counted when posted).
+--                       Auctions posted before 0.65.0 (or elsewhere): on
+--                       expiry the lost deposit is estimated as before (5%
+--                       of the vendor price per 2 hours), and on a sale the
+--                       deposit paid then and paid back now are both
+--                       written, so the two cancel out.
+--   Mail gold (0.65.0) - gold in any other mail (your characters, outbid
+--                       refunds, NPCs) as income, and gold you mail as cost.
+-- "Received" on the minimap tooltip (0.65.0) is every copper that came in:
+-- sales plus all Other income, so it matches the gold the game says you
+-- got. Profit stays sales minus purchases.
 -- The ledger never hooks Blizzard's functions: in 0.10.x hooks on the
 -- auction house buy functions came just before stack buys got blocked.
 -- The ledger is shared by all your characters on the same realm and
@@ -108,7 +121,8 @@ function Ledger:AddBought(id, name, qty, money, source)
   Add(self:Data().bought, { id = id, name = name, qty = qty, money = money, source = source })
 end
 
--- kind: "Repairs", "Postage", "AH cut", "Expired", "Cancelled", "Trade".
+-- kind: "Repairs", "Postage", "AH cut", "Expired", "Cancelled", "Trade",
+-- "Deposit", "Deposit back", "Mail gold" (0.65.0).
 -- money: + income, - cost.
 function Ledger:AddOther(kind, money, note)
   if not money or money == 0 then return end
@@ -276,6 +290,14 @@ function Ledger:Today()
   return time({ year = d.year, month = d.month, day = d.day, hour = 0 })
 end
 
+-- 0.65.0: all money that came in since then: sales (after the cut) plus
+-- every Other line that is income (deposits back, mail gold, trades).
+function Ledger:Received(since)
+  local _, total = self:Summary(since)
+  local _, income = self:OtherTotals(since)
+  return total.received + income, total.received, income
+end
+
 local function ItemNameOf(id)
   local name = C_Item.GetItemInfo(id)
   return name
@@ -388,12 +410,12 @@ end
 -- What the mail at inbox index i is, for the ledger: an auction invoice
 -- (sale or buy), a returned auction (expired or cancelled), or nil.
 local function ReadMail(i)
-  local invoiceType, itemName, other, bid, _, _, consignment, _, _, _, count = GetInboxInvoiceInfo(i)
+  local invoiceType, itemName, other, bid, _, deposit, consignment, _, _, _, count = GetInboxInvoiceInfo(i)
   if (invoiceType == "seller" or invoiceType == "buyer") and itemName and bid then
-    local daysLeft = select(7, GetInboxHeaderInfo(i))
+    local _, _, _, _, money, _, daysLeft = GetInboxHeaderInfo(i)
     return { i = i, key = MailKey(invoiceType, itemName, bid), h = ExpiresHour(daysLeft),
       kind = invoiceType, itemName = itemName, bid = bid, consignment = consignment,
-      count = count, buyer = other }
+      count = count, buyer = other, deposit = deposit, money = money }
   elseif API.GetMailKind then
     local kind = API.GetMailKind(i)
     if kind == "expired" or kind == "cancelled" then
@@ -402,6 +424,13 @@ local function ReadMail(i)
       if name then
         return { i = i, key = MailKey(kind, name, 0), h = ExpiresHour(daysLeft),
           kind = kind, name = name, itemID = itemID, count = count, returned = true }
+      end
+    elseif kind == "other" and not invoiceType then
+      -- 0.65.0: gold from your characters, outbid refunds, NPCs.
+      local _, _, sender, subject, money, cod, daysLeft = GetInboxHeaderInfo(i)
+      if (money or 0) > 0 and (cod or 0) == 0 then
+        return { i = i, key = MailKey("gold", sender or subject, money), h = ExpiresHour(daysLeft),
+          kind = "gold", money = money, sender = sender, subject = subject, gold = true }
       end
     end
   end
@@ -429,11 +458,13 @@ function Ledger:ScanMail()
   if not (GetInboxNumItems and GetInboxInvoiceInfo) then return end
   local d = self:Data()
   scanNo = scanNo + 1
-  local invoices, returned = {}, {}
+  local invoices, returned, gold = {}, {}, {}
   for i = 1, GetInboxNumItems() do
     local m = ReadMail(i)
     if m and m.returned then
       returned[#returned + 1] = m
+    elseif m and m.gold then
+      gold[#gold + 1] = m
     elseif m then
       invoices[#invoices + 1] = m
     end
@@ -453,6 +484,18 @@ function Ledger:ScanMail()
       if consignment and consignment > 0 then
         self:AddOther("AH cut", -consignment, ("%d x %s"):format(count, itemName))
       end
+      -- 0.65.0: the deposit comes back with the sale. The invoice says how
+      -- much; else it is what the mail holds over the sale's money.
+      local back = tonumber(m.deposit) or 0
+      if back <= 0 and m.money and m.money > bid - (consignment or 0) then back = m.money - (bid - (consignment or 0)) end
+      if back > 0 then
+        local what = ("%d x %s"):format(count, itemName)
+        if not (type(pe) == "table" and pe.depositLedger) then
+          -- paid when it went up, but not written down then
+          self:AddOther("Deposit", -back, what .. " (paid when posted)")
+        end
+        self:AddOther("Deposit back", back, what)
+      end
     elseif self:MatchRecordedBuy(itemName, count, bid) then
       CM.Debug(("Ledger: mail for %d x %s already recorded."):format(count, itemName))
     else
@@ -465,14 +508,30 @@ function Ledger:ScanMail()
   for _, m in ipairs(NewMails(d, returned)) do
     local name, itemID, kind = m.name, m.itemID, m.kind
     local n = (m.count and m.count > 0) and m.count or 1
-    local deposit = itemID and API.GetAuctionDeposit and API.GetAuctionDeposit(itemID, n) or 0
-    local line = { kind = kind == "expired" and "Expired" or "Cancelled", money = -deposit, id = itemID,
-      note = ("%d x %s (deposit, estimate)"):format(n, name) }
+    -- 0.54.0: which post it was (0.65.0: before the line, for its deposit).
+    local pe
+    if API.PostedReturned then pe = select(2, CM.Try("Posted returned", API.PostedReturned, itemID, name, n, kind)) end
+    local line
+    if type(pe) == "table" and pe.depositLedger then
+      -- 0.65.0: already written down as spent when it was posted.
+      line = { kind = kind == "expired" and "Expired" or "Cancelled", money = 0, id = itemID, lost = pe.deposit,
+        note = ("%d x %s (deposit paid when posted)"):format(n, name) }
+    else
+      local deposit = itemID and API.GetAuctionDeposit and API.GetAuctionDeposit(itemID, n) or 0
+      line = { kind = kind == "expired" and "Expired" or "Cancelled", money = -deposit, id = itemID,
+        note = ("%d x %s (deposit, estimate)"):format(n, name) }
+    end
     -- Listed even when the deposit is unknown (0), so you see it expired.
     Add(d.other, line)
     -- 0.46.1: those units are back, one more failed try when expired.
     if API.LotReturned and itemID then CM.Try("Lot returned", API.LotReturned, itemID, n, kind == "expired") end
-    if API.PostedReturned then CM.Try("Posted returned", API.PostedReturned, itemID, name, n, kind) end -- 0.54.0
+  end
+
+  -- 0.65.0: gold mails that aren't from the auction house.
+  for _, m in ipairs(NewMails(d, gold)) do
+    local from = m.sender and m.sender ~= "" and ("from " .. m.sender) or nil
+    local note = from and m.subject and m.subject ~= "" and (from .. ": " .. m.subject) or from or m.subject
+    self:AddOther("Mail gold", m.money, note)
   end
 
   CM.Try("Sale rates", Ledger.SaleRates, Ledger)
@@ -819,14 +878,26 @@ end
 local postage
 function Ledger.MailSending(recipient)
   local price = GetSendMailPrice and GetSendMailPrice() or 0
-  postage = { price = price, to = recipient }
+  -- 0.65.0: gold put in the mail (not COD, which is asked of them)
+  local gold = GetSendMailMoney and GetSendMailMoney() or 0
+  postage = { price = price, to = recipient, gold = gold }
 end
 
 function Ledger.MailSent()
   if postage and postage.price > 0 then
     Ledger:AddOther("Postage", -postage.price, postage.to and ("to " .. postage.to) or nil)
   end
+  if postage and (postage.gold or 0) > 0 then
+    Ledger:AddOther("Mail gold", -postage.gold, postage.to and ("to " .. postage.to) or nil)
+  end
   postage = nil
+end
+
+-- 0.65.0: an auction went up (core Posted.lua): its deposit is spent.
+function Ledger.AuctionPosted(e)
+  if type(e) ~= "table" or e.depositLedger or not (e.deposit and e.deposit > 0) then return end
+  e.depositLedger = true
+  Ledger:AddOther("Deposit", -e.deposit, ("%d x %s%s"):format(e.qty or 1, tostring(e.name), e.depositEst and " (estimate)" or ""))
 end
 
 function Ledger.MailFailed() postage = nil end
@@ -905,7 +976,8 @@ function Ledger.SaleStats(d)
       if id then
         local c = Get(id)
         c[2] = c[2] + 1
-        if (l.money or 0) < 0 then c[6] = c[6] - l.money end
+        if (l.money or 0) < 0 then c[6] = c[6] - l.money
+        elseif (l.lost or 0) > 0 then c[6] = c[6] + l.lost end -- 0.65.0
         if (l.t or 0) > (lastSale[id] or 0) then c[7] = c[7] + 1 end
       end
     end

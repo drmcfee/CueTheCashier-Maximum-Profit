@@ -45,6 +45,8 @@ function Module:OnEnable()
   local Ledger = ns.Ledger
   local function Try(label, fn, ...) CM.Try(label, fn, ...) end
 
+  -- 0.65.0: deposits paid when an auction goes up (sent by the core).
+  self:RegisterMessage("CM_AUCTION_POSTED", function(_, _, entry) Try("Ledger deposit", Ledger.AuctionPosted, entry) end)
   -- Buys made in CueTheCashier (sent by the Auctioning module).
   self:RegisterMessage("CM_BUYOUT_PLACED", function(_, _, auctionID, itemID, name, money)
     Ledger:ExpectAuction(auctionID, itemID, name, money)
@@ -90,7 +92,9 @@ function Module:OnEnable()
   self:RegisterMessage("CM_MINIMAP_TOOLTIP", function(_, _, tooltip)
     local _, today = Ledger:Summary(Ledger:Today())
     tooltip:AddDoubleLine("Spent today", CM.FormatMoney(today.spent), 1, 1, 1, 1, 1, 1)
-    tooltip:AddDoubleLine("Received today", CM.FormatMoney(today.received), 1, 1, 1, 1, 1, 1)
+    -- 0.65.0: every copper that came in today (sales, deposits back, mail
+    -- gold, trades), so it matches the gold the game says you got.
+    tooltip:AddDoubleLine("Received today", CM.FormatMoney((Ledger:Received(Ledger:Today()))), 1, 1, 1, 1, 1, 1)
     local p = today.profit
     tooltip:AddDoubleLine("Profit today", (p < 0 and "-" or "") .. CM.FormatMoney(math.abs(p)),
       1, 1, 1, p < 0 and 1 or 0, p < 0 and 0.13 or 1, p < 0 and 0.13 or 0)

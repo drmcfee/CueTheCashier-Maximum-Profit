@@ -48,6 +48,9 @@
 --   CM_SHOP_ITEM (itemID)                   buy this shopping-list item at
 --                                           the open auction house (minor 1)
 --   CM_MAIN_WINDOW_SHOW ()                  the main window is opening (minor 2)
+--   CM_AUCTION_POSTED (entry)               an auction of yours went up; entry
+--                                           is its Posted entry with .deposit
+--                                           (copper) (minor 27)
 --
 -- Main window (minor 2, see MainWindow.lua): API.RegisterMainTab,
 -- API.RegisterOverviewSection, API.RegisterSettings, API.ShowMainWindow,
@@ -97,7 +100,7 @@
 local _, CM = ...
 
 -- Minor 25 (0.63.0): API.DismissExpiredAuctions([char, itemID, "mail" | "due"]).
-local API = { VERSION = 1, MINOR = 26 }
+local API = { VERSION = 1, MINOR = 27 }
 CM.API = API
 CM.API_VERSION = API.VERSION
 

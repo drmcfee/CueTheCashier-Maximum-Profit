@@ -3,12 +3,12 @@
 ## Notes: CueTheCashier's ledger: what you buy and sell on the auction house and at vendors, and your profit. Loaded when needed.
 ## IconTexture: Interface\AddOns\CueTheCashier\Media\icon
 ## Author: drmcfee
-## Version: 0.64.0
+## Version: 0.65.0
 ## X-License: GPL-3.0-or-later
 ## Dependencies: CueTheCashier
 ## LoadOnDemand: 1
 ## SavedVariables: CueTheCashierAccountingDB, CraftMarketAccountingDB
-## X-CueTheCashier-LoadOn: MAIL_SHOW, MERCHANT_SHOW, AUCTION_HOUSE_SHOW, CM_MINIMAP_TOOLTIP, CM_MAIN_WINDOW_SHOW, TRADE_SHOW
+## X-CueTheCashier-LoadOn: MAIL_SHOW, MERCHANT_SHOW, AUCTION_HOUSE_SHOW, CM_AUCTION_POSTED, CM_MINIMAP_TOOLTIP, CM_MAIN_WINDOW_SHOW, TRADE_SHOW
 ## X-CueTheCashier-Commands: ledger
 
 Module.lua

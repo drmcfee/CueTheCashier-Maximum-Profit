@@ -4,8 +4,23 @@ One list per module. Run a module's list when it is new or changed, tick each li
 anything odd together with the debug log: `/cmp debug` first, then `/cmp log`, Pause, Select All,
 Ctrl+C. Chat can't be copied, the log can.
 
-Before every list: install all seven folders, log in, `/cmp status` shows version 0.64.0 and every
+Before every list: install all seven folders, log in, `/cmp status` shows version 0.65.0 and every
 module, and there is no Lua error box.
+
+## Task List order and Ledger gold (0.65.0)
+
+1. Queue crafts in two professions, some with reagents to buy. Open one profession window: its crafts
+   are at the top of the Task List, then the other profession's crafts, then Auction House / Vendor /
+   Mailbox and the rest.
+2. Close the profession window and open the other one: that one moves to the top.
+3. With a craft for another character done: "Mail: <you> to <them>" with "finished crafts" on the
+   right is the last part of the list.
+4. Post a few cheap auctions. Ledger > Other: one "Deposit" line per auction, with the money taken.
+5. When some sell, write down your gold, open the mailbox and take every mail (Open all). The game's
+   gold gained, the "Opened N mails" chat line and the minimap tooltip's "Received today" (gained since
+   the start of today) go up by the same amount. Ledger > Other shows a "Deposit back" line per sale.
+6. Mail gold to another character: Other shows "Mail gold" as a cost here and as income there.
+7. An auction posted today that expires: its Expired line shows 0 (the deposit was already counted).
 
 ## Merchant pacing and disenchant values (0.64.0)
 
@@ -876,6 +891,14 @@ Other characters
 
 Found in game, to look at later (a tester decides when).
 
+- BUILT in 0.65.0, needs testing (16 Dec, bug): minimap "Received today" was a little short of the gold
+  gained from the mailbox (the deposit back in sale mails and other gold mails were not counted). Now
+  deposits are recorded when posting and when they come back, other gold mails count as "Mail gold",
+  and Received today = sales + all Other income. Test: see "Task List order and Ledger gold (0.65.0)"
+  steps 4-7.
+- BUILT in 0.65.0, needs testing (15 Dec, wish): Task List order: open profession's crafts, other crafts
+  this character can do, everything else, finished crafts to mail at the very bottom. Test: steps 1-3
+  of the same list.
 - BUILT in 0.64.0, needs testing (15 Dec, wish): Buy Reagents pause measured instead of stepped. Test:
   `/cmp debug`, need 40+ of a vendor reagent, click Buy Reagents once: everything arrives with one click,
   and the log shows "Merchant: N of N purchases done, X busy answers; average A s per buy, busy B%, wait

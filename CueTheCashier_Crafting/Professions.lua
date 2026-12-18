@@ -132,8 +132,19 @@ function P.OpenProfession()
   return line, info.parentProfessionName or info.professionName, info.skillLevel, info.maxSkillLevel, info
 end
 
+-- The profession whose window is on screen now, or nil when it is closed
+-- (0.65.0: the Task List puts that profession's crafts at the top).
+-- OpenProfession alone can still answer after the window closed.
+local windowShown = false
+function P.ShownProfession()
+  if not windowShown then return nil end
+  return (P.OpenProfession())
+end
+function P.WindowClosed() windowShown = false end
+
 -- TRADE_SKILL_SHOW: remember which spell opened this window.
 function P.WindowOpened()
+  windowShown = true
   local line, name, _, _, info = P.OpenProfession()
   CM.Debug("Profession window opened:", info or "no profession info yet")
   if not line then return end

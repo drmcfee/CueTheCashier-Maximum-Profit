@@ -125,7 +125,7 @@ function Module:OnEnable()
     -- The profession's link for Advertise (0.48.0); read once the window is set up.
     ns.Debounce("Profession link", 0.6, function() ns.Safe("Profession link", ns.Advertise.SaveLink) end)
   end)
-  self:RegisterEvent("TRADE_SKILL_CLOSE", function() ns.CraftList.WindowClosed() end)
+  self:RegisterEvent("TRADE_SKILL_CLOSE", function() P.WindowClosed(); ns.CraftList.WindowClosed() end)
   -- Names the lists showed as "item 1234" have arrived: draw them again.
   self:RegisterEvent("GET_ITEM_INFO_RECEIVED", function()
     if not ns.namesWanted then return end

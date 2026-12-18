@@ -805,15 +805,19 @@ A.TakeOrders = A.Migrate -- old name
 -- first (click at the mailbox fills the mail), then the ones other
 -- characters send (gray). Returns { [holder name] = { [itemID] = n } } of
 -- what other characters were shown sending.
-function A.Lines(lines, Header, _, Name)
+-- part (0.65.0): "supply" = reagents on their way to a crafter, "back" =
+-- finished crafts to mail to who queued them (the Task List shows these at
+-- the very bottom); nil = both, as before.
+function A.Lines(lines, Header, _, Name, part)
   local me = UnitName("player") or "you"
   local myKey = MyKey()
   local groups, order = {}, {}
-  local function Group(from, to)
-    local k = from .. "\0" .. to
+  local function Group(from, to, back)
+    if part then back = back and true or false else back = nil end
+    local k = from .. "\0" .. to .. "\0" .. tostring(back)
     local g = groups[k]
     if not g then
-      g = { from = from, to = to, mine = from == me, items = {}, byID = {} }
+      g = { from = from, to = to, mine = from == me, items = {}, byID = {}, back = back }
       groups[k] = g
       order[#order + 1] = g
     end
@@ -849,10 +853,10 @@ function A.Lines(lines, Header, _, Name)
   end
   -- made items back to who queued them
   for to, list in pairs(A.BackWork()) do
-    for _, it in ipairs(list) do Item(Group(me, to), it.id, it.count, "back") end
+    for _, it in ipairs(list) do Item(Group(me, to, true), it.id, it.count, "back") end
   end
   for itemID, b in pairs(A.OldSendBack()) do
-    if b.to then Item(Group(me, b.to), itemID, b.count or 0, "back") end
+    if b.to then Item(Group(me, b.to, true), itemID, b.count or 0, "back") end
   end
   table.sort(order, function(a, b)
     if a.mine ~= b.mine then return a.mine end
@@ -860,8 +864,10 @@ function A.Lines(lines, Header, _, Name)
     return a.to < b.to
   end)
   for _, g in ipairs(order) do
+   if not part or (part == "back") == g.back then
     table.sort(g.items, function(x, y) return x.id < y.id end)
-    local right = toMail[g.to] and toMail[g.to] > 0 and ("%d of %d sent"):format(sent[g.to] or 0, toMail[g.to]) or nil
+    local right = not g.back and toMail[g.to] and toMail[g.to] > 0 and ("%d of %d sent"):format(sent[g.to] or 0, toMail[g.to]) or nil
+    if g.back then right = GRAY .. "finished crafts|r" end
     Header(("Mail: %s to %s"):format(g.from, g.to), right)
     for _, it in ipairs(g.items) do
       local tip, click, note
@@ -882,6 +888,7 @@ function A.Lines(lines, Header, _, Name)
       lines[#lines + 1] = { left = ("%s%d x %s|r"):format(g.mine and "" or GRAY, it.count, Name(it.id)),
         right = note and (GRAY .. note .. "|r") or nil, itemID = it.id, tip = tip, onClick = click }
     end
+   end
   end
   return shown
 end

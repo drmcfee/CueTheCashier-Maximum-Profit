@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Public beta</b> · version 0.64.0 · GPL-3.0 · <code>/cmp</code>
+  <b>Public beta</b> · version 0.65.0 · GPL-3.0 · <code>/cmp</code>
 </p>
 
 ---
@@ -138,8 +138,12 @@ them yourself with a recipe any of your characters knows.
   restock rules, or everything from chosen groups. The Task List's **Queue...** button does the same
   (click: from groups; right-click: the other choices). **Clear** empties the list.
 - **Task List** (one list since 0.46.0; it was the Shopping List and the Crafting List): what the list
-  needs that you don't have, by where to get it, then the crafts at the bottom, one block per
+  needs that you don't have, by where to get it, and the crafts, one block per
   profession titled with the characters that know its recipes (like "Tailoring: Name1, Name2"), with reagents you craft yourself as a **Craft first** step above the craft that needs them.
+  The order follows what you can do right now: the crafts of the profession window you have open
+  come first, then the other crafts this character can do, then everything else (Auction House,
+  Vendor, farming, mailbox, bank, crafts only other characters can do), and mailing finished crafts
+  back to other characters is at the very bottom.
   Click a craft to open its profession, then click it again to craft (the game needs
   that second click). It only crafts when every reagent is in your bags, otherwise it tells you what is
   missing. Shift-click: one more, right-click: one less. Reagents worth crafting yourself are added and
@@ -242,7 +246,10 @@ undercutting only costs you), and crafting wants at least 30% profit over the cr
 ### Ledger, gold and sale numbers
 
 The **Ledger** tab lists what you bought and sold on the auction house and at vendors, profit per item,
-and other costs (repairs, postage, cut, lost deposits). It reads your auction mails, so open your mailbox
+and other costs (repairs, postage, cut, deposits). Deposits are written down when an auction goes
+up and again when a sale mail pays them back, and gold mailed between characters or from NPCs is
+counted too, so the minimap tooltip's "Received today" matches the gold the game says you got from
+the mailbox. It reads your auction mails, so open your mailbox
 now and then. Each mail is counted once, even when the mailbox is read several times. The **Gold** tab shows gold per day for all your characters; the **Inventory** tab shows
 what every character has in bags, bank, mail and on the auction house.
 
@@ -330,6 +337,7 @@ to hear whether it works for you, even if the answer is just "fine". Step-by-ste
 
 | Feature | Since | What to check |
 |---|---|---|
+| [Task List order, Ledger gold](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#task-list-order-and-ledger-gold-0650) | 0.65.0 | The open profession's crafts at the top of the Task List and finished crafts to mail at the bottom; deposits in the Ledger, and "Received today" matching the gold from the mailbox. |
 | [Merchant pacing, disenchant values](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#merchant-pacing-and-disenchant-values-0640) | 0.64.0 | Buy Reagents in one click with a measured pause, disenchant values priced at the lower of latest and average and without results rarer than 5%. |
 | [Ledger doubles, stuck mail rows, busy merchant, disenchant](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#ledger-double-lines-0630) | 0.63.0 | Each auction mail once in the Ledger, no stuck "mail coming" rows, Buy Reagents in one click, the Disenchant tab leaving out gear you can't disenchant. |
 | [Expired auctions, single posts, bank take](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#expired-auctions-0620) | 0.62.0 | Expired auctions in the Task List, posting bags and gear one per press, Bank rows taking only what is needed, everything that now uses LibBagStacks. |

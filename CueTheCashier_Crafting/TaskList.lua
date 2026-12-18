@@ -1,8 +1,11 @@
 -- CueTheCashier Crafting: the Task List (called the Shopping List before
 -- 0.45.0; it now holds more than things to buy).
 --
--- Order since 0.47.0: the places to get reagents first, Profession crafts
--- last (one block per profession, "Craft first" steps above their user).
+-- Order since 0.65.0: crafts of the profession whose window is open, then
+-- this character's other crafts, then everything else (places to get
+-- reagents, mail between characters, crafts only other characters can do),
+-- and finished crafts to mail to other characters at the very bottom.
+-- (0.47.0 to 0.64.0: reagents first, crafts last.)
 -- Profession crafts  what to craft (0.45.0; the Crafting List window is part
 --                    of this since 0.46.0). Click: opens the right
 --                    profession; with it open, a click crafts (the game
@@ -491,37 +494,46 @@ local function BlockTitle(skill, mine, extra)
   return #who > 0 and (name .. ": " .. table.concat(who, ", ")) or name
 end
 
--- Profession crafts (0.45.0; 0.47.0: at the bottom of the list, one block
--- per profession, "craft first" steps above the craft that needs them;
--- 0.57.0: every character's crafts of that profession in one block).
-local function CraftLines(lines, Header, crafts)
+-- Profession crafts (0.45.0; 0.47.0: one block per profession, "craft
+-- first" steps above the craft that needs them; 0.57.0: every character's
+-- crafts of that profession in one block). 0.65.0: the list is drawn in
+-- parts, see Lines: which = "open" (the profession whose window is open),
+-- "mine" (other professions this character has crafts in) or "others"
+-- (professions only other characters have crafts in).
+local function CraftPrep(crafts)
+  return { blocks = #crafts > 0 and SL.CraftOrder(crafts) or {}, others = OtherRows(),
+    open = ns.Professions.ShownProfession and ns.Professions.ShownProfession() }
+end
+
+local function CraftLines(lines, Header, prep, which)
   local profs = ns.Char().profs
-  local others = OtherRows()
-  local done = {}
+  local others = prep.others
   local function OtherLines(skill)
-    local list = others[skill or 0]
-    done[skill or 0] = true
-    for _, x in ipairs(list or {}) do lines[#lines + 1] = x.line end
+    for _, x in ipairs(others[skill or 0] or {}) do lines[#lines + 1] = x.line end
   end
   local function Names(skill)
     local n = {}
     for _, x in ipairs(others[skill or 0] or {}) do n[#n + 1] = x.name end
     return n
   end
-  for _, blk in ipairs(#crafts > 0 and SL.CraftOrder(crafts) or {}) do
-    local profit = 0
-    local ids = {}
-    for _, row in ipairs(blk.rows) do
-      if not row.c.forReagent then profit = profit + (row.c.profit or 0) end
-      ids[#ids + 1] = row.c.id
+  local mineSkill = {}
+  for _, blk in ipairs(prep.blocks) do
+    mineSkill[blk.skill or 0] = true
+    local isOpen = prep.open ~= nil and blk.skill == prep.open
+    if (which == "open" and isOpen) or (which == "mine" and not isOpen) then
+      local profit = 0
+      for _, row in ipairs(blk.rows) do
+        if not row.c.forReagent then profit = profit + (row.c.profit or 0) end
+      end
+      Header(BlockTitle(blk.skill, #blk.rows > 0, Names(blk.skill)), profit ~= 0 and ns.ProfitText(profit) or nil)
+      for _, row in ipairs(blk.rows) do lines[#lines + 1] = CraftRow(row.c, row.first, row.depth, profs) end
+      OtherLines(blk.skill)
     end
-    Header(BlockTitle(blk.skill, #blk.rows > 0, Names(blk.skill)), profit ~= 0 and ns.ProfitText(profit) or nil)
-    for _, row in ipairs(blk.rows) do lines[#lines + 1] = CraftRow(row.c, row.first, row.depth, profs) end
-    OtherLines(blk.skill)
   end
+  if which ~= "others" then return end
   -- professions only other characters have crafts in
   local rest = {}
-  for skill in pairs(others) do if not done[skill] then rest[#rest + 1] = skill end end
+  for skill in pairs(others) do if not mineSkill[skill] then rest[#rest + 1] = skill end end
   table.sort(rest)
   for _, skill in ipairs(rest) do
     Header(BlockTitle(skill, false, Names(skill)))
@@ -535,6 +547,13 @@ local function Lines(sec, crafts)
     if #lines > 0 then lines[#lines + 1] = { left = " " } end
     lines[#lines + 1] = { header = text, right = right }
   end
+  -- 0.65.0 order (a tester's wish): 1) crafts of the profession whose
+  -- window is open, 2) other crafts this character can do, 3) everything
+  -- else (buy, farm, mailbox, bank, mail between characters, other
+  -- characters' crafts), 4) finished crafts to mail to other characters.
+  local prep = CraftPrep(crafts or {})
+  CraftLines(lines, Header, prep, "open")
+  CraftLines(lines, Header, prep, "mine")
   -- Crates (0.52.0): what they ask for is bought or crafted below.
   local crates = {}
   for crateID, c in pairs(ns.CraftList.Crates()) do crates[#crates + 1] = { id = crateID, c = c } end
@@ -688,7 +707,7 @@ local function Lines(sec, crafts)
   -- part per sender and receiver, "Mail: <has it> to <needs it>". Shared
   -- tasks first (AltCraft.Lines), then what your own crafts want from
   -- other characters.
-  local shown = ns.AltCraft.Lines(lines, Header, SL.lastSummary, Name) or {}
+  local shown = ns.AltCraft.Lines(lines, Header, SL.lastSummary, Name, "supply") or {}
   local me = UnitName("player") or "you"
   local alts = {}
   for name in pairs(sec.alts) do alts[#alts + 1] = name end
@@ -708,8 +727,9 @@ local function Lines(sec, crafts)
       end
     end
   end
-  -- Profession crafts last (0.47.0): first get the reagents, then craft.
-  CraftLines(lines, Header, crafts or {})
+  -- Crafts only other characters can do, then finished crafts to mail.
+  CraftLines(lines, Header, prep, "others")
+  ns.AltCraft.Lines(lines, Header, SL.lastSummary, Name, "back")
   if #lines == 0 then
     lines[1] = { left = GRAY .. "Nothing to do. Queue... adds crafts.|r" }
   end
