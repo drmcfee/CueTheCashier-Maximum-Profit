@@ -3,6 +3,34 @@
 All notable changes to CueTheCashier: Maximum Profit. Newest first.
 Versions below 1.0 are beta: saved data is kept between versions, but settings and commands can still change.
 
+## 0.66.0
+
+- **Queue updates the Task List** instead of building it again. Rows keep their place, their stage and
+  where their crafts go; only the counts change ("craft 1" can become "craft 2"). New rows go at the
+  bottom. A row the Queue choice covers that is no longer worth making is taken off, but only if
+  nothing happened to it yet (nothing mailed or made). A character never queues its own copy of a craft
+  that another character already gave it as a shared task, so nothing is listed or bought twice. The
+  chat line says how many rows are new, changed and taken off. Fixes a list made on one character
+  getting mixed up when Queue was pressed on a crafter.
+- **Start over** at the bottom of Queue's right-click menu is the old full rebuild.
+- **Send finished crafts to** (Settings > Crafting, per server): the character finished crafts go to.
+  "Who queued" works as before (the character that pressed Queue). Naming a character, say your bank
+  or auction character, sends shared tasks' crafts there, and crafts a character makes in its own
+  profession from the Task List get a "Mail: <crafter> to <them>" row too. Changing it moves every craft
+  not mailed yet to the new character. Naming the crafter itself keeps its crafts there (no mail row).
+- **Buy Reagents is faster.** After a purchase's items arrive, the next one goes at once. Each "object is
+  busy" answer adds 50 ms to the pause, each clean purchase takes 10 ms off, up to 500 ms; the pause is
+  kept per character. The 0.64.0 measured pause (which waited about as long again as the items took) is
+  cleared once. How long items took and how often the merchant was busy are written to `/cmp log`.
+- **Buy Reagents shows progress**: a turning wheel and "Buying 3 of 12" on the button ("Waiting..." for
+  a moment after a busy answer), and one chat line with what was bought.
+- **Craft timer** fixes: a craft click the game refuses mid-batch (another row on the Task List) no
+  longer replaces the running batch; a new batch only counts once its first cast begins. A stopped cast
+  is checked again for about a second before the timer gives up (the gap between two casts looked like
+  a stop). The timer reads "3/12 00:45/03:00", and why it stopped is always in `/cmp log`.
+- New in the core: a simple shared countdown (start N, one done, stop) that the craft timer and vendor
+  buying use, and later mailing and posting can.
+
 ## 0.65.0
 
 - **Task List order**: the crafts of the profession whose window is open now come first, then the

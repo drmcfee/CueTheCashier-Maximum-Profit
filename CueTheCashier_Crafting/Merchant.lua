@@ -134,57 +134,53 @@ end
 -- in one go make the game answer "object is busy" and drop some of them,
 -- so each purchase waits until its items (or the gold drop) arrive.
 --
--- 0.64.0: the pause before the next purchase is measured, not guessed.
--- Each purchase is timed from the click until its items arrive, and every
--- "busy" answer is counted. Both go into a recent-weighted average kept
--- per character (newer buys count more, so it follows the server's mood).
--- After a purchase arrives the next one waits that average time plus a
--- small margin; the margin grows while "busy" answers are common and
--- shrinks again when they stop.
+-- 0.66.0 (0.64.0's measured pause roughly doubled the time: it waited for
+-- the items, then waited that long again): after a purchase's items
+-- arrive, the next one goes at once. Each "busy" answer adds 50 ms to the
+-- gap, each clean purchase takes 10 ms off, never more than 500 ms. The
+-- gap is kept per character. How long items took to arrive and how often
+-- the merchant was busy are only written to /cmp log.
+-- While buying, the button shows a turning wheel and "Buying 3 of 12"
+-- (CM.Countdown, shared with the craft timer).
 -- ------------------------------------------------------------------
-local WEIGHT = 0.3         -- share of the newest measurement in the average
-local MARGIN = 0.05        -- seconds added on top of the average
-local PACE_MAX = 2.0       -- never wait longer than this between buys
+local GAP_BUSY = 0.05      -- seconds added to the gap per "busy"
+local GAP_CLEAN = 0.01     -- seconds taken off per clean purchase
+local GAP_MAX = 0.5        -- never wait longer than this between buys
 local TICK = 0.05          -- how often a purchase is checked
 local WAIT_MAX = 5         -- seconds to wait for a purchase's items or gold
 local TRIES_MAX = 8        -- tries per purchase before giving up
 
 local run          -- the purchases being made, or nil
 local busySeen     -- "busy" (or a stopping error) arrived for the current purchase
+local ShowBuying   -- set further down (button text and wheel)
 
--- This character's measurements: { avg = seconds click -> items, busy = share of busy answers, n = buys timed }.
-local function Pace()
-  ns.db.merchantGap = nil -- the 0.63.0 step-up gap is no longer used
+local countdown = CM.Countdown.New("Vendor buying", {
+  onTick = function() if ShowBuying then ShowBuying() end end,
+  onStop = function() if ShowBuying then ShowBuying() end end,
+})
+M.countdown = countdown
+
+-- The 0.63.0/0.64.0 saved pace goes, once (it made buying slow).
+local function ClearOldPace()
+  if ns.db.vendorPaceCleared then return end
+  ns.db.vendorPaceCleared = true
+  ns.db.merchantGap = nil
+  for _, c in pairs(ns.db.chars or {}) do
+    if type(c) == "table" then c.merchantPace = nil end
+  end
+end
+M.ClearOldPace = ClearOldPace
+
+-- This character's gap in seconds after a purchase arrives (0 to 0.5).
+local function Gap()
   local c = ns.Char()
-  if type(c.merchantPace) ~= "table" then c.merchantPace = { n = 0, busy = 0 } end
-  return c.merchantPace
+  local g = tonumber(c.vendorGap) or 0
+  return math.max(0, math.min(GAP_MAX, g))
 end
+M.Gap = Gap
 
--- Seconds to wait before the next purchase: average + margin (more while busy is common).
-local function Wait()
-  local pc = Pace()
-  local avg = tonumber(pc.avg) or 0
-  local w = avg + MARGIN + (tonumber(pc.busy) or 0) * math.max(avg, 0.2)
-  return math.min(PACE_MAX, w)
-end
-
-local function Blend(old, new)
-  if not old then return new end
-  return old * (1 - WEIGHT) + new * WEIGHT
-end
-
--- A purchase arrived after `took` seconds.
-local function Measured(took)
-  local pc = Pace()
-  pc.avg = Blend(tonumber(pc.avg), math.min(took, WAIT_MAX))
-  pc.busy = Blend(tonumber(pc.busy) or 0, 0)
-  pc.n = (tonumber(pc.n) or 0) + 1
-end
-
--- The server answered "busy" (or nothing came).
-local function WasBusy()
-  local pc = Pace()
-  pc.busy = Blend(tonumber(pc.busy) or 0, 1)
+local function SetGap(g)
+  ns.Char().vendorGap = math.max(0, math.min(GAP_MAX, g))
 end
 
 local function IsMsg(msg, ...)
@@ -226,7 +222,7 @@ local function Steps(plan)
   return steps
 end
 
-local function Finish(text)
+local function Finish(text, why)
   local r = run
   run, busySeen = nil, nil
   if not r then return end
@@ -236,10 +232,13 @@ local function Finish(text)
         ns.Costs.ItemName(p.itemID), p.price, p.bundle))
     end
   end
-  local pc = Pace()
-  CM.Debug(("Merchant: %d of %d purchases done, %d busy answers; average %.2f s per buy, busy %d%%, wait %.2f s."):format(
-    r.done, #r.steps, r.busy, tonumber(pc.avg) or 0, math.floor((tonumber(pc.busy) or 0) * 100 + 0.5), Wait()))
+  local tries = r.done + r.busy
+  CM.Log(("Merchant: %d of %d purchases done in %.2f s, %d busy answers (%d%%); items arrived after %d ms on average; gap now %d ms."):format(
+    r.done, #r.steps, GetTime() - r.started, r.busy, tries > 0 and math.floor(r.busy * 100 / tries + 0.5) or 0,
+    r.done > 0 and math.floor(r.took / r.done * 1000 + 0.5) or 0, math.floor(Gap() * 1000 + 0.5)))
+  countdown:Stop(why or (r.done >= #r.steps and "done" or "stopped"))
   if text then CM.Print(text) end
+  if ShowBuying then ShowBuying() end
   if Update then ns.Debounce("Merchant button", 0.3, Update) end
 end
 
@@ -253,21 +252,29 @@ local function Check()
   local p = s.p
   local arrived = CM.ItemCount(p.itemID, false) > r.count or GetMoney() < r.money
   if arrived then
-    r.waiting = false
+    r.waiting, r.wasBusy = false, false
     r.done, r.got[p] = r.done + 1, (r.got[p] or 0) + s.gets
-    Measured(GetTime() - r.sent)
+    r.took = r.took + math.min(GetTime() - r.sent, WAIT_MAX)
+    SetGap(Gap() - GAP_CLEAN)
+    countdown:Done()
     r.i, r.tries = r.i + 1, 0
-    C_Timer.After(Wait(), function() ns.Safe("Merchant buy", Send) end)
+    local gap = Gap()
+    if gap <= 0 then
+      Send() -- 0.66.0: at once
+    else
+      C_Timer.After(gap, function() ns.Safe("Merchant buy", Send) end)
+    end
   elseif busySeen == "stop" then
-    Finish("Buying stopped: " .. tostring(r.stopMsg))
+    Finish("Buying stopped: " .. tostring(r.stopMsg), "stopped: " .. tostring(r.stopMsg))
   elseif busySeen == "busy" or GetTime() - r.sent > WAIT_MAX then
-    -- Not bought: counted (the margin grows), and the same purchase again.
-    r.waiting = false
+    -- Not bought: the gap grows by 50 ms, and the same purchase again.
+    r.waiting, r.wasBusy = false, true
     r.busy = r.busy + 1
-    WasBusy()
-    CM.Debug(("Merchant: %s %s, trying again."):format(ns.Costs.ItemName(p.itemID),
-      busySeen == "busy" and "was busy" or "didn't arrive"))
-    C_Timer.After(math.max(Wait(), TICK), function() ns.Safe("Merchant buy", Send) end)
+    SetGap(Gap() + GAP_BUSY)
+    CM.Debug(("Merchant: %s %s, trying again in %d ms."):format(ns.Costs.ItemName(p.itemID),
+      busySeen == "busy" and "was busy" or "didn't arrive", math.floor(math.max(Gap(), TICK) * 1000 + 0.5)))
+    if ShowBuying then ShowBuying() end
+    C_Timer.After(math.max(Gap(), TICK), function() ns.Safe("Merchant buy", Send) end)
   else
     C_Timer.After(TICK, function() ns.Safe("Merchant check", Check) end)
   end
@@ -278,11 +285,20 @@ function Send()
   local r = run
   if not r then return end
   if not (MerchantFrame and MerchantFrame:IsShown()) then
-    Finish(("Merchant closed: %d of %d purchases done. Click Buy Reagents again for the rest."):format(r.done, #r.steps))
+    Finish(("Merchant closed: %d of %d purchases done. Click Buy Reagents again for the rest."):format(r.done, #r.steps),
+      "merchant closed")
     return
   end
   local s = r.steps[r.i]
-  if not s then Finish(); return end
+  if not s then
+    -- All bought: one chat line says what.
+    local parts = {}
+    for _, p in ipairs(r.plan) do
+      if (r.got[p] or 0) > 0 then parts[#parts + 1] = ("%d %s"):format(r.got[p], ns.Costs.ItemName(p.itemID)) end
+    end
+    Finish(#parts > 0 and ("Bought " .. table.concat(parts, ", ") .. ".") or nil, "done")
+    return
+  end
   local p = s.p
   -- The item list may have changed since the plan was made.
   if GetMerchantItemID(p.index) ~= p.itemID then
@@ -291,11 +307,13 @@ function Send()
   end
   r.tries = r.tries + 1
   if r.tries > TRIES_MAX then
-    Finish(("The merchant stayed busy: %d of %d purchases done. Click Buy Reagents again for the rest."):format(r.done, #r.steps))
+    Finish(("The merchant stayed busy: %d of %d purchases done. Click Buy Reagents again for the rest."):format(r.done, #r.steps),
+      "merchant stayed busy")
     return
   end
   r.count, r.money, r.sent = CM.ItemCount(p.itemID, false), GetMoney(), GetTime()
-  busySeen, r.waiting = nil, true
+  busySeen, r.waiting, r.wasBusy = nil, true, false
+  if ShowBuying then ShowBuying() end
   if s.qty then BuyMerchantItem(p.index, s.qty) else BuyMerchantItem(p.index) end
   C_Timer.After(TICK, function() ns.Safe("Merchant check", Check) end)
 end
@@ -305,11 +323,14 @@ function M.Buy(plan)
   if run then CM.Print("Still buying the last reagents, one moment."); return end
   local steps = Steps(plan)
   if #steps == 0 then return end
-  run = { plan = plan, steps = steps, i = 1, tries = 0, done = 0, busy = 0, got = {} }
+  ClearOldPace()
+  run = { plan = plan, steps = steps, i = 1, tries = 0, done = 0, busy = 0, got = {}, took = 0, started = GetTime() }
+  countdown:Start(#steps)
   Send()
 end
 
 function M.IsBuying() return run ~= nil end
+function M.Button() return button end
 
 -- itemID: only that item (a click on a reagent in the craft list).
 function M.BuyAll(itemID)
@@ -331,11 +352,31 @@ function M.BuyAll(itemID)
     function() ns.Safe("Merchant buy", M.Buy, plan) end)
 end
 
+-- 0.66.0: while buying, the button shows a turning wheel and how far it
+-- got ("Buying 3 of 12"; "Waiting..." for a moment after a busy answer).
+function ShowBuying()
+  if not button then return end
+  if run then
+    if not button.spinner then
+      button.spinner = CM.Countdown.Spinner(button, 14)
+      button.spinner:SetPoint("LEFT", button, "LEFT", 6, 0)
+    end
+    button.spinner:Show()
+    local cur, count = countdown:Progress()
+    button:SetText(run.wasBusy and "Waiting..." or ("Buying %d of %d"):format(cur, count))
+    button:Show()
+  else
+    if button.spinner then button.spinner:Hide() end
+    Update()
+  end
+end
+
 function Update()
   if not (MerchantFrame and MerchantFrame:IsShown()) then
     if button then button:Hide() end
     return
   end
+  if run and button then return ShowBuying() end
   local plan, total = M.Plan()
   if not button then
     local skin = CM.Skins:Get()
@@ -367,6 +408,7 @@ function Update()
 end
 
 function M.Register(module)
+  ns.Safe("Vendor pace", ClearOldPace)
   module:RegisterEvent("MERCHANT_SHOW", function()
     ns.Debounce("Merchant button", 0.3, Update)
     ns.Debounce("Task list flips", 0.5, function() if ns.TaskList then ns.TaskList.Refresh() end end)

@@ -123,7 +123,9 @@ L.Elsewhere = Elsewhere
 -- recipe, with the same rules as your own crafts (Crafting operation, or
 -- one profitable craft you don't have yet). A Crafter named in the
 -- operation still wins (handled above). Returns how many were routed.
-function L.RouteToAlts(skillLine, onlyItems, done)
+-- task(f): makes or updates the shared task (0.66.0: A.Update, in place).
+function L.RouteToAlts(skillLine, onlyItems, done, task)
+  task = task or ns.AltCraft.Add
   local mine = ns.Char().profs or {}
   local n = 0
   local seen = {}
@@ -133,9 +135,9 @@ function L.RouteToAlts(skillLine, onlyItems, done)
       and not ns.Blocked.Never(r.out) then
       for _, w in ipairs(ns.Crafters.WithProfession(r.skill)) do
         local rid = w.c.char.known and w.c.char.known[id] and ns.Crafters.RecipeOf(w.c.char, r.out)
-        -- Already sent: waiting in its mail or on its queue.
-        local busy = rid and ((w.c.char.queue and w.c.char.queue[rid])
-          or (ns.AltCraft and ns.AltCraft.Ordered(w.c.key, r.out)))
+        -- On its own queue: it decides that one itself. (0.66.0: a task
+        -- it already has is updated in place below, not skipped.)
+        local busy = rid and w.c.char.queue and w.c.char.queue[rid]
         if busy then
           seen[r.out] = true
           break
@@ -156,7 +158,7 @@ function L.RouteToAlts(skillLine, onlyItems, done)
           if count > 0 then
             done[r.out] = true
             -- 0.56.0: one shared task, the same on every character.
-            if ns.AltCraft.Add({ recipe = rid, item = r.out, count = count, crafter = w.c.key, op = opName, auto = true,
+            if task({ recipe = rid, item = r.out, count = count, crafter = w.c.key, op = opName, auto = true,
               note = ("you don't have %s, %s does"):format(tostring(ns.db.recipes[rid] and ns.db.recipes[rid].name or "it"), w.c.name) }) then
               n = n + 1
             end
@@ -169,13 +171,46 @@ function L.RouteToAlts(skillLine, onlyItems, done)
   return n
 end
 
-function L.Build(skillLine, onlyItems)
+-- 0.66.0: Queue UPDATES the list in place (a tester's list, made on the
+-- bank character, was turned upside down when Queue was pressed again on a
+-- crafter). What is worked out here only changes counts: rows keep their
+-- place, stage and where their crafts go; new rows go at the bottom; rows
+-- the choice covers that are no longer worth making go, unless something
+-- happened to them already. A crafter never queues its own copy of a
+-- craft that is already a shared task for it. fresh = "Start over" (the
+-- old full rebuild): this character's crafts and the shared tasks it
+-- planned that nothing happened to yet go first.
+function L.Build(skillLine, onlyItems, fresh)
   local q = Queue()
-  wipe(q)
-  wipe(Elsewhere())
-  -- 0.56.0: shared tasks this character planned start over too, unless
-  -- something happened to them already (mailed, made).
-  ns.AltCraft.DropUnstarted()
+  local _, myKey = ns.Char()
+  local function InScope(skill, item)
+    return (not skillLine or skill == skillLine) and (not onlyItems or (item and onlyItems[item])) and true or false
+  end
+  if fresh then
+    wipe(q)
+    wipe(Elsewhere())
+    ns.AltCraft.DropUnstarted()
+    local o = OrderTable()
+    wipe(o.spot)
+    o.next = 0
+  else
+    -- Reminders the choice covers are worked out again.
+    local el = Elsewhere()
+    for item, e in pairs(el) do
+      if type(e) ~= "table" or not e.skill or InScope(e.skill, item) then el[item] = nil end
+    end
+  end
+  local want = {}      -- this character's own crafts: [recipeID] = count
+  local keepTasks = {} -- shared tasks asked for again: [taskId] = true
+  local stats = { new = 0, changed = 0, same = 0, removed = 0 }
+  local function Task(f)
+    local t, how = ns.AltCraft.Update(f)
+    if t then
+      keepTasks[t.id] = true
+      stats[how] = (stats[how] or 0) + 1
+    end
+    return t
+  end
   local n = 0
   local done = {} -- output items already queued (one recipe each)
   for id in pairs(ns.Char().known) do
@@ -202,21 +237,29 @@ function L.Build(skillLine, onlyItems)
             done[r.out] = true
             local count = ns.Restock.FromOperation(r.out, res, opName, settings)
             local rid = who.char and ns.Crafters.RecipeOf(who.char, r.out)
-            if count > 0 and who.key and ns.AltCraft.Ordered(who.key, r.out) then
+            local existing = who.key and ns.AltCraft.Ordered(who.key, r.out)
+            if count > 0 and rid and who.key then
+              -- 0.56.0: a shared task (reagents bought here, mailed to them);
+              -- 0.66.0: one they already have only gets the new count.
+              Task({ recipe = rid, item = r.out, count = count, crafter = who.key, op = opName, note = note })
+            elseif count > 0 and existing then
+              keepTasks[existing.id] = true
               CM.Debug(("Craft list: %s already on a task for %s."):format(tostring(r.name), tostring(who.name)))
-            elseif count > 0 and rid and who.key then
-              -- 0.56.0: a shared task (reagents bought here, mailed to them).
-              ns.AltCraft.Add({ recipe = rid, item = r.out, count = count, crafter = who.key, op = opName, note = note })
             elseif count > 0 then
               -- They don't know the recipe (yet): a reminder only.
-              Elsewhere()[r.out] = { who = who.name, key = who.key, count = count, note = note, op = opName }
+              Elsewhere()[r.out] = { who = who.name, key = who.key, count = count, note = note, op = opName, skill = r.skill }
             end
           end
+        elseif not done[r.out] and ns.Restock.MyRecipe(r.out) == id and ns.AltCraft.Ordered(myKey, r.out) then
+          -- 0.66.0: already a shared task for this character (another one
+          -- planned it): not queued twice.
+          done[r.out] = true
+          CM.Debug(("Craft list: %s is already a task for you."):format(tostring(r.name)))
         elseif not done[r.out] and ns.Restock.MyRecipe(r.out) == id then
           done[r.out] = true
           local count, why = ns.Restock.FromOperation(r.out, res, opName, settings)
           if count > 0 then
-            q[id] = count
+            want[id] = count
             n = n + 1
             if note then CM.Debug(("Craft list: %s: %s."):format(tostring(r.name), note)) end
           else
@@ -230,16 +273,39 @@ function L.Build(skillLine, onlyItems)
         local have = r.out and ns.Inventory.Where(r.out).total or 0
         if have > 0 then
           CM.Debug(("Craft list: %s skipped: you have %d."):format(tostring(r.name), have))
+        elseif ns.AltCraft.Ordered(myKey, r.out) then
+          CM.Debug(("Craft list: %s is already a task for you."):format(tostring(r.name)))
         else
-          q[id] = 1
+          want[id] = 1
           n = n + 1
         end
       end
     end
   end
-  n = n + L.RouteToAlts(skillLine, onlyItems, done)
-  CM.Debug(("Craft list built (%s): %d profitable recipes."):format(
-    skillLine and ("skill line " .. skillLine) or "all professions", n))
+  n = n + L.RouteToAlts(skillLine, onlyItems, done, Task)
+  -- This character's own crafts: new counts in place, new ones at the
+  -- bottom (Summary gives them the next spot), the rest the choice covers go.
+  for id, count in pairs(want) do
+    if not q[id] then stats.new = stats.new + 1
+    elseif q[id] ~= count then stats.changed = stats.changed + 1
+    else stats.same = stats.same + 1 end
+    q[id] = count
+  end
+  for id in pairs(q) do
+    local r = ns.db.recipes[id]
+    if not want[id] and r and InScope(r.skill, r.out) then
+      q[id] = nil
+      stats.removed = stats.removed + 1
+    end
+  end
+  stats.removed = stats.removed + ns.AltCraft.DropUnwanted(keepTasks, function(t)
+    local r = ns.db.recipes[t.recipe]
+    return InScope(r and r.skill, t.item)
+  end)
+  L.lastBuild = stats
+  CM.Log(("Craft list %s (%s): %d profitable; %d new, %d changed, %d the same, %d taken off."):format(
+    fresh and "started over" or "updated", skillLine and ("skill line " .. skillLine) or "all professions", n,
+    stats.new, stats.changed, stats.same, stats.removed))
   return n
 end
 
@@ -618,6 +684,12 @@ function L.SpellDone(spellID)
   if q[spellID] then
     q[spellID] = q[spellID] - 1
     if q[spellID] <= 0 then q[spellID] = nil end
+    -- 0.66.0: "Send finished crafts to" another character: a mail row.
+    local r = ns.db.recipes[spellID]
+    if r and r.out then
+      local res = ns.Costs.Recipe(spellID)
+      ns.AltCraft.OwnCraftMade(r.out, (res and res.made) or r.q1 or 1)
+    end
     L.Refresh()
   end
 end
@@ -879,7 +951,7 @@ function L.CheckSupplyAll()
   end
   local _, myKey = ns.Char()
   for _, t in ipairs(ns.AltCraft.Tasks()) do
-    if t.owner == myKey and not ns.AltCraft.Started(t) and (t.count or 0) > 0 then
+    if ns.AltCraft.PlannedBy(t) == myKey and not ns.AltCraft.Started(t) and (t.count or 0) > 0 then
       local res = ns.Costs.Recipe(t.recipe)
       entries[#entries + 1] = { key = "task" .. t.id, name = RecipeName(t.recipe) .. " on " .. tostring(t.crafterName),
         full = t.count, each = res and res.profit or 0, accepted = t.accepted,
@@ -1086,6 +1158,15 @@ function L.QueueMenu(owner)
     if name then root:CreateButton("Only " .. tostring(name), function() L.Open("open") end) end
     root:CreateButton("Restock items", function() L.Open("restock") end)
     root:CreateButton("From groups...", function() ns.GroupPicker.Show() end)
+    -- 0.66.0: Queue updates the list; this is the old full rebuild.
+    root:CreateDivider()
+    local over = root:CreateButton("Start over", function() L.Open("all", true) end)
+    if over and over.SetTooltip then
+      over:SetTooltip(function(tip)
+        GameTooltip_SetTitle(tip, "Start over")
+        GameTooltip_AddNormalLine(tip, "Builds the list again from nothing (all profitable recipes): this character's crafts and the shared tasks it planned that nothing happened to yet are taken off first. Queue only updates the list.")
+      end)
+    end
   end)
 end
 
@@ -1125,24 +1206,47 @@ function L.ForgetDock()
   CM.Print("The Crafting List is part of the Task List now (0.46.0): drag the Task List where you like it.")
 end
 
-function L.Open(which)
+-- What changed, for the chat line (0.66.0).
+local function Changes(st)
+  if not st then return "" end
+  return (" (%d new, %d changed, %d taken off)"):format(st.new or 0, st.changed or 0, st.removed or 0)
+end
+
+-- fresh = "Start over" (0.66.0); otherwise the list is updated in place.
+function L.Open(which, fresh)
   local line, name = ns.Professions.OpenProfession()
   local n
   if which == "restock" then
-    wipe(Queue())
-    wipe(Elsewhere())
     wipe(Limited())
     local skipped
-    n, skipped = ns.Restock.Fill(Queue())
-    CM.Print(("Craft list: %d items to restock%s."):format(n,
+    local q = Queue()
+    if fresh then
+      wipe(q)
+      wipe(Elsewhere())
+      n, skipped = ns.Restock.Fill(q)
+      L.lastBuild = nil
+    else
+      -- 0.66.0: in place. Counts change, new rows go at the bottom.
+      local want = {}
+      n, skipped = ns.Restock.Fill(want)
+      local st = { new = 0, changed = 0, removed = 0 }
+      for id, c in pairs(want) do
+        if not q[id] then st.new = st.new + 1 elseif q[id] ~= c then st.changed = st.changed + 1 end
+        q[id] = c
+      end
+      for id in pairs(q) do if not want[id] then q[id] = nil; st.removed = st.removed + 1 end end
+      L.lastBuild = st
+    end
+    CM.Print(("Craft list: %d items to restock%s%s."):format(n, fresh and "" or Changes(L.lastBuild),
       skipped > 0 and (", %d rules skipped (see /cmp prof restock)"):format(skipped) or ""))
   elseif which == "open" then
     if not line then CM.Print("Open a profession window first."); return end
-    n = L.Build(line)
-    CM.Print(("Craft list: %d profitable recipes in %s."):format(n, tostring(name)))
+    n = L.Build(line, nil, fresh)
+    CM.Print(("Craft list: %d profitable recipes in %s%s."):format(n, tostring(name), fresh and "" or Changes(L.lastBuild)))
   else
-    n = L.Build(nil)
-    CM.Print(("Craft list: %d profitable recipes in all your professions."):format(n))
+    n = L.Build(nil, nil, fresh)
+    CM.Print(("Craft list%s: %d profitable recipes in all your professions%s."):format(fresh and " started over" or "",
+      n, fresh and "" or Changes(L.lastBuild)))
   end
   L.Show()
   ns.Safe("Supply check", L.CheckSupplyAll)

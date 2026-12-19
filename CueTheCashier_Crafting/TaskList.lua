@@ -55,7 +55,7 @@ local function Build()
   f:AddButton("Clear", 60, function() ns.CraftList.Clear() end, "Takes every craft off the list, on all your characters (also crafts already mailed or made), and the Expired auctions rows.")
   local queue = f:AddButton("Queue...", 90, function(self, button)
     if button == "RightButton" then ns.CraftList.QueueMenu(self) else ns.GroupPicker.Show() end
-  end, "Click: pick groups and queue their profitable recipes.\nRight-click: all profitable recipes, only the open profession, or restock items.")
+  end, "Click: pick groups and queue their profitable recipes.\nRight-click: all profitable recipes, only the open profession, restock items, or Start over.\nQueue updates the list: rows keep their place and only their counts change.")
   queue:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   SL.BuildStaleBar(f)
   return f

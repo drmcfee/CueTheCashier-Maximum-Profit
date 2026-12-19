@@ -2133,6 +2133,156 @@ print("  vendor to AH:", lua.eval("_G51FLIP"))
 check(lua, "0.51 guides")
 print("globals added:", leaked(lua))
 
+# ---------- 0.66.0: Queue updates in place, "Send finished crafts to", craft timer countdown ----------
+lua.execute("""
+  local ns = _MOCK.addons.CueTheCashier_Crafting.ns
+  local A, L = ns.AltCraft, ns.CraftList
+  local CM, API = CueTheCashier, CueTheCashier.API
+  local out = {}
+  local function LogHas(text)
+    for _, l in ipairs(CueTheCashierDB.log or {}) do if l:find(text, 1, true) then return true end end
+    return false
+  end
+  L.Clear()
+  local me, myKey = ns.Char()
+  local server = API.GetServerKey()
+  local rid
+  for id, r in pairs(ns.db.recipes) do if r.skill == 165 and r.out and r.reagents and #r.reagents > 0 then rid = id break end end
+  local r = ns.db.recipes[rid]
+  local savedProfs, savedKnown = me.profs, me.known
+  local profs = {}
+  for k, v in pairs(me.profs) do if k ~= 165 then profs[k] = v end end
+  profs[1] = profs[1] or { name = 'Other' }
+  me.profs = profs
+  local known = {}
+  for k, v in pairs(me.known) do local rr = ns.db.recipes[k]; if not (rr and rr.skill == 165) then known[k] = v end end
+  me.known = known
+  local altKey, bankKey = 'Crafty - ' .. server, 'Banky - ' .. server
+  ns.db.chars[altKey] = { profs = { [165] = { name = 'Leatherworking', rank = 150 } }, known = { [rid] = true },
+    inv = { bags = {}, bank = {}, mail = {} } }
+  ns.db.chars[bankKey] = { profs = {}, known = {}, inv = { bags = {}, bank = {}, mail = {} } }
+  ns.Recipes.BuildIndex()
+  local realWhere = ns.Inventory.Where
+  ns.Inventory.Where = function(id) if id == r.out then return { total = 0, bags = 0, bank = 0, mail = 0, alts = {} } end return realWhere(id) end
+  local real = API.GetPrice
+  local outPrice = 1000000
+  API.GetPrice = function(id, key)
+    if id == r.out and key == 'auction.market' then return outPrice end
+    if key == 'auction.market' then return 10 end
+  end
+  ns.Costs.Changed()
+  L.Build()
+  local t = A.Tasks()[1]
+  if not t then
+    local res = ns.Costs.Recipe(rid)
+    error(('no task: rid %s profit %s have %s blocked %s op %s crafters %d'):format(tostring(rid), tostring(res and res.profit),
+      tostring(ns.Inventory.Where(r.out).total), tostring(ns.Blocked.Never(r.out)), tostring(ns.Restock.Operation(r.out)),
+      #ns.Crafters.WithProfession(165)))
+  end
+  local id1, t1 = t and t.id, t and t.t
+  out[#out+1] = 'first Queue: tasks ' .. #A.Tasks() .. ' owner ' .. tostring(t and t.ownerName) .. ' queuedBy me ' .. tostring(t and t.queuedBy == myKey)
+  -- Queue again: the same task stays (same id, same time), not dropped and made again
+  _MOCK.now = _MOCK.now + 100
+  L.Build()
+  t = A.Tasks()[1]
+  out[#out+1] = ('again: tasks %d same id %s same time %s; stats new %d same %d removed %d'):format(#A.Tasks(),
+    tostring(t.id == id1), tostring(t.t == t1), L.lastBuild.new, L.lastBuild.same, L.lastBuild.removed)
+  -- the count changes in place
+  local f = { recipe = rid, item = r.out, count = 3, crafter = altKey }
+  local t2, how = A.Update(f)
+  out[#out+1] = ('update to 3: %s same task %s count %d'):format(tostring(how), tostring(t2 == t), t.count)
+  -- a moving task isn't changed
+  t.sent = { [r.reagents[1].id] = 1 }
+  f.count = 5
+  local _, how2 = A.Update(f)
+  out[#out+1] = ('started: %s count %d'):format(tostring(how2), t.count)
+  t.sent = {}
+  -- the crafter presses Queue: it doesn't queue its own copy of the task
+  local realUnit = UnitName
+  UnitName = function(u) if u == 'player' then return 'Crafty' end return realUnit(u) end
+  L.Build()
+  out[#out+1] = ('crafter Queue: own queue %s tasks %d owner still %s'):format(tostring(ns.Char().queue and ns.Char().queue[rid]),
+    #A.Tasks(), tostring(A.Tasks()[1] and A.Tasks()[1].ownerName))
+  UnitName = realUnit
+  -- no longer worth making and nothing happened yet: taken off
+  outPrice = 1
+  ns.Costs.Changed()
+  L.Build()
+  out[#out+1] = ('not worth it: tasks %d removed %d'):format(#A.Tasks(), L.lastBuild.removed)
+  outPrice = 1000000
+  ns.Costs.Changed()
+  -- "Send finished crafts to" the bank character
+  A.SetTarget(bankKey)
+  L.Build()
+  t = A.Tasks()[1]
+  out[#out+1] = ('target %s: new task owner %s queuedBy me %s'):format(tostring(A.TargetKey() == bankKey), tostring(t and t.ownerName), tostring(t and t.queuedBy == myKey))
+  -- changed to the crafter itself: the crafts stay there, no mail back row
+  A.SetTarget(altKey)
+  out[#out+1] = ('to crafter: owner %s keeps %s'):format(tostring(t.ownerName), tostring(A.KeepsMade(t)))
+  UnitName = function(u) if u == 'player' then return 'Crafty' end return realUnit(u) end
+  t.made = 0
+  A.CraftDone(rid)
+  local back = 0
+  for _ in pairs(A.BackWork()) do back = back + 1 end
+  out[#out+1] = ('made on crafter: back rows %d task gone %s'):format(back, tostring(#A.Tasks() == 0))
+  UnitName = realUnit
+  -- back to "who queued": a new task goes to whoever queued, a retargeted one back to its planner
+  A.SetTarget(bankKey)
+  L.Build()
+  t = A.Tasks()[1]
+  A.SetTarget('')
+  out[#out+1] = ('who queued: target %s owner back to %s'):format(tostring(A.TargetKey()), tostring(t and t.ownerName))
+  -- own-profession crafts get a mail row when the setting names a character
+  A.SetTarget(bankKey)
+  local own
+  for id in pairs(savedKnown) do local rr = ns.db.recipes[id]; if rr and rr.out and id ~= rid then own = id break end end
+  local q = ns.Char().queue or {}
+  ns.Char().queue = q
+  q[own] = 2
+  L.forUse = nil
+  L.SpellDone(own)
+  local row = ns.Char().sendBack and ns.Char().sendBack[ns.db.recipes[own].out]
+  out[#out+1] = ('own craft made: queue %s mail row to %s count %s'):format(tostring(q[own]), tostring(row and row.to), tostring(row and row.count))
+  A.SetTarget('')
+  row = ns.Char().sendBack and ns.Char().sendBack[ns.db.recipes[own].out]
+  out[#out+1] = 'setting cleared: row gone ' .. tostring(row == nil)
+  -- Start over: the old full rebuild
+  q[own] = 4
+  L.Build(nil, nil, true)
+  out[#out+1] = ('start over: hand row gone %s tasks %d'):format(tostring(q[own] == nil), #A.Tasks())
+  out[#out+1] = 'log has update line ' .. tostring(LogHas('Craft list updated'))
+  -- craft timer: a click on another recipe mid-batch doesn't replace the batch
+  local T = ns.CraftTimer
+  T.Stop('test')
+  T.Start(900, 3)
+  T.Start(901, 2)
+  out[#out+1] = 'timer after refused click: ' .. tostring(T.label:GetText())
+  T.SpellStopped(901)
+  T.SpellDone(900)
+  out[#out+1] = 'one done: ' .. tostring(T.countdown:Progress()) .. ' of ' .. select(2, T.countdown:Progress())
+  T.Start(901, 2)
+  T.CastStarted(901)
+  out[#out+1] = 'new batch after its cast began: ' .. select(2, T.countdown:Progress()) .. ' stop logged ' .. tostring(LogHas('Craft timer: stopped (a new batch began)'))
+  T.SpellDone(901); T.SpellDone(901)
+  out[#out+1] = 'done: running ' .. tostring(T.countdown:IsRunning()) .. ' logged ' .. tostring(LogHas('Craft timer: stopped (done) after 2 of 2'))
+  local cd = CM.Countdown.New('Test')
+  cd:Start(12)
+  cd:Done(2)
+  out[#out+1] = 'countdown text ' .. cd:Text()
+  cd:Stop('test over')
+  -- tidy
+  L.Clear()
+  me.profs, me.known = savedProfs, savedKnown
+  ns.db.chars[altKey], ns.db.chars[bankKey] = nil, nil
+  API.GetPrice = real
+  ns.Inventory.Where = realWhere
+  ns.Recipes.BuildIndex(); ns.Costs.Changed()
+  _OUT66 = table.concat(out, ' | ')
+""")
+print("0.66 queue in place + send crafts to + timer (want: first 1 task owner Mainchar; again same id/time, same 1; update changed; started same 3; crafter Queue own nil, tasks 1, owner Mainchar; not worth it 0 removed 1; target owner Banky; to crafter keeps true; back rows 0 gone true; who queued nil owner Mainchar; own craft queue 1 row Banky 1+; row gone; start over: hand row gone, 1 task (built again); timer keeps 900 (1/3); one done 2 of 3; new batch 2, stop logged; done false logged; text 3/12 ...):")
+print("  ", lua.eval("_OUT66"))
+check(lua, "0.66 queue in place")
+
 # ---------- Scenario 5: main window (0.23.0) ----------
 lua, M = new_runtime()
 startup(lua, M)
@@ -3331,13 +3481,19 @@ lua.execute("""
   local CM = CueTheCashier
   local out = {}
   MerchantFrame:Show()
+  -- 0.66.0: the 0.63/0.64 saved pace is cleared once; the gap starts at 0
   ns.db.merchantGap = 0.4
-  ns.Char().merchantPace = nil
+  ns.db.vendorPaceCleared = nil
+  ns.Char().merchantPace = { avg = 0.3, busy = 0.2, n = 3 }
+  ns.Char().vendorGap = nil
   local calls, waits = 0, {}
   local after = C_Timer.After
-  C_Timer.After = function(d, f) if d > 0.05 then waits[#waits + 1] = ('%.2f'):format(d) end return after(d, f) end
+  C_Timer.After = function(d, f) if d >= 0.01 and d < 0.2 and f ~= nil then waits[#waits + 1] = ('%.2f'):format(d) end return after(d, f) end
+  local texts = {}
   BuyMerchantItem = function(i, n)
     calls = calls + 1
+    local btn = ns.Merchant.Button()
+    texts[#texts + 1] = btn and (btn:GetText() .. (btn.spinner and btn.spinner:IsShown() and '*' or '')) or 'no button'
     _MOCK.now = (_MOCK.now or 0) + 0.3   -- items arrive 0.3 s after the click
     if calls == 3 then
       _MOCK.FireEvent('UI_ERROR_MESSAGE', 51, 'That object is busy.')
@@ -3349,11 +3505,15 @@ lua.execute("""
   ns.Merchant.Buy(plan)
   _MOCK.RunTimers(40)
   C_Timer.After = after
-  local pc = ns.Char().merchantPace
-  out[#out + 1] = ('calls %d avg %.2f busy %.2f n %d old gap %s'):format(calls, pc.avg or -1, pc.busy or -1, pc.n or -1,
-    tostring(ns.db.merchantGap))
+  out[#out + 1] = ('calls %d gap %d ms old pace %s old gap %s'):format(calls, math.floor(ns.Merchant.Gap() * 1000 + 0.5),
+    tostring(ns.Char().merchantPace), tostring(ns.db.merchantGap))
   out[#out + 1] = 'waits ' .. table.concat(waits, ',')
-  out[#out + 1] = 'running ' .. tostring(ns.Merchant.IsBuying())
+  local btn = ns.Merchant.Button()
+  out[#out + 1] = 'button while buying ' .. table.concat(texts, ',') .. ' after ' .. tostring(btn and btn:GetText()) .. ' wheel ' .. tostring(btn and btn.spinner and btn.spinner:IsShown())
+  out[#out + 1] = 'running ' .. tostring(ns.Merchant.IsBuying()) .. ' countdown ' .. tostring(ns.Merchant.countdown:IsRunning())
+  -- 500 ms cap
+  ns.Char().vendorGap = 2
+  out[#out + 1] = 'cap ' .. ns.Merchant.Gap()
   _MOCK.money = nil
   -- Disenchant material price
   local DE = CM.Disenchant
@@ -3383,7 +3543,7 @@ lua.execute("""
   CM.Data.GetAverage, CM.GetItemEntry = ga, ge
   _OUT64 = table.concat(out, ' | ')
 """)
-print("0.64 pacing + DE price (want avg 0.30, busy>0, waits ~0.35+, old gap nil; fell 18400 rose 15000 no avg 18400 no scan 15000 market only 22000; nexus skipped 18308 all counted 23308 shard at 5% kept 100):", lua.eval("_OUT64"))
+print("0.64/0.66 pacing + DE price (want calls 4, gap 40 ms (2 clean at 0, busy +50, clean -10), old pace nil, old gap nil; waits = 0.05 checks only plus the retry 0.05 after busy, no wait after clean buys at gap 0; not running; cap 0.5; fell 18400 rose 15000 no avg 18400 no scan 15000 market only 22000; nexus skipped 18308 all counted 23308 shard at 5% kept 100):", lua.eval("_OUT64"))
 check(lua, "0.64 merchant pacing and DE price")
 print("TOTAL ERRORS (all):", TOTAL_ERR)
 

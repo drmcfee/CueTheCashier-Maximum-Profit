@@ -117,8 +117,9 @@ local function Queue()
     end
   end
   local n = ns.CraftList.Build(nil, items)
-  CM.Print(("Task List: %d profitable recipes queued from %s."):format(n,
-    picked.all and "everything you know" or ("%d group(s)"):format(CountPicked())))
+  local st = ns.CraftList.lastBuild or {}
+  CM.Print(("Task List: %d profitable recipes queued from %s (%d new, %d changed, %d taken off)."):format(n,
+    picked.all and "everything you know" or ("%d group(s)"):format(CountPicked()), st.new or 0, st.changed or 0, st.removed or 0))
   window:Hide()
   ns.CraftList.Show()
   ns.Safe("Supply check", ns.CraftList.CheckSupplyAll)

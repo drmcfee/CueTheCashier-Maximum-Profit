@@ -4,8 +4,34 @@ One list per module. Run a module's list when it is new or changed, tick each li
 anything odd together with the debug log: `/cmp debug` first, then `/cmp log`, Pause, Select All,
 Ctrl+C. Chat can't be copied, the log can.
 
-Before every list: install all seven folders, log in, `/cmp status` shows version 0.65.0 and every
+Before every list: install all seven folders, log in, `/cmp status` shows version 0.66.0 and every
 module, and there is no Lua error box.
+
+## Queue updates in place, finished crafts, buying, craft timer (0.66.0)
+
+1. On your bank (or auction) character, Queue all profitable recipes, with some crafts for other
+   characters. Write down the order of the Task List.
+2. Log in on a crafter and press Queue (All profitable recipes) again. The list keeps its order: rows
+   only change their counts ("craft 1" can become "craft 2"), new rows are at the bottom, and the chat
+   line says "N new, N changed, N taken off". The crafter's own copy of a craft the bank already gave it
+   is not added (no row twice, reagents not asked for twice). Its finished crafts still go to the bank.
+3. Right-click Queue: "Start over" at the bottom builds the list again from nothing (the old way).
+4. Settings > Crafting > "Send finished crafts to": pick the bank character. Every "Mail: <crafter> to
+   <someone>" row with finished crafts now goes to the bank, and the chat says how many rows changed.
+5. Still set to the bank: on a crafter, craft something in its own profession from the Task List. After
+   it is made, a "Mail: <crafter> to <bank>" row with "finished crafts" shows; at the mailbox, click it,
+   Send: the row goes away.
+6. Set it to the crafter itself: its crafts for shared tasks show "Keep on <crafter>" in the row
+   tooltip, and the task ends when the last one is made (no mail row). Set it back to "Who queued":
+   crafts go to whoever pressed Queue again.
+7. At a merchant, need 40+ of a vendor reagent, click Buy Reagents once: the button shows a turning
+   wheel and "Buying 3 of 12" counting up (and "Waiting..." for a moment after a busy answer). It is
+   clearly faster than 0.65.0. Chat ends with "Bought ...". `/cmp log`: "Merchant: N of N purchases done
+   in X s, B busy answers (P%); items arrived after A ms on average; gap now G ms".
+8. Craft timer: Create 10 of something (the timer reads "1/10 00:03/00:30" by the cast bar). Mid-batch,
+   click another craft row on the Task List (the game refuses it): the timer stays and keeps counting.
+   Let it finish: it goes away at 10/10. `/cmp log` always has "Craft timer: stopped (...)" with the
+   reason (done, cast interrupted, no cast for 3 s, a new batch began).
 
 ## Task List order and Ledger gold (0.65.0)
 
@@ -891,6 +917,18 @@ Other characters
 
 Found in game, to look at later (a tester decides when).
 
+- BUILT in 0.66.0, tested in game 18 Dec (17 Dec, bug): a list made on the bank character got mixed up when Queue
+  was pressed on a crafter (rebuilt, rows twice, finished crafts sent to the crafter). Queue now updates
+  in place; "Start over" in Queue's right-click menu is the old rebuild; "Send finished crafts to"
+  setting. Test: see "Queue updates in place ... (0.66.0)" steps 1-6.
+- BUILT in 0.66.0, tested in game 18 Dec (17 Dec, wish): Buy Reagents faster (no wait after items arrive, +50 ms
+  per busy, -10 ms per clean buy, max 500 ms; the 0.64.0 saved pace is cleared once) with a turning wheel
+  and "Buying 3 of 12" on the button. Test: step 7 of the same list.
+- BUILT in 0.66.0, tested in game 18 Dec (17 Dec, bug): the craft timer vanished mid-batch on "a to sell, b for Y"
+  rows. The timer is now the core's shared countdown; a refused click no longer replaces the batch, a
+  stopped cast is re-checked for about a second, and the stop reason is always in `/cmp log`. Test: step 8.
+- STILL OPEN (bug): Queue sometimes queues more crafts than the auction house has reagents for (Cured
+  Light Hide); needs a "Supply check" log.
 - BUILT in 0.65.0, needs testing (16 Dec, bug): minimap "Received today" was a little short of the gold
   gained from the mailbox (the deposit back in sale mails and other gold mails were not counted). Now
   deposits are recorded when posting and when they come back, other gold mails count as "Mail gold",
@@ -899,10 +937,8 @@ Found in game, to look at later (a tester decides when).
 - BUILT in 0.65.0, needs testing (15 Dec, wish): Task List order: open profession's crafts, other crafts
   this character can do, everything else, finished crafts to mail at the very bottom. Test: steps 1-3
   of the same list.
-- BUILT in 0.64.0, needs testing (15 Dec, wish): Buy Reagents pause measured instead of stepped. Test:
-  `/cmp debug`, need 40+ of a vendor reagent, click Buy Reagents once: everything arrives with one click,
-  and the log shows "Merchant: N of N purchases done, X busy answers; average A s per buy, busy B%, wait
-  W s". Buy again: the average stays near the first one, and W shrinks when there were no busy answers.
+- REPLACED in 0.66.0 (15 Dec, wish): Buy Reagents pause measured instead of stepped (0.64.0). It made
+  buying about twice as slow; 0.66.0 goes at once after items arrive (see above).
 - BUILT in 0.64.0, needs testing (15 Dec, wish): disenchant values price each material at the lower of
   its latest lowest buyout and its 7-day average. Test: scan a material whose price fell (a Large
   Brilliant Shard below its average), hover a disenchantable item: the Disenchant value uses the lower

@@ -110,6 +110,10 @@ function Module:OnEnable()
     end)
   end
   ns.CraftTimer.Hook()
+  -- 0.66.0: a craft clicked mid-batch counts once its cast really begins.
+  self:RegisterEvent("UNIT_SPELLCAST_START", function(_, _, unit, _, spellID)
+    if unit == "player" then ns.CraftTimer.CastStarted(spellID) end
+  end)
   self:RegisterEvent("UNIT_SPELLCAST_SENT", function(_, _, unit, _, _, spellID)
     if unit == "player" then P.SpellCast(spellID) end
   end)
@@ -179,6 +183,11 @@ function ns.AddSettings()
       tooltip = "The Shopping tab buys auction reagents up to this share of the price the Task List counted with (/cmp prof max).",
       get = function() return ns.CraftList.MaxPercent() end,
       set = function(v) S().shopMaxPercent = v; ns.CraftList.Refresh() end },
+    { type = "choice", label = "Send finished crafts to",
+      tooltip = "Where crafts go once they are made, on this server. \"Who queued\" (the character that pressed Queue) is how it worked before 0.66.0. Naming a character (say your bank or auction character) sends every craft there: shared tasks mail their crafts back to it, and crafts a character makes in its own profession get a mail row to it too. Changing this moves every craft not mailed yet to the new character.",
+      options = function() return ns.AltCraft.TargetOptions() end,
+      get = function() return ns.AltCraft.TargetKey() or "" end,
+      set = function(v) ns.AltCraft.SetTarget(v) end },
     { type = "toggle", label = "Open the Task List by itself",
       tooltip = "At the auction house, a mailbox, the bank or a merchant, when there is something to get there (/cmp prof tasks auto).",
       get = function() return S().shopAuto ~= false end,

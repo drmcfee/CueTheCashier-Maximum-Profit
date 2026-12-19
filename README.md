@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Public beta</b> · version 0.65.0 · GPL-3.0 · <code>/cmp</code>
+  <b>Public beta</b> · version 0.66.0 · GPL-3.0 · <code>/cmp</code>
 </p>
 
 ---
@@ -136,7 +136,10 @@ them yourself with a recipe any of your characters knows.
 
 - **Craft List** button (next to Create All): queues all profitable recipes, only this profession's, your
   restock rules, or everything from chosen groups. The Task List's **Queue...** button does the same
-  (click: from groups; right-click: the other choices). **Clear** empties the list.
+  (click: from groups; right-click: the other choices). Queue **updates** the list: rows keep their
+  place, stage and where their crafts go, only counts change, and new rows go at the bottom, so pressing
+  it on a crafter doesn't mix up a list made on another character. **Start over** at the bottom of the
+  right-click menu builds it again from nothing. **Clear** empties the list.
 - **Task List** (one list since 0.46.0; it was the Shopping List and the Crafting List): what the list
   needs that you don't have, by where to get it, and the crafts, one block per
   profession titled with the characters that know its recipes (like "Tailoring: Name1, Name2"), with reagents you craft yourself as a **Craft first** step above the craft that needs them.
@@ -158,9 +161,9 @@ them yourself with a recipe any of your characters knows.
   "Crafting done" on screen (Settings > Crafting: pick the sound or Off). An auction house reagent that a vendor also sells says "vendor item, AH cheaper"
   when the auction house is at least 5% cheaper. It pops up at
   the auction house, a merchant, the mailbox or the bank when there is something for you there. At a
-  merchant, **Buy Reagents** buys exactly what's missing, one purchase at a time, pausing between
-  purchases for as long as this character's recent buys took to arrive (a little longer while the
-  merchant keeps saying it is busy). Clicking a vendor row puts a map pin on the
+  merchant, **Buy Reagents** buys exactly what's missing, one purchase at a time: the next one goes as
+  soon as the last one's items arrive, with a short pause only while the merchant keeps saying it is
+  busy. The button shows a turning wheel and "Buying 3 of 12" while it works. Clicking a vendor row puts a map pin on the
   nearest vendor you have visited that sells it.
 - **Control Center** (click the minimap button; right-click opens the Ledger): the Task List and Queue..., groups for every
   profession, one row per profession with Open, **Advertise** and Group, the last full scan with Scan now,
@@ -189,11 +192,13 @@ them yourself with a recipe any of your characters knows.
   also leaves out items whose auctions mostly come back expired.
 - **Restock**: under a recipe, set **Keep in stock** and **Min profit** to keep that many on hand
   across all your characters.
-- **Craft timer**: when you craft several, the cast bar shows time so far and time for the whole batch.
+- **Craft timer**: when you craft several, the cast bar shows how many are done and the time so far and
+  for the whole batch ("3/12 00:45/03:00"). Clicking another craft mid-batch doesn't reset it.
 - **Crafts on other characters**: a craft your character can't make goes to one of your characters
   that can, as a shared task: the reagents are bought by whoever is at the auction house, mailed to the
   crafter (a reagent the crafter makes itself, like Bolt of Linen, is sent as its raw reagents), crafted,
-  and mailed back to the character that queued it. **Crafter** (Crafting operation) names who crafts
+  and mailed back to the character that queued it, or to the one named in **Send finished crafts to**
+  (Settings > Crafting, per server), say your bank or auction character. **Crafter** (Crafting operation) names who crafts
   those items. If the crafter doesn't know the
   recipe, the next character who does takes over and the row says so.
 - **Who should learn a recipe**: a recipe item's tooltip says which character should learn it (your
@@ -337,6 +342,7 @@ to hear whether it works for you, even if the answer is just "fine". Step-by-ste
 
 | Feature | Since | What to check |
 |---|---|---|
+| [Queue updates in place, finished crafts, buying, craft timer](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#queue-updates-in-place-finished-crafts-buying-craft-timer-0660) | 0.66.0 | Queue on a crafter keeping the list made on another character, "Start over", "Send finished crafts to", faster Buy Reagents with progress on the button, the craft timer staying through a batch. |
 | [Task List order, Ledger gold](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#task-list-order-and-ledger-gold-0650) | 0.65.0 | The open profession's crafts at the top of the Task List and finished crafts to mail at the bottom; deposits in the Ledger, and "Received today" matching the gold from the mailbox. |
 | [Merchant pacing, disenchant values](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#merchant-pacing-and-disenchant-values-0640) | 0.64.0 | Buy Reagents in one click with a measured pause, disenchant values priced at the lower of latest and average and without results rarer than 5%. |
 | [Ledger doubles, stuck mail rows, busy merchant, disenchant](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#ledger-double-lines-0630) | 0.63.0 | Each auction mail once in the Ledger, no stuck "mail coming" rows, Buy Reagents in one click, the Disenchant tab leaving out gear you can't disenchant. |

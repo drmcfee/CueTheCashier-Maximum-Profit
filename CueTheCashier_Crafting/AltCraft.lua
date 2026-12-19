@@ -13,13 +13,16 @@
 --                        counts, the one we fill in and ones you make yourself
 --   4. Craft on <crafter>
 --   5. Mail back to <owner>  the made items go to the character that queued
---                        the task, for selling
+--                        the task, for selling; since 0.66.0 to the one
+--                        named in "Send finished crafts to" when set. When
+--                        that is the crafter itself, nothing is mailed back.
 -- After step 5 the task is done and goes away.
 --
 -- Saved (account-wide):
 --   db.tasks = { nextId, list = { [id] = task } }
 --   task = { id, recipe, item, count, made, perCraft, crafter (key),
 --     crafterName, owner (key), ownerName, t, op, auto, note,
+--     queuedBy (key, 0.66.0: who pressed Queue; owner = where made items go),
 --     keep = { [itemID] = n }   what the crafter already had for it
 --     mail = { [itemID] = n }   what has to be mailed to the crafter
 --     sent = { [itemID] = n }   what was mailed so far
@@ -82,14 +85,21 @@ local function SendLeft(t)
 end
 A.SendLeft = SendLeft
 local function BackTotal(t) return (t.count or 0) * (t.perCraft or 1) end
-local function BackDue(t) return math.max(0, (t.made or 0) * (t.perCraft or 1) - (t.back or 0)) end
+-- 0.66.0: finished crafts stay on the crafter (it is where they should go).
+local function KeepsMade(t) return t.owner ~= nil and t.owner == t.crafter end
+A.KeepsMade = KeepsMade
+local function BackDue(t)
+  if KeepsMade(t) then return 0 end
+  return math.max(0, (t.made or 0) * (t.perCraft or 1) - (t.back or 0))
+end
+local function BackOpen(t) return not KeepsMade(t) and (t.back or 0) < BackTotal(t) end
 
 -- Anything happened to it yet (mailed, made, sent back)?
 function A.Started(t) return Sum(t.sent) > 0 or (t.made or 0) > 0 or (t.back or 0) > 0 end
 
 local function Done(t)
   if t.held then return false end -- waits for the supply answer
-  return (t.made or 0) >= (t.count or 0) and (t.back or 0) >= BackTotal(t)
+  return (t.made or 0) >= (t.count or 0) and not BackOpen(t)
 end
 
 local function Tidy()
@@ -197,9 +207,12 @@ function A.Add(f)
   if not (res and r and (f.count or 0) > 0 and f.crafter) then return nil end
   local s = Store()
   s.nextId = s.nextId + 1
+  -- 0.66.0: made items go to the "Send finished crafts to" character, else
+  -- to the one that pressed Queue (as before).
+  local owner = f.owner or A.TargetKey() or MyKey()
   local t = { id = s.nextId, recipe = f.recipe, item = f.item or r.out, count = f.count, made = 0,
     perCraft = res.made or r.q1 or 1, crafter = f.crafter, crafterName = NameOf(f.crafter),
-    owner = f.owner or MyKey(), ownerName = f.ownerName or UnitName("player"), t = time(),
+    owner = owner, ownerName = NameOf(owner), queuedBy = MyKey(), t = time(),
     op = f.op, auto = f.auto, note = f.note, back = 0 }
   Plan(t, f.count)
   s.list[t.id] = t
@@ -209,22 +222,155 @@ function A.Add(f)
 end
 
 -- Is this item on a task (any stage), for that crafter (nil = any)?
+-- Returns the task (the oldest) or false.
 function A.Ordered(crafterKey, itemID)
   for _, t in ipairs(A.Tasks()) do
-    if t.item == itemID and (not crafterKey or t.crafter == crafterKey) then return true end
+    if t.item == itemID and (not crafterKey or t.crafter == crafterKey) then return t end
   end
   return false
 end
 
--- Queue... starts over: tasks this character planned that nothing happened
--- to yet go; the ones already moving stay. Returns how many went.
+-- Who planned a task (pressed Queue). Tasks from before 0.66.0: the owner.
+function A.PlannedBy(t) return t.queuedBy or t.owner end
+
+-- Start over: tasks this character planned that nothing happened to yet
+-- go; the ones already moving stay. Returns how many went.
 function A.DropUnstarted()
   local me, n = MyKey(), 0
   local list = Store().list
   for id, t in pairs(list) do
-    if type(t) == "table" and t.owner == me and not A.Started(t) then list[id] = nil; n = n + 1 end
+    if type(t) == "table" and A.PlannedBy(t) == me and not A.Started(t) then list[id] = nil; n = n + 1 end
   end
   return n
+end
+
+-- 0.66.0, Queue updates the list in place. f as for A.Add. A task for the
+-- same item on the same crafter (whoever planned it) keeps its place, its
+-- stage and where its crafts go: only the count changes, and only while
+-- nothing happened to it yet (a moving task stays as it is). Otherwise a
+-- new task, at the bottom. Returns the task and "new" | "changed" | "same".
+function A.Update(f)
+  local t = A.Ordered(f.crafter, f.item)
+  if not t then
+    t = A.Add(f)
+    return t, t and "new" or nil
+  end
+  if A.Started(t) or t.held or (t.count or 0) == f.count then return t, "same" end
+  local was = t.count
+  t.count = f.count
+  Plan(t, t.count)
+  CM.Debug(("Task %d: %s on %s, %d -> %d (Queue updates in place)."):format(t.id, ns.Costs.ItemName(t.item),
+    tostring(t.crafterName), was or 0, t.count))
+  return t, "changed"
+end
+
+-- 0.66.0: tasks this character planned that weren't asked for again and
+-- nothing happened to yet. keep = { [taskId] = true } for the ones that
+-- were; inScope(t) = the Queue choice covers it. Returns how many went.
+function A.DropUnwanted(keep, inScope)
+  local me, n = MyKey(), 0
+  local list = Store().list
+  for id, t in pairs(list) do
+    if type(t) == "table" and OnServer(t.crafter) and A.PlannedBy(t) == me and not keep[id]
+      and not A.Started(t) and not t.held and inScope(t) then
+      list[id] = nil
+      n = n + 1
+      CM.Debug(("Task %d: %s on %s taken off (no longer worth making)."):format(id, ns.Costs.ItemName(t.item),
+        tostring(t.crafterName)))
+    end
+  end
+  return n
+end
+
+-- ------------------------------------------------------------------
+-- "Send finished crafts to" (0.66.0, Settings > Crafting). Saved per
+-- server: ns.db.settings.sendCraftsTo[serverKey] = character key. nil =
+-- the character that pressed Queue (as before 0.66.0).
+-- ------------------------------------------------------------------
+function A.TargetKey()
+  local s = ns.db.settings.sendCraftsTo
+  local key = type(s) == "table" and s[Server()]
+  if type(key) == "string" and OnServer(key) and ns.db.chars[key] then return key end
+  return nil
+end
+
+function A.TargetOptions()
+  local out = { { "", "Who queued" } }
+  for _, c in ipairs(ns.Crafters.Here()) do out[#out + 1] = { c.key, c.name } end
+  return out
+end
+
+function A.SetTarget(key)
+  local s = ns.db.settings
+  if type(s.sendCraftsTo) ~= "table" then s.sendCraftsTo = {} end
+  if key == "" then key = nil end
+  if s.sendCraftsTo[Server()] == key then return end
+  s.sendCraftsTo[Server()] = key
+  local n = A.Retarget()
+  CM.Print(("Finished crafts now go to %s%s."):format(key and NameOf(key) or "the character that pressed Queue",
+    n > 0 and (" (%d %s on the Task List changed)"):format(n, n == 1 and "row" or "rows") or ""))
+end
+
+-- Everything not mailed back yet goes to the current target: shared tasks
+-- and the made-item rows of crafts in a character's own profession.
+-- Returns how many changed.
+function A.Retarget()
+  local target, n = A.TargetKey(), 0
+  for _, t in ipairs(A.Tasks()) do
+    t.queuedBy = t.queuedBy or t.owner
+    local open = KeepsMade(t) or (t.back or 0) < BackTotal(t)
+    local to = target or A.PlannedBy(t)
+    if open and to and to ~= t.owner then
+      -- What already went back stays counted; the rest goes to the new one.
+      if KeepsMade(t) then t.back = 0 end
+      CM.Debug(("Task %d: finished crafts now go to %s (was %s)."):format(t.id, NameOf(to), tostring(t.ownerName)))
+      t.owner, t.ownerName = to, NameOf(to)
+      n = n + 1
+    end
+  end
+  for _, c in ipairs(ns.Crafters.Here()) do
+    local sb = c.char.sendBack
+    if type(sb) == "table" then
+      for itemID, b in pairs(sb) do
+        if type(b) == "table" and b.setting then
+          if not target or target == c.key then
+            sb[itemID] = nil -- it stays where it was made
+            n = n + 1
+          elseif b.to ~= NameOf(target) then
+            b.to = NameOf(target)
+            n = n + 1
+          end
+        end
+      end
+    end
+  end
+  Tidy()
+  CM.Log(("Send finished crafts to: %s, %d rows changed."):format(target and NameOf(target) or "who pressed Queue", n))
+  if ns.CraftList and ns.CraftList.Refresh then ns.CraftList.Refresh() end
+  return n
+end
+
+-- A craft in this character's own profession was made (not for a shared
+-- task, not as a reagent for another craft on the list). When "Send
+-- finished crafts to" names another character, the made items get a
+-- "mail to" row on the Task List, like shared tasks' mail back.
+function A.OwnCraftMade(itemID, n)
+  local target = A.TargetKey()
+  if not (target and itemID and (n or 0) > 0) or target == MyKey() then return end
+  local c = ns.Char()
+  if type(c.sendBack) ~= "table" then c.sendBack = {} end
+  local name = NameOf(target)
+  local b = c.sendBack[itemID]
+  if type(b) == "table" and b.to == name then
+    b.count = (b.count or 0) + n
+    b.setting = true
+  else
+    if type(b) == "table" then
+      CM.Log(("Mail row for %s was to %s; now %s."):format(ns.Costs.ItemName(itemID), tostring(b.to), name))
+    end
+    c.sendBack[itemID] = { to = name, count = n, setting = true }
+  end
+  CM.Debug(("Made %d x %s: mail to %s."):format(n, ns.Costs.ItemName(itemID), name))
 end
 
 -- Clear (0.57.0): every task on this server goes. Returns how many.
@@ -276,7 +422,14 @@ end
 function A.CraftDone(recipeID)
   for _, x in ipairs(A.MyCrafts()) do
     if x.task.recipe == recipeID then
-      x.task.made = (x.task.made or 0) + 1
+      local t = x.task
+      t.made = (t.made or 0) + 1
+      if Done(t) then
+        -- 0.66.0: crafts that stay on the crafter end here (no mail back).
+        local r = ns.db.recipes[t.recipe]
+        CM.Print(("Task done: %d x %s, made on %s, kept there."):format(t.count, r and r.name or "?", tostring(t.crafterName)))
+        Tidy()
+      end
       return true
     end
   end
@@ -371,7 +524,11 @@ function A.Stage(t, prog)
   Line(#parts == 0, #parts > 0 and ("Pick up: " .. table.concat(parts, ", ")) or "Pick up from mail")
   Line(left == 0, ("Mail to %s: %d of %d sent"):format(t.crafterName, sent, toMail))
   Line((t.made or 0) >= t.count, ("Craft on %s: %d of %d made"):format(t.crafterName, t.made or 0, t.count))
-  Line((t.back or 0) >= BackTotal(t), ("Mail back to %s: %d of %d"):format(tostring(t.ownerName), t.back or 0, BackTotal(t)))
+  if KeepsMade(t) then
+    Line((t.made or 0) >= t.count, ("Keep on %s (Send finished crafts to)"):format(tostring(t.crafterName)))
+  else
+    Line((t.back or 0) >= BackTotal(t), ("Mail back to %s: %d of %d"):format(tostring(t.ownerName), t.back or 0, BackTotal(t)))
+  end
   local key, short
   if left > 0 then
     if t.crafter == me then key, short = "wait", ("waiting for %d reagents"):format(left)
@@ -761,6 +918,10 @@ function A.Migrate()
       end
     end
     if not next(orders) then ns.db.altOrders = nil end
+  end
+  -- 0.66.0: who planned a task is kept apart from where its crafts go.
+  for _, t in pairs(Store().list) do
+    if type(t) == "table" and not t.queuedBy then t.queuedBy = t.owner end
   end
   -- 0.58.0: tasks still held back by an unanswered supply question when
   -- the game closed go, like your own held-back crafts.
