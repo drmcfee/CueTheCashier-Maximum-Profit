@@ -27,23 +27,34 @@ local function NewRow(parent)
   row.left = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   row.left:SetPoint("LEFT", 4, 0)
   row.left:SetJustifyH("LEFT")
+  -- One line per row (0.67.0 fix): a long row wrapped and its text ran over
+  -- the rows around it. Now it ends in "..." and the tooltip shows all of it.
+  row.left:SetWordWrap(false)
+  if row.left.SetMaxLines then row.left:SetMaxLines(1) end
   row.right = row:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  row.right:SetWordWrap(false)
   row.right:SetPoint("RIGHT", -4, 0)
   row.right:SetJustifyH("RIGHT")
   row.left:SetPoint("RIGHT", row.right, "LEFT", -6, 0)
   row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   row:SetScript("OnEnter", function(self)
     local line = self.line
-    if not line or not (line.itemID or line.tip) then return end
+    local cut = line and self.left.IsTruncated and self.left:IsTruncated()
+    if not line or not (line.itemID or line.tip or cut) then return end
     GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
     if line.itemID then
       GameTooltip:SetItemByID(line.itemID)
-      if line.tip then GameTooltip:AddLine(" ") end
+      if line.tip or cut then GameTooltip:AddLine(" ") end
+    end
+    if cut then
+      -- The whole row text, since the row itself is cut off.
+      local full = (line.header or line.left or ""):gsub("^%s+", "")
+      GameTooltip:AddLine(full, 1, 1, 1, true)
     end
     for i, t in ipairs(line.tip or {}) do
       if type(t) == "table" then
         GameTooltip:AddDoubleLine(t[1], t[2], 1, 0.82, 0, 1, 1, 1)
-      elseif i == 1 and not line.itemID then
+      elseif i == 1 and not line.itemID and not cut then
         GameTooltip:AddLine(t, 1, 1, 1)
       else
         GameTooltip:AddLine(t, 0.5, 0.5, 0.5, true)

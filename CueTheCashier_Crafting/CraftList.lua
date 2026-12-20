@@ -621,20 +621,91 @@ local function StartCraft(id, count, name)
   if not ok then CM.Debug("CraftRecipe ERROR: " .. tostring(err)) end
 end
 
+-- Opens the craft's profession window (the game only crafts from a click
+-- made while it is open, so the next click crafts). True when asked.
+local function OpenFor(c)
+  local T = C_TradeSkillUI
+  if not (c.skill and T and T.OpenTradeSkill) then
+    CM.Print("This client can't open a profession from an addon; open it from your spellbook.")
+    return false
+  end
+  local ok, err = pcall(T.OpenTradeSkill, c.skill)
+  CM.Log(("Task List: open %s (%s) for %s: %s"):format(ProfName(c.skill), tostring(c.skill), tostring(c.name),
+    ok and "asked" or tostring(err)))
+  return ok
+end
+
+-- 0.67.0: with the mailbox open, reagents for `count` crafts that your
+-- bags lack and the inbox has (mails with cash on delivery left out).
+-- Returns items for CM.MailTake.Take ({ { id, count } }), how many crafts
+-- bags + mail can make, and { { id, n } } of what comes out of the mail.
+-- nil when the mailbox is closed, nothing is missing or the mail has none.
+function L.MailCheck(id, count)
+  local MT = CM.MailTake
+  if not (MT and MT.IsOpen()) then return nil end
+  local r = ns.db.recipes[id]
+  if not (r and r.reagents and #r.reagents > 0) then return nil end
+  count = math.max(1, count or 1)
+  local items, from, can = {}, {}, math.huge
+  for _, g in ipairs(r.reagents) do
+    local qty = math.max(1, g.qty or 1)
+    local have = CM.ItemCount(g.id, false)
+    local want = qty * count
+    local inMail = have < want and MT.InMail(g.id) or 0
+    if inMail > 0 then
+      items[#items + 1] = { id = g.id, count = want }
+      from[#from + 1] = { id = g.id, n = math.min(inMail, want - have) }
+    end
+    can = math.min(can, math.floor((have + inMail) / qty))
+  end
+  if #items == 0 then return nil end
+  return items, math.min(can, count), from
+end
+
+local function MissingText(missing)
+  local parts = {}
+  for _, m in ipairs(missing) do
+    parts[#parts + 1] = ("%d x %s"):format(m.need - m.have, ns.Costs.ItemName(m.id))
+  end
+  return table.concat(parts, ", ")
+end
+
+-- After the mailbox take: say what to click. Seen in game (0.67.0 test):
+-- a craft started when the take is over (not from your click) is blocked
+-- by the game, so the next click on the row crafts.
+function L.AfterMailTake(c)
+  local missing, can = L.BagCheck(c.id, 1)
+  if not missing then return end
+  if #missing > 0 then
+    CM.Print(("Not crafting %s: still missing in your bags: %s."):format(tostring(c.name), MissingText(missing)))
+  else
+    CM.Print(("The reagents are in your bags. Click %s on the Task List again to craft %d."):format(
+      tostring(c.name), math.min(c.count or 1, can)))
+  end
+  L.Refresh()
+end
+
 -- c = a craft from L.Summary().crafts.
 function L.CraftFromTask(c)
   if not (c and c.id) then return end
+  -- 0.67.0: mailbox open and the inbox has what the bags lack: take just
+  -- that (saves bag space); the next click crafts. Full bags: crafts with
+  -- what is there.
+  local items, mailCan = L.MailCheck(c.id, c.count or 1)
+  if items and mailCan > 0 then
+    if not (c.skill and c.skill == ns.Professions.OpenProfession()) then OpenFor(c) end
+    local n = CM.MailTake.Take(items, {
+      say = "Taking %d mail attachments out of the mailbox for " .. tostring(c.name) .. "...",
+      done = function() ns.Safe("Mailbox craft", L.AfterMailTake, c) end })
+    if n > 0 then return end
+  end
   local missing, can = L.BagCheck(c.id, 1)
   if not missing then
     CM.Print(("CueTheCashier doesn't know the reagents for %s yet. Open its profession window once."):format(tostring(c.name)))
     return
   end
   if #missing > 0 then
-    local parts = {}
-    for _, m in ipairs(missing) do
-      parts[#parts + 1] = ("%d x %s"):format(m.need - m.have, ns.Costs.ItemName(m.id))
-    end
-    CM.Print(("Not crafting %s: missing in your bags: %s."):format(tostring(c.name), table.concat(parts, ", ")))
+    CM.Print(("Not crafting %s: missing in your bags: %s."):format(tostring(c.name), MissingText(missing)))
     return
   end
   local count = math.min(c.count or 1, can)
@@ -648,15 +719,7 @@ function L.CraftFromTask(c)
   -- Seen in game (0.45.0): the game only starts a craft from a click
   -- made while its profession window is open, so the first click opens the
   -- window and the second one crafts.
-  local T = C_TradeSkillUI
-  if not (c.skill and T and T.OpenTradeSkill) then
-    CM.Print("This client can't open a profession from an addon; open it from your spellbook.")
-    return
-  end
-  local ok, err = pcall(T.OpenTradeSkill, c.skill)
-  CM.Log(("Task List: open %s (%s) for %s: %s"):format(ProfName(c.skill), tostring(c.skill), tostring(c.name),
-    ok and "asked" or tostring(err)))
-  if ok then
+  if OpenFor(c) then
     CM.Print(("%s is open. Click %s on the Task List again to craft it (the game needs a second click)."):format(
       ProfName(c.skill), tostring(c.name)))
   end
@@ -667,20 +730,23 @@ function L.PendingCraft() end
 
 -- A craft finished: one off the list. Retail recipe IDs are spell IDs.
 function L.SpellDone(spellID)
-  -- 0.56.0: a shared task this character crafts takes it first.
+  -- 0.58.0: a craft to sell that other crafts on the list need too: the
+  -- ones for those crafts come first (the made item counts in your bags),
+  -- so the count to sell only goes down once they are done. 0.67.0 (a
+  -- tester's 40 Rough Blasting Powder, 20 to sell and 20 for other crafts,
+  -- vanished after 20): this now comes before a shared task, which used to
+  -- count the first crafts as its own, so the task was done after 20.
+  if L.forUse and (L.forUse[spellID] or 0) > 0 then
+    L.forUse[spellID] = L.forUse[spellID] - 1
+    L.Refresh()
+    return
+  end
+  -- 0.56.0: a shared task this character crafts.
   if ns.AltCraft.CraftDone(spellID) then
     L.Refresh()
     return
   end
   local q = Queue()
-  -- 0.58.0: a craft to sell that other crafts on the list need too: the
-  -- ones for those crafts come first (the made item counts in your bags),
-  -- so the queue to sell only goes down once they are done.
-  if q[spellID] and L.forUse and (L.forUse[spellID] or 0) > 0 then
-    L.forUse[spellID] = L.forUse[spellID] - 1
-    L.Refresh()
-    return
-  end
   if q[spellID] then
     q[spellID] = q[spellID] - 1
     if q[spellID] <= 0 then q[spellID] = nil end
@@ -882,16 +948,26 @@ end
 -- [recipeID] = true: you said "All" for it, so adding more doesn't ask
 -- again (0.50.0, a tester: one warning is enough) until it is made or taken off
 -- the list. Saved per character, so a /reload doesn't ask again.
+-- 0.67.0 (the open Cured Light Hide bug): an "All" answer held for
+-- good, so later Queue presses with more crafts never asked again. Now it
+-- holds the count you said yes to: [recipeID] = n. More than n asks again,
+-- and it is forgotten once the recipe leaves the list. Old answers saved
+-- as true are dropped (asked once more).
 local function Accepted()
   local c = ns.Char()
   c.queueAccepted = type(c.queueAccepted) == "table" and c.queueAccepted or {}
+  for id, v in pairs(c.queueAccepted) do if type(v) ~= "number" then c.queueAccepted[id] = nil end end
   return c.queueAccepted
+end
+local function IsAccepted(id, n)
+  local v = Accepted()[id]
+  return v ~= nil and n <= v
 end
 -- 0.50.0: only when a recipe first goes on the list. Adding more to
 -- one already queued never asks, whatever the first answer was.
 function L.CheckSupply(id, before)
   local want = Queue()[id] or 0
-  if (before or 0) > 0 or want <= 0 or Accepted()[id] then return end
+  if (before or 0) > 0 or want <= 0 or IsAccepted(id, want) then return end
   local can = Affordable(id, want)
   if can >= want then return end
   local _, list = Shortage(L.Summary())
@@ -907,7 +983,7 @@ function L.CheckSupply(id, before)
     if can ~= before then answers[#answers + 1] = { "Only " .. can, function()
       Answered(); Set(id, can); Limited()[id] = true; L.Refresh() end } end
     answers[#answers + 1] = { "All " .. want, function()
-      Answered(); Set(id, want); Accepted()[id] = true; Limited()[id] = nil; L.Refresh() end }
+      Answered(); Set(id, want); Accepted()[id] = want; Limited()[id] = nil; L.Refresh() end }
     CM.Choose(text, answers)
   end
   Wait({ [id] = want - before }, Ask)
@@ -920,8 +996,16 @@ end
 -- recipes that are short, most profitable first.
 -- What the supply check saw, into the log (0.47.0, a tester's Cured Light Hide
 -- case: 20 queued, 6 Light Hide for sale, no question asked).
+-- 0.67.0: also reagents with no price or no scan data (those can't be
+-- checked, so nobody was asked: one chat line says so) and, per recipe,
+-- what the check decided.
 local function LogSupply(summary)
+  local noData = {}
   for _, e in ipairs(summary.reagents) do
+    if e.buy > 0 and not e.each then
+      CM.Log(("Supply check: %s: need to buy %d, no price known (%s): not checked."):format(
+        ns.Costs.ItemName(e.id), e.buy, tostring(e.how)))
+    end
     if e.buy > 0 and e.each and e.how and e.how:find("^auction") then
       local top = e.top
       local forSale, exact = API.GetAuctionSupply(e.id, top)
@@ -929,14 +1013,23 @@ local function LogSupply(summary)
         ns.Costs.ItemName(e.id), e.buy, e.need or 0, e.have or 0, API.FormatMoney(top),
         e.overCeiling and " (over the ceiling, crafts keep their minimum profit)" or "",
         forSale and tostring(forSale) or "no scan data", forSale and not exact and " (estimate)" or ""))
+      if not forSale and not liveSupply[e.id] then noData[#noData + 1] = ns.Costs.ItemName(e.id) end
     end
+  end
+  if #noData > 0 then
+    CM.Print(("Supply check: no auction house scan data for %s, so CueTheCashier can't tell if there are enough. A full scan fixes that."):format(
+      table.concat(noData, ", ")))
   end
 end
 
 function L.CheckSupplyAll()
   local q = Queue()
   if API.GetAuctionSupply then ns.Safe("Supply log", LogSupply, L.Summary()) end
-  if Shortage(L.Summary()) <= 0 then return end
+  for id in pairs(Accepted()) do if not q[id] then Accepted()[id] = nil end end
+  local total = Shortage(L.Summary())
+  CM.Log(("Supply check: %d recipes queued, %d reagents short on the auction house in all."):format(
+    (function() local n = 0 for _ in pairs(q) do n = n + 1 end return n end)(), total))
+  if total <= 0 then return end
   -- What can be held back: your own queued recipes, and (0.58.0, a
   -- tester wasn't asked) shared tasks you planned for another character
   -- that nothing happened to yet. { key, name, full, each, set(n) }
@@ -945,7 +1038,7 @@ function L.CheckSupplyAll()
     if not c.forReagent and q[c.id] then
       local id = c.id
       entries[#entries + 1] = { key = id, name = RecipeName(id), full = q[id], each = c.each or 0,
-        accepted = Accepted()[id], set = function(n) q[id] = n > 0 and n or nil end,
+        accepted = IsAccepted(id, q[id]), set = function(n) q[id] = n > 0 and n or nil end,
         limit = function(on) Limited()[id] = on or nil end }
     end
   end
@@ -954,9 +1047,10 @@ function L.CheckSupplyAll()
     if ns.AltCraft.PlannedBy(t) == myKey and not ns.AltCraft.Started(t) and (t.count or 0) > 0 then
       local res = ns.Costs.Recipe(t.recipe)
       entries[#entries + 1] = { key = "task" .. t.id, name = RecipeName(t.recipe) .. " on " .. tostring(t.crafterName),
-        full = t.count, each = res and res.profit or 0, accepted = t.accepted,
+        full = t.count, each = res and res.profit or 0,
+        accepted = type(t.accepted) == "number" and t.count <= t.accepted,
         set = function(n) ns.AltCraft.SetCount(t, n) end,
-        accept = function() t.accepted = true end, drop = function() ns.AltCraft.Remove(t.id, true) end }
+        accept = function() t.accepted = t.count end, drop = function() ns.AltCraft.Remove(t.id, true) end }
     end
   end
   table.sort(entries, function(a, b) return a.each > b.each end)
@@ -985,6 +1079,10 @@ function L.CheckSupplyAll()
   for _, x in ipairs(entries) do x.set(x.full) end
   probing = false
   if not ok then error(err) end
+  for _, x in ipairs(entries) do
+    CM.Log(("Supply check: %s: %d queued, reagents for %d%s."):format(x.name, x.full, x.plan or 0,
+      (x.plan or 0) >= x.full and "" or (x.accepted and " (you said All for this many before: not asked)" or " (asked)")))
+  end
   if #short == 0 then return end
   local _, list = Shortage(L.Summary())
   local lines = {}
@@ -1017,7 +1115,7 @@ function L.CheckSupplyAll()
         Answered()
         for _, x in ipairs(short) do
           x.set(x.full)
-          if x.accept then x.accept() else Accepted()[x.key] = true end
+          if x.accept then x.accept() else Accepted()[x.key] = x.full end
           if x.limit then x.limit(false) end
         end
         L.Refresh()

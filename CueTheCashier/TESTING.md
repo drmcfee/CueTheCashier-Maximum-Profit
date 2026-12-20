@@ -4,8 +4,62 @@ One list per module. Run a module's list when it is new or changed, tick each li
 anything odd together with the debug log: `/cmp debug` first, then `/cmp log`, Pause, Select All,
 Ctrl+C. Chat can't be copied, the log can.
 
-Before every list: install all seven folders, log in, `/cmp status` shows version 0.66.0 and every
+Before every list: install all seven folders, log in, `/cmp status` shows version 0.67.0 and every
 module, and there is no Lua error box.
+
+## Craft from the mailbox (0.67.0)
+
+1. Buy the reagents for a queued craft on the auction house (they wait in the mail). Open the mailbox
+   and the craft's profession window: the craft row on the Task List says "from mail", and its tooltip
+   names what comes out of the mailbox.
+2. Click the row: chat says "Taking N mail attachments out of the mailbox for <craft>...", only that
+   craft's reagents come out (other mail stays), then "The reagents are in your bags. Click <craft> on
+   the Task List again". No "blocked" message or error box.
+3. Click the row again: it crafts.
+4. Profession window closed: the first click opens it and takes the mail; the next click crafts.
+5. Full bags: chat says bags are full and it crafts with what you have (or lists what is missing).
+6. Mail rows ("Mail: <you> to <crafter>"), "take from mail" rows and Open Mail's expired auctions still
+   take from the mailbox as before.
+
+## Split craft rows (0.67.0)
+
+1. Queue a craft that is both sold and used by another queued craft (Rough Blasting Powder with Rough
+   Dynamite): the row says "40 x ... (20 to sell, 20 for ...)".
+2. Craft them all: the row counts down from 40 and only goes away at 0. If it vanishes early, send
+   `/cmp log`.
+
+## Long rows (0.67.0)
+
+1. Queue a craft that is also a reagent for three or more other queued crafts (Bolt of Linen Cloth
+   with several linen crafts): the row says "91 x Bolt of Linen Cloth (20 to sell, 71 for 9 other
+   crafts)" on one line, and no text runs over the rows above or below.
+2. Hover it: the tooltip names every craft it is for.
+3. Make the Task List narrow or find any row too long for it: it ends in "...", the rows below don't
+   move, and the tooltip shows the full text.
+
+## Supply check (0.67.0)
+
+1. Queue a craft the auction house lacks reagents for (Cured Light Hide with little Light Hide): the
+   "not enough" question comes. Answer All.
+2. Queue again with more of it (or press Queue after raising the count): the question comes again.
+3. `/cmp log`: one "Supply check: <recipe>: N queued, reagents for M" line per queued recipe, and a line
+   per reagent with what was for sale. Send the log if Queue still queues more than is for sale.
+4. A reagent never scanned: chat names it ("no auction house scan data for ...").
+
+## Full scan timeouts (0.67.0)
+
+1. Press Full Scan. If it finishes, chat says "Scan done", no warning shows, and the button waits 15
+   minutes as before.
+2. If the server does not answer within a minute: a big red warning mid-screen with the raid warning
+   sound says the scan did not finish, chat has the same line plus "You can press Full Scan again now",
+   and the button works at once.
+3. No answer again: chat also says "No answer 2 times in a row" and when 15 minutes after the first try
+   would be. The button still works.
+4. Results arriving after the warning (AH still open): chat says "Full scan results came in late,
+   reading them now", then "Scan done"; the 15 minute timer runs from that press.
+5. Press Full Scan and close the AH before results come: the warning shows and the button is free next
+   time.
+6. `/cmp log` has a "no answer" line for each try.
 
 ## Queue updates in place, finished crafts, buying, craft timer (0.66.0)
 
@@ -927,8 +981,15 @@ Found in game, to look at later (a tester decides when).
 - BUILT in 0.66.0, tested in game 18 Dec (17 Dec, bug): the craft timer vanished mid-batch on "a to sell, b for Y"
   rows. The timer is now the core's shared countdown; a refused click no longer replaces the batch, a
   stopped cast is re-checked for about a second, and the stop reason is always in `/cmp log`. Test: step 8.
-- STILL OPEN (bug): Queue sometimes queues more crafts than the auction house has reagents for (Cured
-  Light Hide); needs a "Supply check" log.
+- BUILT in 0.67.0, needs testing (bug): Queue sometimes queued more crafts than the auction house had
+  reagents for (Cured Light Hide). Found: an "All" answer held forever, so later Queues never asked.
+  Now it holds only for that count; reagents without scan data are named in chat; `/cmp log` has a
+  "Supply check" line per recipe. Test: see "Supply check (0.67.0)".
+- BUILT in 0.67.0, needs testing (bug, 18 Dec): a "20 to sell, 20 for other crafts" row vanished after
+  20 crafts. Test: see "Split craft rows (0.67.0)".
+- BUILT in 0.67.0, needs testing (wish): craft from the mailbox. Test: see "Craft from the mailbox (0.67.0)".
+- BUILT in 0.67.0, needs testing (bug): a full scan with no answer blocked Full Scan for 15 minutes.
+  Test: see "Full scan timeouts (0.67.0)".
 - BUILT in 0.65.0, needs testing (16 Dec, bug): minimap "Received today" was a little short of the gold
   gained from the mailbox (the deposit back in sale mails and other gold mails were not counted). Now
   deposits are recorded when posting and when they come back, other gold mails count as "Mail gold",

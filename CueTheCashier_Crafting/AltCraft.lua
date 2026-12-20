@@ -553,7 +553,6 @@ end
 -- LibBagStacks-1.0's job (shared with the bank and Bank Moves).
 local S = LibStub("LibBagStacks-1.0")
 
-local function FreeSlots() return S.FreeSlots("allbags") end
 
 -- What the open mail has attached: { [itemID] = n }.
 local function Attached() return (S.MailAttached()) end
@@ -742,18 +741,10 @@ A.InboxHas = function(itemID) return S.Inbox(itemID) end
 -- attachments it takes; when more than 0, done() is called once they are
 -- in the bags.
 function A.TakeForMail(items, done)
-  local takes = S.InboxPlan(items, function(id) return CM.ItemCount and CM.ItemCount(id, false) or 0 end)
-  if #takes == 0 then return 0 end
-  if #FreeSlots() < 1 then
-    CM.Print("|cffff4040Bags are full:|r can't take the reagents out of the mailbox. Free a bag slot and click again.")
-    if UIErrorsFrame and UIErrorsFrame.AddMessage then
-      UIErrorsFrame:AddMessage("CueTheCashier: bags are full, can't take mail.", 1, 0.25, 0.25)
-    end
-    return 0
-  end
-  CM.Print(("Taking %d mail attachments out of the mailbox first..."):format(#takes))
-  S.TakeFromInbox(takes, function() ns.Safe("Mail fill", done) end)
-  return #takes
+  -- 0.67.0: the core's shared mailbox take (CM.MailTake).
+  local n = CM.MailTake.Take(items, { say = "Taking %d mail attachments out of the mailbox first...",
+    done = function() ns.Safe("Mail fill", done) end })
+  return n
 end
 
 -- The click on a "Mail: <you> to <them>" row.

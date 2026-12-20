@@ -124,20 +124,16 @@ end
 
 -- Mailbox open: takes the first attachment of this item.
 function I.TakeFromMail(itemID, want)
-  if not (InboxFrame and InboxFrame:IsVisible() or (MailFrame and MailFrame:IsShown())) then
+  if not CM.MailTake.IsOpen() then
     CM.Print("Open your mailbox to take it.")
     return
   end
   -- 0.62.0: takes as many attachments as the Task List needs (want), one
-  -- at a time (LibBagStacks-1.0); mails with cash on delivery are skipped.
-  local takes = CM.Stacks.InboxPlan({ { id = itemID, count = want or 1 } }, function() return 0 end)
-  if #takes > 0 then
-    CM.Stacks.TakeFromInbox(takes, function(_, why)
-      if why == "full" then CM.Print("|cffff4040Bags are full:|r free a bag slot and click again.") end
-    end)
-    return true
-  end
-  CM.Print("No mail with " .. ns.Costs.ItemName(itemID) .. " found.")
+  -- at a time; mails with cash on delivery are skipped. 0.67.0: through
+  -- the core's shared mailbox take.
+  local n, why = CM.MailTake.Take({ { id = itemID, count = want or 1 } }, { have = function() return 0 end })
+  if n > 0 then return true end
+  if why == "none" then CM.Print("No mail with " .. ns.Costs.ItemName(itemID) .. " found.") end
 end
 
 -- Bank open: moves what the Task List needs to your bags. 0.62.0 (a tester

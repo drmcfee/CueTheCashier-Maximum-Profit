@@ -328,15 +328,9 @@ function P.TakeExpired()
     CM.Print("No expired auctions in this mailbox.")
     return
   end
-  if CM.Stacks.FreeCount("allbags") < 1 then
-    CM.Print("|cffff4040Bags are full:|r free a bag slot to take the expired items.")
-    return
-  end
-  CM.Print(("Taking %d expired items out of the mailbox..."):format(#takes))
-  CM.Stacks.TakeFromInbox(takes, function(taken, why)
-    P.ReadExpiredMail()
-    if why == "full" then CM.Print(("|cffff4040Bags are full:|r took %d, the rest stay in the mail."):format(taken)) end
-  end)
+  -- 0.67.0: the shared mailbox take (MailTake.lua).
+  CM.MailTake.Take(nil, { takes = takes, say = "Taking %d expired items out of the mailbox...",
+    done = function() P.ReadExpiredMail() end })
 end
 
 -- The posts themselves (Blizzard's window and ours both end in these calls).

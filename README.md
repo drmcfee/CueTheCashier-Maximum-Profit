@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Public beta</b> · version 0.66.0 · GPL-3.0 · <code>/cmp</code>
+  <b>Public beta</b> · version 0.67.0 · GPL-3.0 · <code>/cmp</code>
 </p>
 
 ---
@@ -86,7 +86,8 @@ You can turn a module off in the AddOns list if you don't want that feature. Onl
 
 1. **Scan the auction house.** Open the auction house, click **Craft Trade** next to the close button,
    then **Full Scan** (bottom right). The game allows one full scan every 15 minutes. Prices now show
-   on item tooltips.
+   on item tooltips. If the server never answers, a big red message says prices are not up to date,
+   and Full Scan can be pressed again at once.
 2. **Open each profession once.** That's how CMP learns your recipes. From then on, every recipe in the
    profession window shows its profit (green) or loss (red).
 3. **Queue some crafts.** In a profession window, click **Craft List** and pick **All profitable
@@ -149,7 +150,9 @@ them yourself with a recipe any of your characters knows.
   back to other characters is at the very bottom.
   Click a craft to open its profession, then click it again to craft (the game needs
   that second click). It only crafts when every reagent is in your bags, otherwise it tells you what is
-  missing. Shift-click: one more, right-click: one less. Reagents worth crafting yourself are added and
+  missing. With the mailbox open, a craft whose reagents wait in the mail says "from mail": the first
+  click takes only what it needs out of the inbox, the next one crafts. Rows stay on one line; the
+  tooltip shows the whole text. Shift-click: one more, right-click: one less. Reagents worth crafting yourself are added and
   made first; a craft you sell that another craft also needs gets one row for both ("1 to sell, 3 for
   Rough Dynamite"). With the auction house open, Ctrl+click an Auction House row to buy it even above
   your max price (the buy box says by how much). Escape leaves the Task List open while any other window
@@ -342,6 +345,7 @@ to hear whether it works for you, even if the answer is just "fine". Step-by-ste
 
 | Feature | Since | What to check |
 |---|---|---|
+| [Craft from the mailbox, supply check, scan timeouts, long rows](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#craft-from-the-mailbox-0670) | 0.67.0 | "from mail" craft rows taking reagents out of the inbox, Queue asking again when the auction house lacks reagents, split craft rows ("20 to sell, 20 for other crafts") staying until all are made, Full Scan usable again after no answer, Task List rows on one line. |
 | [Queue updates in place, finished crafts, buying, craft timer](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#queue-updates-in-place-finished-crafts-buying-craft-timer-0660) | 0.66.0 | Queue on a crafter keeping the list made on another character, "Start over", "Send finished crafts to", faster Buy Reagents with progress on the button, the craft timer staying through a batch. |
 | [Task List order, Ledger gold](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#task-list-order-and-ledger-gold-0650) | 0.65.0 | The open profession's crafts at the top of the Task List and finished crafts to mail at the bottom; deposits in the Ledger, and "Received today" matching the gold from the mailbox. |
 | [Merchant pacing, disenchant values](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#merchant-pacing-and-disenchant-values-0640) | 0.64.0 | Buy Reagents in one click with a measured pause, disenchant values priced at the lower of latest and average and without results rarer than 5%. |

@@ -1835,6 +1835,98 @@ lua.execute("""
 """)
 print("0.61 mail from mailbox:", lua.eval("_GMB"))
 check(lua, "0.61 mail from mailbox")
+# ---------- 0.67.0: craft from the mailbox, supply "All" holds a count ----------
+lua.execute("""
+  local ns = _MOCK.addons.CueTheCashier_Crafting.ns
+  local CM = CueTheCashier
+  local out = {}
+  local me = ns.Char()
+  local rid = 103 -- Cured Light Hide: 1 x 783 + 1 x 4289
+  me.known[rid] = true
+  local savedQueue = me.queue
+  me.queue = { [rid] = 3 }
+  local slots = { { itemID = 4289, stackCount = 5 }, false, false }
+  local inbox = { { { id = 783, n = 2 } }, { { id = 783, n = 4 } }, { { id = 2318, n = 7 } } }
+  MailFrame = MailFrame or _MOCK.NewWidget('Frame', 'MailFrame'); MailFrame:Show()
+  local realN, realItem, realHead, realTake = GetInboxNumItems, GetInboxItem, GetInboxHeaderInfo, TakeInboxItem
+  GetInboxNumItems = function() return #inbox end
+  GetInboxHeaderInfo = function(i) return nil, nil, nil, nil, 0, 0 end
+  GetInboxItem = function(i, a) local x = inbox[i] and inbox[i][a]; if x then return 'x', x.id, 'tex', x.n end end
+  TakeInboxItem = function(i, a)
+    local x = table.remove(inbox[i], a)
+    if #inbox[i] == 0 then table.remove(inbox, i) end
+    for k = 1, #slots do if not slots[k] then slots[k] = { itemID = x.id, stackCount = x.n }; break end end
+  end
+  local realC, realCount = C_Container, CM.ItemCount
+  C_Container = { GetContainerNumSlots = function(b) return b == 0 and #slots or 0 end,
+    GetContainerItemInfo = function(b, k) return b == 0 and slots[k] or nil end }
+  CM.ItemCount = function(id) local n = 0 for _, x in ipairs(slots) do if x and x.itemID == id then n = n + x.stackCount end end return n end
+  local crafted = {}
+  local realCraft, realOpen = C_TradeSkillUI.CraftRecipe, ns.Professions.OpenProfession
+  C_TradeSkillUI.CraftRecipe = function(id, n) crafted[#crafted+1] = id .. 'x' .. n end
+  ns.Professions.OpenProfession = function() return ns.db.recipes[rid].skill end
+  local items, can, from = ns.CraftList.MailCheck(rid, 3)
+  out[#out+1] = ('check: %d items, can %d, from mail %s x%d'):format(#items, can, from[1].id, from[1].n)
+  ns.TaskList.Show(); ns.TaskList.Refresh()
+  local right
+  for _, row in ipairs(CueTheCashierTaskListFrame.rows) do
+    local l = row:IsShown() and row.line
+    if l and l.left and tostring(l.left):find('Cured Light Hide') and l.right then right = l.right end
+  end
+  out[#out+1] = 'row says ' .. tostring(right)
+  local c
+  for _, x in ipairs(ns.CraftList.Summary().crafts) do if x.id == rid then c = x end end
+  ns.CraftList.CraftFromTask(c)
+  _MOCK.RunTimers(20)
+  out[#out+1] = ('took: inbox left %d mails, bags 783=%d, crafted %s'):format(#inbox, CM.ItemCount(783), table.concat(crafted, ','))
+  -- the next click crafts
+  ns.CraftList.CraftFromTask(c)
+  out[#out+1] = 'second click crafted ' .. table.concat(crafted, ',')
+  -- mailbox closed: no mail check
+  MailFrame:Hide()
+  out[#out+1] = 'closed: ' .. tostring(ns.CraftList.MailCheck(rid, 3))
+  MailFrame:Show()
+  -- full bags: crafts with what is there
+  slots = { { itemID = 4289, stackCount = 5 }, { itemID = 783, stackCount = 1 } }
+  inbox = { { { id = 783, n = 4 } } }
+  crafted = {}
+  ns.CraftList.CraftFromTask(c)
+  _MOCK.RunTimers(5)
+  out[#out+1] = ('full bags: inbox kept %d, crafted %s'):format(#inbox, table.concat(crafted, ','))
+  -- shared helper used by Inventory: takes want attachments
+  slots = { false, false }
+  inbox = { { { id = 2318, n = 7 } } }
+  ns.Inventory.TakeFromMail(2318, 3)
+  _MOCK.RunTimers(5)
+  out[#out+1] = 'inventory take: bags 2318=' .. CM.ItemCount(2318)
+  MailFrame:Hide()
+  C_Container, CM.ItemCount = realC, realCount
+  GetInboxNumItems, GetInboxItem, GetInboxHeaderInfo, TakeInboxItem = realN, realItem, realHead, realTake
+  C_TradeSkillUI.CraftRecipe, ns.Professions.OpenProfession = realCraft, realOpen
+  me.queue = savedQueue
+  CueTheCashierTaskListFrame:Hide()
+  _G67 = table.concat(out, ' | ')
+""")
+print("0.67 mailbox craft (want: can 3 from mail 783 x3; row 'from mail'; took 2 mails (2+4), nothing crafted; second click 103x3; closed nil; full bags crafted 103x1; inventory 7):", lua.eval("_G67"))
+check(lua, "0.67 mailbox craft")
+lua.execute("""
+  local ns = _MOCK.addons.CueTheCashier_Crafting.ns
+  local _, myKey = ns.Char()
+  ns.db.tasks = nil
+  local t = ns.AltCraft.Add({ recipe = 103, count = 2, crafter = myKey })
+  local realRefresh = ns.CraftList.Refresh
+  ns.CraftList.Refresh = function() end
+  ns.CraftList.forUse = { [103] = 2 }
+  ns.CraftList.SpellDone(103); ns.CraftList.SpellDone(103)
+  local a = t.made or 0
+  ns.CraftList.SpellDone(103)
+  _G67B = ('task made after 2 for-use crafts %d, after 3rd %d'):format(a, t.made or 0)
+  ns.CraftList.Refresh = realRefresh
+  ns.CraftList.forUse = {}
+  ns.db.tasks = nil
+""")
+print("0.67 for-use before task (want 0, 1):", lua.eval("_G67B"))
+check(lua, "0.67 for-use before task")
 lua.execute("""
   local ns = _MOCK.addons.CueTheCashier_Crafting.ns
   local I = ns.Inventory

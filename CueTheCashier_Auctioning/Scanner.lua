@@ -2,6 +2,10 @@
 -- Uses C_AuctionHouse.ReplicateItems, which asks the server for a snapshot of
 -- every auction at once. Blizzard allows this about once per 15 minutes per
 -- account, so we track the cooldown ourselves.
+-- 0.67.0: a scan the server never answered does not use up our timer (the
+-- Scan button works again at once), results that come after our 60 second
+-- note are still read, and an unfinished scan shows a raid-warning style
+-- message so nobody trusts old prices by mistake.
 -- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, ns = ...
 local CM = CueTheCashier
@@ -17,8 +21,11 @@ ns.Scanner = Scanner
 -- How many auctions to read per frame. Keeps the game from freezing on big
 -- auction houses. Lower it if scanning stutters.
 local ROWS_PER_FRAME = 1000
--- Give up if the server never answers.
+-- After this long without data we say so and free the Scan button.
 local WAIT_TIMEOUT = 60
+-- ...but keep listening this long after the request (or until the auction
+-- house closes), in case the server is only slow.
+local LATE_LISTEN = 5 * 60
 
 function Scanner:OnChange(fn)
   self.callbacks[#self.callbacks + 1] = fn
@@ -35,6 +42,42 @@ end
 
 function Scanner:CooldownText()
   return CM.FullScanCooldownText()
+end
+
+-- Big text in the middle of the screen with the raid warning sound, plus a
+-- chat line so it can be read again later.
+local function Warn(text)
+  CM.Print("|cffff4040" .. text .. "|r")
+  if RaidNotice_AddMessage and RaidWarningFrame then
+    RaidNotice_AddMessage(RaidWarningFrame, text, { r = 1, g = 0.25, b = 0.25 })
+  elseif UIErrorsFrame then
+    UIErrorsFrame:AddMessage(text, 1, 0.25, 0.25)
+  end
+  local sound = (SOUNDKIT and SOUNDKIT.RAID_WARNING) or 8959
+  pcall(PlaySound, sound, "Master")
+end
+Scanner.Warn = Warn
+
+local function StopListening(self)
+  self.listening = nil
+  ns.module:UnregisterEvent("REPLICATE_ITEM_LIST_UPDATE")
+end
+
+-- The server sent nothing: give our timer back and say the data is old.
+function Scanner:NoAnswer(why)
+  CueTheCashierDB.lastFullScan = self.prevMark or 0
+  self.timeouts = (self.timeouts or 0) + 1
+  self.firstTimeoutAt = self.firstTimeoutAt or self.markedAt
+  CM.Debug(("Full scan: no answer (%s), try %d in a row. Our timer was given back."):format(why, self.timeouts))
+  Warn("Full scan did not finish: prices are NOT up to date.")
+  if self.timeouts >= 2 then
+    local left = (self.firstTimeoutAt or 0) + CM.FULL_SCAN_COOLDOWN - time()
+    local hint = left > 0 and ("%d:%02d"):format(math.floor(left / 60), left % 60) or "now"
+    CM.Print(("No answer %d times in a row. The server may still be holding back full scans; "
+      .. "15 minutes after your first try would be in %s. You can still try again."):format(self.timeouts, hint))
+  else
+    CM.Print("You can press Full Scan again now.")
+  end
 end
 
 function Scanner:CanScan(force)
@@ -63,7 +106,10 @@ function Scanner:Start()
   self.state = "waiting"
   self.progress = 0
   self.startedAt = GetTime()
+  self.prevMark = CueTheCashierDB.lastFullScan or 0
   CM.MarkFullScan()
+  self.markedAt = CueTheCashierDB.lastFullScan
+  self.listening = self.startedAt
   ns.module:RegisterEvent("REPLICATE_ITEM_LIST_UPDATE", Scanner.OnReplicateUpdate)
   CM.Debug("Calling C_AuctionHouse.ReplicateItems()")
   C_AuctionHouse.ReplicateItems()
@@ -79,15 +125,24 @@ function Scanner:Start()
     if (tonumber(n) or 0) > 0 then
       self:Process()
     else
-      CM.Print("The server did not send scan results. Try again after the cooldown.")
-      self:Stop()
+      -- Free the button but keep the event: late data is still read.
+      self.state = "idle"
+      self.progress = 0
+      self:NoAnswer("no data after " .. WAIT_TIMEOUT .. " s")
+      Notify(self)
+    end
+  end)
+  C_Timer.After(LATE_LISTEN, function()
+    if self.listening == startedAt and self.state == "idle" then
+      CM.Debug("Full scan: stopped listening for late results.")
+      StopListening(self)
     end
   end)
   return true
 end
 
 function Scanner:Stop()
-  ns.module:UnregisterEvent("REPLICATE_ITEM_LIST_UPDATE")
+  StopListening(self)
   self.state = "idle"
   self.progress = 0
   self.results = nil
@@ -101,11 +156,12 @@ function Scanner:Process()
   if not ok then
     CM.Print("Full scan crashed while reading results: " .. tostring(err))
     self:Stop()
+    Warn("Full scan did not finish: prices are NOT up to date.")
   end
 end
 
 function ProcessUnsafe(self)
-  ns.module:UnregisterEvent("REPLICATE_ITEM_LIST_UPDATE")
+  StopListening(self)
   self.state = "processing"
   local total = C_AuctionHouse.GetNumReplicateItems() or 0
   CM.Debug("Reading replicate list, GetNumReplicateItems() = " .. tostring(total))
@@ -174,6 +230,7 @@ function ProcessUnsafe(self)
     if not ok then
       CM.Print("Full scan crashed while reading row " .. index .. ": " .. tostring(err))
       self:Stop()
+      Warn("Full scan did not finish: prices are NOT up to date.")
     end
   end
   Step()
@@ -183,6 +240,8 @@ function Scanner:Finish(results, total)
   for _, r in pairs(results) do r.owners = nil end -- not saved
   local count = API.RecordScan(results, "full", total)
   CM.Print(("Scan done: %d auctions, %d different items."):format(total, count))
+  self.timeouts = 0
+  self.firstTimeoutAt = nil
   if self.stats then
     CM.Debug(("Rows without full item info: %d. IDs taken from link: %d. Rows with no ID at all (skipped): %d. Bid-only rows (skipped): %d.")
       :format(self.stats.notAllInfo, self.stats.idFromLink, self.stats.noID, self.stats.bidOnly))
@@ -197,8 +256,16 @@ end
 function Scanner.OnReplicateUpdate()
   local n = C_AuctionHouse.GetNumReplicateItems() or 0
   CM.Debug("REPLICATE_ITEM_LIST_UPDATE, GetNumReplicateItems() = " .. n)
-  if Scanner.state ~= "waiting" then return end
+  local late = Scanner.state == "idle" and Scanner.listening ~= nil
+  if Scanner.state ~= "waiting" and not late then return end
   if n > 0 then
+    if late then
+      -- The server answered after all, so it did use up the 15 minutes.
+      CueTheCashierDB.lastFullScan = Scanner.markedAt or time()
+      Scanner.timeouts = 0
+      Scanner.firstTimeoutAt = nil
+      CM.Print("Full scan results came in late, reading them now.")
+    end
     Scanner:Process()
   else
     -- GUESS: an empty first answer can come before the real data.
@@ -207,8 +274,15 @@ function Scanner.OnReplicateUpdate()
 end
 
 function Scanner.OnAuctionHouseClosed()
-  if Scanner.state ~= "idle" then
-    CM.Print("Auction house closed, scan stopped.")
+  local state = Scanner.state
+  if state ~= "idle" then
     Scanner:Stop()
+    if state == "waiting" then
+      Scanner:NoAnswer("auction house closed")
+    else
+      Warn("Full scan did not finish (auction house closed): prices are NOT up to date.")
+    end
+  elseif Scanner.listening then
+    StopListening(Scanner)
   end
 end

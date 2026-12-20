@@ -315,7 +315,21 @@ local function CraftRow(c, parent, depth, profs)
   local missing, can = ns.CraftList.BagCheck(c.id, 1)
   local prof = profs[c.skill]
   local right, tip
-  if not missing then
+  -- 0.67.0: mailbox open and the inbox has what the bags lack.
+  local mailItems, mailCan, fromMail = ns.CraftList.MailCheck(c.id, c.count)
+  if mailItems and mailCan > 0 then
+    right = GREEN .. "from mail|r"
+    local parts = {}
+    for _, x in ipairs(fromMail) do parts[#parts + 1] = ("%d x %s"):format(x.n, ns.Costs.ItemName(x.id)) end
+    local pname = prof and prof.name or "the profession"
+    if c.skill and c.skill == ns.Professions.OpenProfession() then
+      tip = { ("Click: takes %s out of the mailbox. Click again to craft %d."):format(table.concat(parts, ", "), mailCan) }
+    else
+      tip = { ("Click: opens %s and takes %s out of the mailbox. Click again to craft %d."):format(pname, table.concat(parts, ", "), mailCan) }
+    end
+    tip[#tip + 1] = "Mail attachments come out whole (a stack of 20 for 1 needed)."
+    if mailCan < c.count then tip[#tip + 1] = ("Bags and mail have reagents for %d of %d."):format(mailCan, c.count) end
+  elseif not missing then
     right = GRAY .. "open it once|r"
     tip = { "CueTheCashier hasn't read this recipe's reagents yet. Open its profession window once." }
   elseif #missing > 0 then
@@ -357,8 +371,11 @@ local function CraftRow(c, parent, depth, profs)
     local forWhat = #users > 0 and table.concat(users, ", ") or "other crafts"
     if c.profit then table.insert(tip, 1, { "Profit (the ones to sell)", ns.ProfitText(c.profit) }) end
     table.insert(tip, 1, ("%d to sell, %d for %s (made first)."):format(c.count - c.forUse, c.forUse, forWhat))
+    -- Short on the row (0.67.0 fix: a long list ran over other rows); the
+    -- tooltip names them all.
+    local short = #users > 2 and ("%d other crafts"):format(#users) or forWhat
     left = ("%s%d x %s %s(%d to sell, %d for %s)|r"):format(("  "):rep(depth), c.count, c.name, GRAY,
-      c.count - c.forUse, c.forUse, forWhat)
+      c.count - c.forUse, c.forUse, short)
   else
     if c.profit then table.insert(tip, 1, { "Profit", ns.ProfitText(c.profit) }) end
     left = ("%s%d x %s"):format(("  "):rep(depth), c.count, c.name)
@@ -798,6 +815,9 @@ function SL.Register()
   -- "Scan now" works only with the auction house open (0.48.0).
   CM.RegisterEvent("TaskListAH", "AUCTION_HOUSE_CLOSED", function() ns.Debounce("Task list AH", 0.3, SL.Refresh) end)
   CM.RegisterEvent("TaskListAH", "AUCTION_HOUSE_SHOW", function() ns.Debounce("Task list AH", 0.3, SL.Refresh) end)
+  -- 0.67.0: craft rows say "from mail" while the mailbox is open.
+  CM.RegisterEvent("TaskListMail", "MAIL_SHOW", function() ns.Debounce("Task list mail", 0.3, SL.Refresh) end)
+  CM.RegisterEvent("TaskListMail", "MAIL_CLOSED", function() ns.Debounce("Task list mail", 0.3, SL.Refresh) end)
   for event in pairs(PLACES) do
     CM.RegisterEvent(SL, event, function() ns.Debounce("Task list " .. event, 0.5, function() Opened(event) end) end)
   end

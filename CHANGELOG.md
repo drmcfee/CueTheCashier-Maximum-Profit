@@ -3,6 +3,39 @@
 All notable changes to CueTheCashier: Maximum Profit. Newest first.
 Versions below 1.0 are beta: saved data is kept between versions, but settings and commands can still change.
 
+## 0.67.0
+
+- **Craft from the mailbox.** With the mailbox open, a craft on the Task List whose reagents wait in the
+  mail says "from mail". A click takes only what that craft still needs out of the inbox (mails with
+  cash on delivery are skipped), so your bags hold less; the next click crafts (the game only starts a
+  craft from a click). If the profession window is closed, the first click also opens it. Full bags or
+  nothing useful in the mail: it crafts with what you have. Mail attachments only come out whole, so a
+  stack of 20 comes out even if 1 is needed.
+- One shared way to take items out of the mailbox, now used by the Task List's mail rows, "take from
+  mail" rows, expired auctions and crafting at the mailbox, so they all behave the same way.
+- **Supply check fix** (Queue could queue more crafts than the auction house had reagents for): an
+  "All" answer to "not enough on the auction house" used to hold forever, so later Queue presses with
+  more crafts never asked again. It now holds only for the number you said yes to, and is forgotten
+  once the recipe leaves the list (old answers ask once more). Reagents with no scan data are named in
+  chat, because they can't be checked. `/cmp log` has a "Supply check" line for every queued recipe:
+  how many are queued, how many the auction house has reagents for, and whether it asked.
+- **Split craft rows fix** ("40 x Rough Blasting Powder (20 to sell, 20 for other crafts)"): when the
+  crafts to sell were a shared task, the first crafts counted for the task, so the row vanished after 20
+  with 20 still to make. The ones for other crafts now always come first, as the row says.
+- **Full scan timeouts.** A full scan the server never answers no longer blocks the next one for 15
+  minutes: our timer is given back and Full Scan works again at once. Results that come after the 60
+  second "no answer" note are still read while the auction house stays open (up to 5 minutes); the 15
+  minutes then count from that press. A scan that did not finish (no answer, auction house closed, or a
+  read error) shows a big red raid-warning style message with the raid warning sound, "Full scan did
+  not finish: prices are NOT up to date", plus the same line in chat. After two unanswered scans in a
+  row, chat says the server may still be holding back scans and when 15 minutes after the first try
+  would be, but the button still works.
+- **Long Task List rows fix**: a row with a long text (like "91 x Bolt of Linen Cloth (20 to sell, 71
+  for Linen Bag, Linen Reagent Bag, ...)") wrapped onto several lines and ran over the rows around it.
+  Every row in the Task List, Farm List and the other small list windows now stays on one line and ends
+  in "..." when it doesn't fit; the tooltip shows the whole text. A craft used by more than two other
+  crafts says "for N other crafts" on the row, and the tooltip names them.
+
 ## 0.66.0
 
 - **Queue updates the Task List** instead of building it again. Rows keep their place, their stage and
