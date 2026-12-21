@@ -47,6 +47,7 @@ L.Crates = Crates
 
 function L.AddCrate(crateID, name, item, count)
   Crates()[crateID] = { name = name, item = item, count = count }
+  ns.ListChanged()
   CM.Print(("Task List: crate %s, filled with %d x %s."):format(tostring(name), count, ns.Costs.ItemName(item)))
   L.Refresh()
 end
@@ -54,6 +55,7 @@ end
 function L.RemoveCrate(crateID)
   local c = Crates()[crateID]
   Crates()[crateID] = nil
+  ns.ListChanged()
   if c then CM.Print(("Task List: crate %s taken off."):format(tostring(c.name))) end
   L.Refresh()
 end
@@ -181,6 +183,7 @@ end
 -- old full rebuild): this character's crafts and the shared tasks it
 -- planned that nothing happened to yet go first.
 function L.Build(skillLine, onlyItems, fresh)
+  ns.ListChanged()
   local q = Queue()
   local _, myKey = ns.Char()
   local function InScope(skill, item)
@@ -730,6 +733,9 @@ function L.PendingCraft() end
 
 -- A craft finished: one off the list. Retail recipe IDs are spell IDs.
 function L.SpellDone(spellID)
+  -- 0.68.0: every finished craft counts down its Task List row.
+  local made = ns.MadeCount()
+  made[spellID] = (made[spellID] or 0) + 1
   -- 0.58.0: a craft to sell that other crafts on the list need too: the
   -- ones for those crafts come first (the made item counts in your bags),
   -- so the count to sell only goes down once they are done. 0.67.0 (a
@@ -1167,6 +1173,7 @@ end
 -- Changing how many of a recipe are queued.
 -- ------------------------------------------------------------------
 local function Change(recipeID, delta)
+  ns.ListChanged()
   local q = Queue()
   q[recipeID] = math.max(0, (q[recipeID] or 0) + delta)
   if q[recipeID] == 0 then q[recipeID] = nil end
@@ -1215,6 +1222,7 @@ end
 
 -- Task List buttons.
 function L.Clear()
+  ns.ListChanged()
   wipe(Queue())
   -- 0.57.0 (a tester couldn't clear the list): the list is shared, so Clear
   -- empties it on every character of this server: all shared tasks (also

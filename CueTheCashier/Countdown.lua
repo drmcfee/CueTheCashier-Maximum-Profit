@@ -166,3 +166,46 @@ function C.Spinner(parent, size)
   f:Hide()
   return f
 end
+
+-- ------------------------------------------------------------------
+-- Row counts (0.68.0, a tester's rule for every Task List row): a row is
+-- given a number once, goes down by one for each one done, and closes at
+-- 0. It never goes up again because bags changed or the list was worked
+-- out again; only a change to the list itself (Queue, one more or less,
+-- a new task) gives it a new number.
+--
+--   left = CM.Countdown.RowLeft(store, key, given, progress, gen)
+--     store     a saved table for the rows (one per character)
+--     key       which row
+--     given     the count the list works out now; used only the first
+--               time the row is seen, or when gen changed
+--     progress  a number that grows by one for each one done (crafts
+--               made, items mailed, items that came in); only growth counts
+--     gen       the list's change counter
+--   CM.Countdown.RowsDrawn(store)  after a full draw: rows that were not
+--     drawn are forgotten (they get a fresh number if they come back).
+-- ------------------------------------------------------------------
+function C.RowLeft(store, key, given, progress, gen)
+  given = math.max(0, math.floor(tonumber(given) or 0))
+  progress = tonumber(progress) or 0
+  store.rows = type(store.rows) == "table" and store.rows or {}
+  store.seen = type(store.seen) == "table" and store.seen or {}
+  local e = store.rows[key]
+  if type(e) ~= "table" or e.gen ~= gen then
+    e = { n = given, done = 0, last = progress, gen = gen }
+    store.rows[key] = e
+  end
+  if progress > (e.last or 0) then e.done = (e.done or 0) + (progress - (e.last or 0)) end
+  e.last = progress
+  store.seen[key] = true
+  return math.max(0, (e.n or 0) - (e.done or 0))
+end
+
+function C.RowsDrawn(store)
+  if type(store.rows) ~= "table" then return end
+  local seen = type(store.seen) == "table" and store.seen or {}
+  for k in pairs(store.rows) do
+    if not seen[k] then store.rows[k] = nil end
+  end
+  store.seen = {}
+end

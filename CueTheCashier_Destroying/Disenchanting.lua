@@ -69,6 +69,8 @@ function Recorder.Record(before, got)
   list[#list + 1] = { time(), source.id, source.quality, source.level, source.classID, got }
   while #list > MAX_RECORDS do table.remove(list, 1) end
   CM.Debug(("Disenchant recorded: item %d (quality %d, level %d)."):format(source.id, source.quality, source.level))
+  -- 0.68.0: counts down the Task List's "Disenchant" rows.
+  CM.SendMessage("CM_DISENCHANTED", source.id)
 end
 
 -- /cmp dis: what your disenchants gave, next to what the table expects.

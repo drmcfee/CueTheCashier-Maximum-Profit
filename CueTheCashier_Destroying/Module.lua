@@ -38,6 +38,7 @@ function Module:OnEnable()
     -- unit, target, castGUID, spellID
     if unit == "player" then Recorder.SpellStarted(spellID) end
   end)
+  self:RegisterMessage("CM_DESTROY_SHOW", function(_, _, itemID) ns.DestroyList.ShowFor(itemID) end) -- 0.68.0
   self:RegisterEvent("LOOT_OPENED", Recorder.LootShown)
   self:RegisterEvent("LOOT_READY", Recorder.LootShown)
   self:RegisterCommand("dis", function(_, rest)

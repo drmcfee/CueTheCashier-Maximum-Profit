@@ -59,6 +59,23 @@ function V.AddBuy(itemID, n)
   CM.SendMessage("CM_VENDOR_LIST_CHANGED")
 end
 
+-- 0.68.0: crafted items that are worth more at a vendor than on the auction
+-- house ("Vendor flip", decided by the Crafting module in the Post Scan) go
+-- on the same list, so the button's plain click sells them. n = how many
+-- you have of them now; the list never holds more than that.
+function V.AddFlip(itemID, n)
+  itemID, n = tonumber(itemID), tonumber(n) or 0
+  if not itemID or n <= 0 then return end
+  local e = Char().items[itemID] or { n = 0, pending = 0 }
+  if n > e.n then
+    e.n = n
+    CM.Debug(("To vendor: %s is a vendor flip (%d)."):format(ItemName(itemID), n))
+  end
+  e.flip = true
+  Char().items[itemID] = e
+  CM.SendMessage("CM_VENDOR_LIST_CHANGED")
+end
+
 -- How many of an item you have: bags, bank, mailbox, and bought but not
 -- seen in the mailbox yet.
 function V.Have(itemID)
@@ -150,13 +167,36 @@ function V.RepostCheck(id)
 end
 API.GetRepostAdvice = V.RepostCheck -- (itemID) -> vendorIt, why, units (API minor 14; units since 15)
 
+-- 0.68.0: "Vendor it" units that an enchanter disenchants for more. The
+-- Crafting module (EnchanterAlt.lua) sets V.DisenchantInstead(itemID, units)
+-- -> nil or { name, me, value, vendor, text } and puts the units on the Task
+-- List; V.DisenchantWaiting(itemID) -> units this character still has to
+-- disenchant. Without the module both stay nil and "Vendor it" works as before.
+function V.DisenchantAdvice(id, units)
+  if not V.DisenchantInstead then return nil end
+  local ok, res = pcall(V.DisenchantInstead, id, units)
+  if not ok then CM.Log("Disenchant instead ERROR: " .. tostring(res)) return nil end
+  return res
+end
+
+function V.Waiting(id)
+  if not V.DisenchantWaiting then return 0 end
+  local ok, n = pcall(V.DisenchantWaiting, id)
+  return ok and tonumber(n) or 0
+end
+
 -- Vendoring operation: how many of an item in your bags to sell.
 local function ByOperation(id, inBags)
   if not CM.Operations then return 0 end
   local name, s = CM.Operations.ForItem(id, "vendor")
   if not (name and s.sell) then return 0 end
   local vendorIt, _, tired = V.RepostCheck(id)
-  if vendorIt then return math.max(0, math.min(tired, inBags - (tonumber(s.keep) or 0))), "Vendor it" end
+  if vendorIt then
+    local n = math.max(0, math.min(tired, inBags - (tonumber(s.keep) or 0)))
+    -- 0.68.0: an enchanter pays more: left alone (they are on the Task List).
+    if n > 0 and V.DisenchantAdvice(id, n) then return 0 end
+    return n, "Vendor it"
+  end
   local below = CM.Operations.Price("vendor", name, "sellBelow", id)
   local value = API.GetPrice(id, "auction.market") or API.GetPrice(id, "auction.min")
   -- Never seen on the auction house: no value to compare, keep it.
@@ -187,7 +227,7 @@ function V.Plan(withOps)
       local n = math.max(fromList, fromOp)
       if n > 0 then
         plan[#plan + 1] = { itemID = id, count = n, money = n * price,
-          why = fromList >= fromOp and "bought to vendor" or opWhy or "Vendoring operation" }
+          why = fromList >= fromOp and (e and e.flip and "vendor flip" or "bought to vendor") or opWhy or "Vendoring operation" }
         total = total + n * price
       end
     end
@@ -331,7 +371,7 @@ local function UpdateButton()
       local p, t = V.Plan(false)
       local all, allT = V.Plan(true)
       GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-      GameTooltip:AddLine("Click: sell what you bought to vendor", 1, 1, 1)
+      GameTooltip:AddLine("Click: sell what you bought to vendor and vendor flips", 1, 1, 1)
       for _, x in ipairs(p) do
         GameTooltip:AddDoubleLine(("%d x %s"):format(x.count, ItemName(x.itemID)), API.FormatMoney(x.money), 1, 1, 1, 1, 1, 1)
       end

@@ -68,6 +68,33 @@ function ns.Char()
   return c, key
 end
 
+-- 0.68.0: the Task List itself changed (Queue, one more or less, a task
+-- added or taken off, Clear). Every row then gets a new number (core
+-- CM.Countdown.RowLeft); between changes rows only count down.
+function ns.ListChanged()
+  ns.db.rowGen = (tonumber(ns.db.rowGen) or 0) + 1
+end
+
+-- Task List row counts of this character (CM.Countdown.RowLeft).
+function ns.RowLeft(key, given, progress)
+  local c = ns.Char()
+  c.rowCounts = type(c.rowCounts) == "table" and c.rowCounts or {}
+  return CM.Countdown.RowLeft(c.rowCounts, key, given, progress, tonumber(ns.db.rowGen) or 0)
+end
+
+function ns.RowsDrawn()
+  local c = ns.Char()
+  if type(c.rowCounts) == "table" then CM.Countdown.RowsDrawn(c.rowCounts) end
+end
+
+-- Crafts finished on this character, per recipe (0.68.0, row counts).
+function ns.MadeCount(recipeID)
+  local c = ns.Char()
+  c.made = type(c.made) == "table" and c.made or {}
+  if recipeID == nil then return c.made end
+  return c.made[recipeID] or 0
+end
+
 -- Runs fn; an error goes to the debug log instead of stopping CueTheCashier.
 function ns.Safe(label, fn, ...)
   local ok, err = pcall(fn, ...)
@@ -153,6 +180,8 @@ function Module:OnEnable()
   ns.Merchant.Register(self)
   ns.TaskList.Register()
   ns.AltCraft.Register()
+  ns.EnchanterAlt.Register() -- 0.68.0
+  ns.VendorCrafts.Register() -- 0.68.0
   -- 0.56.0: 0.55.0 alt crafts become shared tasks.
   ns.Safe("Alt crafts", ns.AltCraft.Migrate)
   -- The saved craft list's shopping list, once bags are read.
@@ -196,6 +225,11 @@ function ns.AddSettings()
       tooltip = "At a merchant that gives you a reputation discount, the Task List lists items you can buy there and post on the auction house for at least this much over what you pay, after the cut and deposit.",
       get = function() return ns.Merchant.FlipMarkup() end,
       set = function(v) S().flipMarkup = v; if ns.TaskList then ns.TaskList.Refresh() end end },
+    -- 0.68.0 (VendorCrafts.lua)
+    { type = "number", label = "Vendor flip crafts: AH must beat vendor by %", min = 0, max = 1000,
+      tooltip = "The Post Scan skips a craft (Linen Bag, say) when the auction house, after the cut and deposit, pays less than this much over what a vendor pays. It says \"Vendor flip: sell to vendor\" and puts it on the vendor list, which the Sell to Vendor button sells. 0 = only when the vendor pays more.",
+      get = function() return ns.VendorCrafts.Margin() end,
+      set = function(v) S().vendorFlipMargin = v end },
     { type = "toggle", label = "Guides: also suggest recipes I haven't learned",
       tooltip = "The profession levelling guide also uses trainer recipes, and recipes sold by vendors you have visited. Those steps say where to learn them first.",
       get = function() return S().guideUnlearned == true end,

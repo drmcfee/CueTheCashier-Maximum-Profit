@@ -97,6 +97,7 @@ end
 -- Adds an item (or raises its goal). goal nil = what you have + 20.
 -- A crafted item adds what it is made of instead (see F.RawNeeds).
 function F.Add(itemID, goal, forItem)
+  ns.ListChanged()
   if not itemID then return end
   if not forItem and F.Recipe(itemID) then
     local missing = math.max(1, math.floor(tonumber(goal) or (Have(itemID) + 20)) - Have(itemID))
@@ -125,6 +126,7 @@ function F.Add(itemID, goal, forItem)
 end
 
 function F.Remove(itemID, quiet)
+  ns.ListChanged()
   if not (itemID and List()[itemID]) then return end
   List()[itemID] = nil
   if not quiet then CM.Print(("Farm List: %s taken off."):format(Name(itemID))) end
@@ -134,6 +136,7 @@ end
 -- Empties the list. Items not done go back to the Task List (it buys
 -- whatever isn't on the Farm List).
 function F.Clear()
+  ns.ListChanged()
   local open, n = 0, 0
   for _, r in ipairs(F.Rows()) do
     n = n + 1

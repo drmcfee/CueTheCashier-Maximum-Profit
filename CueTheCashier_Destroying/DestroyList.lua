@@ -54,7 +54,10 @@ function D.Scan()
       end
     end
   end)
+  -- 0.68.0: the item a Task List "Disenchant" row asked for goes on top.
+  local first = D.first
   table.sort(list, function(a, b)
+    if first and (a.itemID == first) ~= (b.itemID == first) then return a.itemID == first end
     if (a.value or 0) ~= (b.value or 0) then return (a.value or 0) > (b.value or 0) end
     return a.name < b.name
   end)
@@ -212,6 +215,15 @@ function D.Build()
   f:SetScript("OnShow", D.Refresh)
   D.frame = f
   return f
+end
+
+-- Opens the list with this item on top (Task List "Disenchant" rows).
+function D.ShowFor(itemID)
+  if InCombatLockdown() then CM.Print("The Destroy list can't open in combat.") return end
+  D.first = itemID
+  if itemID and Ignored()[itemID] then Ignored()[itemID] = nil end
+  local f = D.frame or D.Build()
+  if f:IsShown() then D.Refresh() else f:Show() end
 end
 
 function D.Toggle()

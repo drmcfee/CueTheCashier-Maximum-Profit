@@ -3,6 +3,31 @@
 All notable changes to CueTheCashier: Maximum Profit. Newest first.
 Versions below 1.0 are beta: saved data is kept between versions, but settings and commands can still change.
 
+## 0.68.0
+
+- **Unsold greens and blues go to your enchanter.** Only when CueTheCashier would say "Vendor it" (the
+  units that expired so often that the lost deposits ate what the auction house earns over a vendor):
+  for uncommon and rare armor and weapons it looks for an enchanter (you, or the character on this server
+  with the highest Enchanting skill, if it is high enough for the item) and compares the disenchant value
+  with the vendor price. Every material must have a price, and 30c postage counts when it has to be
+  mailed. When disenchanting pays more, the Post Scan says "Disenchant on <name>: about X vs Y at a
+  vendor", the Sell to Vendor button leaves those units alone, and the Task List gets "Mail: <you> to
+  <enchanter>" (a click at the mailbox fills the mail) and, on the enchanter, a "Disenchant" row that
+  opens the Destroy list with that item on top and counts down with every disenchant. Only the units
+  that hit "Vendor it" go, never epics. New setting in Settings > Auction house: "Disenchant instead of
+  vendor: win by %", default 0 (any gain counts).
+- **Task List rows count down.** Every row (crafts, reagents to buy or farm, mailbox and bank, mail to
+  your other characters, disenchants) is given its number once, goes down by one for each one done
+  (a finished craft, an item that came in, an item mailed, a disenchant) and closes at 0. Bags changing
+  or the list being worked out again no longer make a number jump; only changing the list itself
+  (Queue, one more or less, a task added or taken off, Clear) gives the rows new numbers.
+- **Vendor flip crafts.** A craft that a vendor pays about as much for as the auction house (Linen Bag,
+  say) is no longer posted: the Post Scan marks it "Vendor flip: sell to vendor", with what the vendor
+  pays and what the auction house would bring after the cut and deposit, and puts it on the vendor
+  list, which the merchant window's Sell to Vendor button sells with a plain click. New setting in
+  Settings > Crafting: "Vendor flip crafts: AH must beat vendor by %", default 30 (0 = only when the
+  vendor pays more).
+
 ## 0.67.0
 
 - **Craft from the mailbox.** With the mailbox open, a craft on the Task List whose reagents wait in the

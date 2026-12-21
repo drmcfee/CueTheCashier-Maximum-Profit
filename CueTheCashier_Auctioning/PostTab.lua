@@ -188,24 +188,56 @@ local function BaitNote(r)
   return ("cheapest looks like bait (%d at %s, next %s)"):format(r.lowestQty or 0, Money(r.lowest), Money(r.second))
 end
 
+-- 0.68.0: a crafted item worth more at a vendor than on the auction house
+-- at this price ("Vendor flip", the Crafting module decides: VendorCrafts.lua)
+-- is not posted; it goes on the vendor list, so the merchant window's Sell
+-- to Vendor button sells it. True when the row was handled.
+local function VendorFlip(r, s, price)
+  local V = CM.VendorSell
+  if not (V and V.FlipAdvice and price and price > 0) then return false end
+  local ok, flip = pcall(V.FlipAdvice, r.itemID, math.floor(price))
+  if not ok then CM.Log("Vendor flip ERROR: " .. tostring(flip)) return false end
+  if not flip then return false end
+  local n = r.count - (r.tired or 0) - (s.keep or 0)
+  if n > 0 and V.AddFlip then V.AddFlip(r.itemID, n) end
+  r.action, r.note = "skip", "Vendor flip: sell to vendor (" .. tostring(flip.text) .. ")"
+  return true
+end
+
 -- Works out the post price and quantity of a post row.
 local function DecidePost(r)
   local s = r.settings
+  r.tired, r.tiredNote = nil, nil
+  -- 0.68.0: on the enchanter, units on the Task List to disenchant stay.
+  local waiting = CM.VendorSell and CM.VendorSell.Waiting and CM.VendorSell.Waiting(r.itemID) or 0
+  if waiting > 0 then
+    if waiting >= r.count then
+      r.action, r.note = "skip", ("%d to disenchant (Task List)"):format(waiting)
+      return
+    end
+    r.tired, r.tiredNote = waiting, ("%d to disenchant"):format(waiting)
+  end
   -- 0.46.0: expired so often that the deposits lost have eaten what
   -- the auction house earns over a vendor: sell it to a vendor instead.
   if API.GetRepostAdvice then
     -- 0.46.1: only the units that failed that often; the rest still post.
     local vendorIt, why, tired = API.GetRepostAdvice(r.itemID)
     if vendorIt then
-      tired = tonumber(tired) or r.count
-      if tired >= r.count then
-        r.action, r.note = "skip", "Vendor it: " .. tostring(why)
+      tired = math.min(tonumber(tired) or r.count, r.count - (r.tired or 0))
+      -- 0.68.0: an enchanter (you or another character) gets more for
+      -- these units than a vendor: they go on the Task List instead.
+      local de = tired > 0 and CM.VendorSell and CM.VendorSell.DisenchantAdvice
+        and CM.VendorSell.DisenchantAdvice(r.itemID, tired)
+      if tired + (r.tired or 0) >= r.count then
+        r.action, r.note = "skip", de and tostring(de.text) or ("Vendor it: " .. tostring(why))
         return
       end
-      r.tired = tired
-      r.tiredNote = ("%d to vendor"):format(tired)
-    else
-      r.tired, r.tiredNote = nil, nil
+      if tired > 0 then
+        local note = de and ("%d to disenchant on %s"):format(tired, de.me and "this character" or tostring(de.name))
+          or ("%d to vendor"):format(tired)
+        r.tiredNote = r.tiredNote and (r.tiredNote .. ", " .. note) or note
+        r.tired = (r.tired or 0) + tired
+      end
     end
   end
   local minP, normal, maxP = OpPrice(r, "minPrice"), OpPrice(r, "normalPrice"), OpPrice(r, "maxPrice")
@@ -235,11 +267,16 @@ local function DecidePost(r)
       if rule == "min" then price, why = minP, "under lowest: at lowest"
       elseif rule == "normal" then price, why = normal, "under lowest: at normal"
       elseif rule == "max" then price, why = maxP, "under lowest: at highest"
-      else r.action, r.note = "skip", "cheapest is under your lowest price"; return end
+      else
+        if VendorFlip(r, s, target) then return end
+        r.action, r.note = "skip", "cheapest is under your lowest price"
+        return
+      end
     else
       price, why = target, "undercut"
     end
   end
+  if VendorFlip(r, s, price) then return end
   local room = (s.postCap or 0) - (state.owned[r.itemID] or 0)
   local spare = r.count - (r.tired or 0) - (s.keep or 0)
   local qty = math.min(room, spare)

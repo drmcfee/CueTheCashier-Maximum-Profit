@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Public beta</b> · version 0.67.0 · GPL-3.0 · <code>/cmp</code>
+  <b>Public beta</b> · version 0.68.0 · GPL-3.0 · <code>/cmp</code>
 </p>
 
 ---
@@ -152,7 +152,9 @@ them yourself with a recipe any of your characters knows.
   that second click). It only crafts when every reagent is in your bags, otherwise it tells you what is
   missing. With the mailbox open, a craft whose reagents wait in the mail says "from mail": the first
   click takes only what it needs out of the inbox, the next one crafts. Rows stay on one line; the
-  tooltip shows the whole text. Shift-click: one more, right-click: one less. Reagents worth crafting yourself are added and
+  tooltip shows the whole text. Every row is given its number once and counts down by one for each one
+  done (a craft, an item that came in, a mail, a disenchant), closing at 0, so numbers don't jump when
+  your bags change. Shift-click: one more, right-click: one less. Reagents worth crafting yourself are added and
   made first; a craft you sell that another craft also needs gets one row for both ("1 to sell, 3 for
   Rough Dynamite"). With the auction house open, Ctrl+click an Auction House row to buy it even above
   your max price (the buy box says by how much). Escape leaves the Task List open while any other window
@@ -210,6 +212,14 @@ them yourself with a recipe any of your characters knows.
 - **Vendor it**: when an item has expired so often that the lost deposits ate what the auction house
   earns over a vendor, the Post scan skips it with "Vendor it", and the Sell to Vendor button sells it
   (with Sell to vendors on in its Vendoring operation). The Vendoring operation can set its own limit.
+- **Disenchant instead of vendor**: when "Vendor it" hits uncommon or rare gear and an enchanter (you,
+  or your character on this server with the highest Enchanting) would get more from disenchanting it,
+  the Post scan says "Disenchant on <name>", Sell to Vendor leaves it alone, and the Task List adds a
+  mail row to the enchanter and a "Disenchant" row there that opens the Destroy list with the item on
+  top. Settings > Auction house: "Disenchant instead of vendor: win by %" (default 0).
+- **Vendor flip crafts**: a craft a vendor pays about as much for as the auction house (Linen Bag, say)
+  is not posted; the Post scan says "Vendor flip: sell to vendor" and the Sell to Vendor button sells
+  it. Settings > Crafting: "Vendor flip crafts: AH must beat vendor by %" (default 30).
 
 ### Groups
 
@@ -345,6 +355,7 @@ to hear whether it works for you, even if the answer is just "fine". Step-by-ste
 
 | Feature | Since | What to check |
 |---|---|---|
+| [Disenchant instead of vendor, row countdown, vendor flip crafts](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#disenchant-instead-of-vendor-0680) | 0.68.0 | Unsold greens and blues mailed to your enchanter and disenchanted instead of vendored, Task List rows counting down by one per thing done and closing at 0, crafts like Linen Bag sold to a vendor instead of posted. |
 | [Craft from the mailbox, supply check, scan timeouts, long rows](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#craft-from-the-mailbox-0670) | 0.67.0 | "from mail" craft rows taking reagents out of the inbox, Queue asking again when the auction house lacks reagents, split craft rows ("20 to sell, 20 for other crafts") staying until all are made, Full Scan usable again after no answer, Task List rows on one line. |
 | [Queue updates in place, finished crafts, buying, craft timer](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#queue-updates-in-place-finished-crafts-buying-craft-timer-0660) | 0.66.0 | Queue on a crafter keeping the list made on another character, "Start over", "Send finished crafts to", faster Buy Reagents with progress on the button, the craft timer staying through a batch. |
 | [Task List order, Ledger gold](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#task-list-order-and-ledger-gold-0650) | 0.65.0 | The open profession's crafts at the top of the Task List and finished crafts to mail at the bottom; deposits in the Ledger, and "Received today" matching the gold from the mailbox. |

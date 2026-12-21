@@ -4,8 +4,46 @@ One list per module. Run a module's list when it is new or changed, tick each li
 anything odd together with the debug log: `/cmp debug` first, then `/cmp log`, Pause, Select All,
 Ctrl+C. Chat can't be copied, the log can.
 
-Before every list: install all seven folders, log in, `/cmp status` shows version 0.67.0 and every
+Before every list: install all seven folders, log in, `/cmp status` shows version 0.68.0 and every
 module, and there is no Lua error box.
+
+## Disenchant instead of vendor (0.68.0)
+Needs: a green or blue armor or weapon that CueTheCashier says "Vendor it" for (expired a few times;
+a Vendoring operation with "Vendor after failed posts" 1 makes it quick), and an enchanter alt whose
+Enchanting is high enough (log in on it once after 0.68.0 so its skill is known).
+1. Post Scan on the holder: the item's line says "Disenchant on <enchanter>: about X vs Y at a vendor"
+   instead of "Vendor it". With only some units tired: "N to disenchant on <enchanter>" after the note.
+2. Task List: "Mail: <you> to <enchanter>" header with "N x item", right side "to disenchant".
+3. At the mailbox, click the row: the Send Mail tab opens and the mail is filled. Send it: the row goes
+   down by what went (gone at 0).
+4. Sell to Vendor button (Shift-click with a Vendoring operation that sells): those units are not in its
+   tooltip or sold.
+5. On the enchanter: a "Disenchant" header, "N x item", right side "disenchant" once it is in the bags
+   ("in the mail" before). Click: the Destroy list opens with that item on top. Each disenchant takes the
+   row down by one; at 0 chat says "Task done" and the row goes.
+6. Settings > Auction house > "Disenchant instead of vendor: win by %" set high (say 500): the Post Scan
+   says "Vendor it" again. Back to 0.
+7. Right-click a mail or disenchant row: it is taken off.
+8. Already on the enchanter when "Vendor it" comes: no mail row, only the Disenchant row.
+
+## Task List rows count down (0.68.0)
+1. Queue 3 of a craft. The row says 3. Craft one: 2. Craft the rest: the row goes at 0.
+2. Shift-click a craft row (one more): the number goes up by one (a change to the list gives new numbers).
+3. A reagent row "5 x Linen Cloth" under Auction House: buy 2 on the auction house: 3. Moving the
+   Linen Cloth between bags and bank does not change it.
+4. A "Mail: <you> to <crafter>" row: send part of it, the row goes down by what was sent.
+5. Split row "40 x Rough Blasting Powder (20 to sell, 20 for other crafts)": counts 40, 39, ... down to 0
+   and only then goes.
+6. Anything odd: `/cmp log` and a screenshot of the list.
+
+## Vendor flip crafts (0.68.0)
+1. Craft a few Linen Bags (or another craft that sells to a vendor for about its auction price). Post
+   Scan: the line says "Vendor flip: sell to vendor (vendor pays X, auction house about Y after cut and
+   deposit)" and nothing is posted for it.
+2. At a merchant: Sell to Vendor counts them; a plain click sells them; the tooltip lists them.
+3. Settings > Crafting > "Vendor flip crafts: AH must beat vendor by %" to 0: only crafts the vendor pays
+   more for are flagged. Back to 30.
+4. A craft that sells well above the vendor price still posts as before.
 
 ## Craft from the mailbox (0.67.0)
 
@@ -971,6 +1009,12 @@ Other characters
 
 Found in game, to look at later (a tester decides when).
 
+- BUILT in 0.68.0, needs testing (wish): unsold greens and blues to the enchanter at "Vendor it".
+  Test: see "Disenchant instead of vendor (0.68.0)".
+- BUILT in 0.68.0, needs testing (wish): every Task List row counts down (given once, one done, gone at
+  0). Test: see "Task List rows count down (0.68.0)".
+- BUILT in 0.68.0, needs testing (19 Dec, bug): crafted vendor flips (Linen Bag) were posted and lost
+  copper. Test: see "Vendor flip crafts (0.68.0)".
 - BUILT in 0.66.0, tested in game 18 Dec (17 Dec, bug): a list made on the bank character got mixed up when Queue
   was pressed on a crafter (rebuilt, rows twice, finished crafts sent to the crafter). Queue now updates
   in place; "Start over" in Queue's right-click menu is the old rebuild; "Send finished crafts to"

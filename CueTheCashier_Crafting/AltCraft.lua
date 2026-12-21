@@ -216,6 +216,7 @@ function A.Add(f)
     op = f.op, auto = f.auto, note = f.note, back = 0 }
   Plan(t, f.count)
   s.list[t.id] = t
+  ns.ListChanged()
   CM.Debug(("Task %d: %d x %s on %s for %s, %d reagents to mail."):format(t.id, t.count, tostring(r.name),
     t.crafterName, tostring(t.ownerName), Sum(t.mail)))
   return t
@@ -258,6 +259,7 @@ function A.Update(f)
   if A.Started(t) or t.held or (t.count or 0) == f.count then return t, "same" end
   local was = t.count
   t.count = f.count
+  ns.ListChanged()
   Plan(t, t.count)
   CM.Debug(("Task %d: %s on %s, %d -> %d (Queue updates in place)."):format(t.id, ns.Costs.ItemName(t.item),
     tostring(t.crafterName), was or 0, t.count))
@@ -275,6 +277,7 @@ function A.DropUnwanted(keep, inScope)
       and not A.Started(t) and not t.held and inScope(t) then
       list[id] = nil
       n = n + 1
+      ns.ListChanged()
       CM.Debug(("Task %d: %s on %s taken off (no longer worth making)."):format(id, ns.Costs.ItemName(t.item),
         tostring(t.crafterName)))
     end
@@ -315,6 +318,7 @@ end
 -- and the made-item rows of crafts in a character's own profession.
 -- Returns how many changed.
 function A.Retarget()
+  ns.ListChanged()
   local target, n = A.TargetKey(), 0
   for _, t in ipairs(A.Tasks()) do
     t.queuedBy = t.queuedBy or t.owner
@@ -375,6 +379,7 @@ end
 
 -- Clear (0.57.0): every task on this server goes. Returns how many.
 function A.ClearAll()
+  ns.ListChanged()
   local list, n = Store().list, 0
   for id, t in pairs(list) do
     if type(t) ~= "table" or OnServer(t.crafter) then list[id] = nil; n = n + 1 end
@@ -385,12 +390,14 @@ end
 -- The supply check (0.58.0) holds a task back with 0 and sets what the
 -- auction house has. Only for tasks nothing happened to yet.
 function A.SetCount(t, n)
+  ns.ListChanged()
   t.count = math.max(0, n or 0)
   t.held = t.count == 0 or nil
   Plan(t, t.count)
 end
 
 function A.Remove(id, quiet)
+  ns.ListChanged()
   local t = Store().list[id]
   Store().list[id] = nil
   if t and not quiet then
@@ -634,6 +641,27 @@ local function Fill(to, items, done)
   end)
   return 0
 end
+A.Fill = Fill
+
+-- 0.68.0: items mailed from one of your characters to another, for the
+-- Task List's row counts (account wide; only growth counts).
+-- ns.db.mailed["from\0to"][itemID] = n, names in lower case.
+local function FirstName(name)
+  return (tostring(name or "?"):match("^(%S+)") or "?"):gsub("%-.*$", ""):lower()
+end
+
+function A.MailedCount(from, to, itemID)
+  local m = type(ns.db.mailed) == "table" and ns.db.mailed[FirstName(from) .. "\0" .. FirstName(to)]
+  return m and m[itemID] or 0
+end
+
+local function CountMailed(to, items)
+  ns.db.mailed = type(ns.db.mailed) == "table" and ns.db.mailed or {}
+  local k = FirstName(UnitName("player")) .. "\0" .. FirstName(to)
+  local m = ns.db.mailed[k] or {}
+  ns.db.mailed[k] = m
+  for itemID, n in pairs(items) do m[itemID] = (m[itemID] or 0) + n end
+end
 
 -- What to mail to each crafter from here:
 -- { [name] = { items = { { id, count }, ... }, sent, toMail } }.
@@ -818,8 +846,14 @@ function A.Counted(m)
   if not (m and m.items and next(m.items)) then return end
   local me = MyKey()
   local changed = false
+  CountMailed(m.to, m.items)
   for itemID, n in pairs(m.items) do
     local left = n
+    -- 0.68.0: items for an enchanter to disenchant (EnchanterAlt.lua)
+    if ns.EnchanterAlt then
+      local k = ns.EnchanterAlt.Counted(m.to, itemID, left)
+      if k > 0 then left, changed = left - k, true end
+    end
     -- reagents to a crafter, oldest task first
     for _, t in ipairs(A.Tasks()) do
       if left <= 0 then break end
@@ -1018,6 +1052,15 @@ function A.Lines(lines, Header, _, Name, part)
   for _, g in ipairs(order) do
    if not part or (part == "back") == g.back then
     table.sort(g.items, function(x, y) return x.id < y.id end)
+    -- 0.68.0: each row counts down by what was mailed (core countdown).
+    local open = {}
+    for _, it in ipairs(g.items) do
+      it.left = ns.RowLeft(("mail:%s>%s:%d%s"):format(g.from, g.to, it.id, g.back and ":b" or ""), it.count,
+        A.MailedCount(g.from, g.to, it.id))
+      if it.left > 0 then open[#open + 1] = it end
+    end
+    g.items = open
+   if #open > 0 then
     local right = not g.back and toMail[g.to] and toMail[g.to] > 0 and ("%d of %d sent"):format(sent[g.to] or 0, toMail[g.to]) or nil
     if g.back then right = GRAY .. "finished crafts|r" end
     Header(("Mail: %s to %s"):format(g.from, g.to), right)
@@ -1037,9 +1080,10 @@ function A.Lines(lines, Header, _, Name, part)
       else
         tip = { ("On %s. Log in on %s and mail it to %s."):format(g.from, g.from, g.to) }
       end
-      lines[#lines + 1] = { left = ("%s%d x %s|r"):format(g.mine and "" or GRAY, it.count, Name(it.id)),
+      lines[#lines + 1] = { left = ("%s%d x %s|r"):format(g.mine and "" or GRAY, it.left, Name(it.id)),
         right = note and (GRAY .. note .. "|r") or nil, itemID = it.id, tip = tip, onClick = click }
     end
+   end
    end
   end
   return shown

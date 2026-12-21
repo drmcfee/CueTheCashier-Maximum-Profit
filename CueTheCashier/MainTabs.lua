@@ -664,6 +664,11 @@ API.RegisterSettings("auction", { title = "Auction house", order = 30, settings 
     tooltip = "Disenchant values leave out results with a smaller chance than this, like a 0.5% Nexus Crystal: you would need about 200 disenchants to get one, so it shouldn't make every item look worth more. 0 counts every result. Used by the tooltip, the Destroy list and the Disenchant tab.",
     get = function() local v = tonumber(CM.ProfileSettings().deMinChance); return v or 5 end,
     set = function(v) CM.ProfileSettings().deMinChance = v end },
+  -- 0.68.0 (Crafting module, EnchanterAlt.lua)
+  { type = "number", label = "Disenchant instead of vendor: win by %", min = 0, max = 1000,
+    tooltip = "When an item expired so often that CueTheCashier would say \"Vendor it\", a green or blue goes to your enchanter (you, or the character with the highest Enchanting) if disenchanting pays at least this much more than the vendor, after 30c postage. 0 = any gain counts.",
+    get = function() return tonumber(CM.ProfileSettings().deInsteadMargin) or 0 end,
+    set = function(v) CM.ProfileSettings().deInsteadMargin = v end },
   { type = "choice", label = "One-key scroll wheel", advanced = true,
     tooltip = "Hold this key and scroll the mouse wheel to do the next step, one per scroll: accept a CueTheCashier confirm box, post or cancel the Post tab's next line, buy the selected deal, disenchant the Destroy list's top item. /cmp macro also makes a macro you can put on any key.",
     options = { { "off", "Off" }, { "CTRL", "Ctrl" }, { "ALT", "Alt" }, { "SHIFT", "Shift" } },

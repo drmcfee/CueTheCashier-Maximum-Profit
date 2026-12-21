@@ -178,8 +178,20 @@ end
 -- What each place has to do. sections = { auction, vendor, noPrice, mail, bank, alts }
 function SL.Sections(summary)
   local out = { auction = {}, vendor = {}, noPrice = {}, mail = {}, bank = {}, alts = {}, farm = {}, costAH = 0, costVendor = 0 }
-  for _, e in ipairs(summary.reagents) do
-    local a = e.alloc
+  for _, e0 in ipairs(summary.reagents) do
+    -- 0.68.0: each row is given its count once and goes down by what comes
+    -- in (bought, farmed, taken out of the mail or bank), not by a recount.
+    -- A copy for the rows, so the summary itself stays as it was worked out.
+    local e = setmetatable({}, { __index = e0 })
+    local where = ns.Inventory.Where(e0.id)
+    local total, bags = where.total or 0, where.bags or 0
+    e.buy = e0.buy > 0 and ns.RowLeft("buy:" .. e0.id, e0.buy, total) or 0
+    e.farm = (e0.farm or 0) > 0 and ns.RowLeft("farm:" .. e0.id, e0.farm, total) or 0
+    e.cost = e0.each and e0.each * e.buy
+    local a = setmetatable({}, { __index = e0.alloc })
+    a.mail = (e0.alloc.mail or 0) > 0 and ns.RowLeft("mail:" .. e0.id, e0.alloc.mail, bags) or 0
+    a.bank = (e0.alloc.bank or 0) > 0 and ns.RowLeft("bank:" .. e0.id, e0.alloc.bank, bags) or 0
+    e.alloc = a
     if (e.farm or 0) > 0 then table.insert(out.farm, e) end
     if e.buy > 0 then
       if not e.each or not e.how or e.how == "craft" then
@@ -312,6 +324,9 @@ function SL.CraftOrder(crafts)
 end
 
 local function CraftRow(c, parent, depth, profs)
+  -- 0.68.0: given its count once, one less per finished craft, gone at 0.
+  local n = ns.RowLeft("craft:" .. c.id, c.count, ns.MadeCount(c.id))
+  if n <= 0 then return nil end
   local missing, can = ns.CraftList.BagCheck(c.id, 1)
   local prof = profs[c.skill]
   local right, tip
@@ -356,14 +371,14 @@ local function CraftRow(c, parent, depth, profs)
   if crate and (c.needed or 0) == 0 then
     -- Made only for a crate (0.52.0).
     table.insert(tip, 1, ("For the crate %s (%d)."):format(tostring(crate.name), crate.count or 0))
-    left = ("%s%d x %s %s(for a crate)|r"):format(("  "):rep(depth), c.count, c.name, GRAY)
+    left = ("%s%d x %s %s(for a crate)|r"):format(("  "):rep(depth), n, c.name, GRAY)
   elseif c.forReagent then
     local item = c.makes and Name(c.makes) or c.name
     local users = {}
     for _, p in ipairs(c.usedBy or {}) do users[#users + 1] = p.name end
     table.insert(tip, 1, ("Craft first: %s needs %d %s."):format(
       #users > 0 and table.concat(users, ", ") or "another craft on the list", c.needed or 0, item))
-    left = ("%s%sCraft first:|r %d x %s %s(%d needed)|r"):format(("  "):rep(depth), GRAY, c.count, c.name, GRAY, c.needed or 0)
+    left = ("%s%sCraft first:|r %d x %s %s(%d needed)|r"):format(("  "):rep(depth), GRAY, n, c.name, GRAY, c.needed or 0)
   elseif c.forUse then
     -- 0.58.0: some to sell, some for other crafts on the list.
     local users = {}
@@ -374,11 +389,13 @@ local function CraftRow(c, parent, depth, profs)
     -- Short on the row (0.67.0 fix: a long list ran over other rows); the
     -- tooltip names them all.
     local short = #users > 2 and ("%d other crafts"):format(#users) or forWhat
-    left = ("%s%d x %s %s(%d to sell, %d for %s)|r"):format(("  "):rep(depth), c.count, c.name, GRAY,
-      c.count - c.forUse, c.forUse, short)
+    -- the ones for other crafts are made first
+    local use = math.min(c.forUse, n)
+    left = ("%s%d x %s %s(%d to sell, %d for %s)|r"):format(("  "):rep(depth), n, c.name, GRAY,
+      n - use, use, short)
   else
     if c.profit then table.insert(tip, 1, { "Profit", ns.ProfitText(c.profit) }) end
-    left = ("%s%d x %s"):format(("  "):rep(depth), c.count, c.name)
+    left = ("%s%d x %s"):format(("  "):rep(depth), n, c.name)
   end
   if c.tasks then
     -- 0.56.0: made here for another character (a shared task).
@@ -426,6 +443,8 @@ local function OtherRows()
       local mine = key == "buy" or key == "mail" or key == "bank" or key == "send"
       local col = mine and "" or GRAY
       local r = ns.db.recipes[t.recipe]
+      -- 0.68.0: counts down by what the crafter made.
+      local left = ns.RowLeft("task:" .. t.id, (t.count or 0) - (t.made or 0), t.made or 0)
       local tip = { ("Made on %s, for %s."):format(t.crafterName, tostring(t.ownerName)) }
       for _, line in ipairs(stages) do tip[#tip + 1] = line end
       local ids = {}
@@ -439,8 +458,9 @@ local function OtherRows()
       end
       tip[#tip + 1] = "Right-click: take the task off the list (on every character)."
       tip[#tip + 1] = "Ctrl+right-click: block it (never suggest or queue it again)."
-      Add(r and r.skill, { name = t.crafterName,
-        line = { left = ("%s%d x %s|r"):format(col, (t.count or 0) - (t.made or 0), r and r.name or Name(t.item)),
+      -- (a task with every craft made still shows its mail-back stage)
+      if left > 0 or (t.count or 0) - (t.made or 0) <= 0 then Add(r and r.skill, { name = t.crafterName,
+        line = { left = ("%s%d x %s|r"):format(col, left, r and r.name or Name(t.item)),
           right = col .. short .. "|r", itemID = t.item, tip = tip,
           onClick = function(button)
             if button ~= "RightButton" then return end
@@ -451,7 +471,7 @@ local function OtherRows()
             else
               ns.AltCraft.Remove(t.id)
             end
-          end } })
+          end } }) end
     end
   end
   -- Crafts a Crafting operation (or a restock rule) gives to another
@@ -543,7 +563,10 @@ local function CraftLines(lines, Header, prep, which)
         if not row.c.forReagent then profit = profit + (row.c.profit or 0) end
       end
       Header(BlockTitle(blk.skill, #blk.rows > 0, Names(blk.skill)), profit ~= 0 and ns.ProfitText(profit) or nil)
-      for _, row in ipairs(blk.rows) do lines[#lines + 1] = CraftRow(row.c, row.first, row.depth, profs) end
+      for _, row in ipairs(blk.rows) do
+        local line = CraftRow(row.c, row.first, row.depth, profs)
+        if line then lines[#lines + 1] = line end
+      end
       OtherLines(blk.skill)
     end
   end
@@ -744,6 +767,8 @@ local function Lines(sec, crafts)
       end
     end
   end
+  -- 0.68.0: unsold greens and blues for an enchanter (EnchanterAlt.lua).
+  if ns.EnchanterAlt then ns.EnchanterAlt.Lines(lines, Header, Name) end
   -- Crafts only other characters can do, then finished crafts to mail.
   CraftLines(lines, Header, prep, "others")
   ns.AltCraft.Lines(lines, Header, SL.lastSummary, Name, "back")
@@ -767,6 +792,7 @@ function SL.Refresh(summary)
   end
   SL.lastSummary = summary
   local lines = Lines(sec, summary.crafts)
+  ns.RowsDrawn() -- 0.68.0: rows no longer drawn forget their count
   -- Crafts held back by the "not enough on the auction house" question
   -- (0.49.0): not queued until you answer it.
   local held = ns.CraftList.WaitingCount and ns.CraftList.WaitingCount() or 0
@@ -807,7 +833,8 @@ local function Opened(event)
   if window and window:IsShown() then return end
   local summary = ns.CraftList.Summary()
   local sec = SL.Sections(summary)
-  local altMail = event == "MAIL_SHOW" and ns.AltCraft and ns.AltCraft.HasMailWork()
+  local altMail = event == "MAIL_SHOW" and ((ns.AltCraft and ns.AltCraft.HasMailWork())
+    or (ns.EnchanterAlt and ns.EnchanterAlt.HasMailWork()))
   if #sec[PLACES[event]] > 0 or altMail then SL.Show() end
 end
 

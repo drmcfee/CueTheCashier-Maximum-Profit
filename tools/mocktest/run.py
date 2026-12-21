@@ -1927,6 +1927,118 @@ lua.execute("""
 """)
 print("0.67 for-use before task (want 0, 1):", lua.eval("_G67B"))
 check(lua, "0.67 for-use before task")
+# ---------- 0.68.0: row countdown, disenchant instead of vendor, vendor flip crafts ----------
+lua.execute("""
+  local ns = _MOCK.addons.CueTheCashier_Crafting.ns
+  local CM = CueTheCashier
+  local out = {}
+  -- core row countdown
+  local st = {}
+  local C = CM.Countdown
+  local a = C.RowLeft(st, 'x', 5, 10, 1)
+  local b = C.RowLeft(st, 'x', 9, 12, 1)   -- 2 done, recount ignored
+  local c = C.RowLeft(st, 'x', 9, 8, 1)    -- dropped: not counted
+  local d = C.RowLeft(st, 'x', 9, 9, 1)    -- one more done
+  local e = C.RowLeft(st, 'x', 9, 9, 2)    -- list changed: new number
+  C.RowsDrawn(st); C.RowLeft(st, 'y', 1, 0, 2); C.RowsDrawn(st)
+  out[#out+1] = ('countdown %d %d %d %d %d, forgotten %s'):format(a, b, c, d, e, tostring(st.rows.x == nil))
+  -- craft row counts down per finished craft, not by a recount
+  local me = ns.Char()
+  local rid = 103
+  me.known[rid] = true
+  local savedQueue = me.queue
+  me.queue = { [rid] = 3 }
+  ns.ListChanged()
+  local function RowText()
+    ns.TaskList.Show(); ns.TaskList.Refresh()
+    for _, row in ipairs(CueTheCashierTaskListFrame.rows) do
+      local l = row:IsShown() and row.line
+      if l and l.left and tostring(l.left):find('Cured Light Hide') then return tostring(l.left) end
+    end
+    return 'none'
+  end
+  local r1 = RowText()
+  me.queue[rid] = 5 -- changed behind the list's back (no Queue press): ignored
+  local r2 = RowText()
+  me.queue[rid] = 3
+  ns.CraftList.SpellDone(rid)
+  local r3 = RowText()
+  ns.CraftList.ChangeCount(rid, 2) -- a real change: new number
+  local r4 = RowText()
+  out[#out+1] = ('craft row: %s / %s / %s / %s'):format(r1, r2, r3, r4)
+  me.queue = savedQueue
+  CueTheCashierTaskListFrame:Hide()
+  -- vendor flip crafts: Linen Bag style item 5000, vendor 25
+  local realFor, realPrice, realDep = ns.Recipes.ForOutput, CM.API.GetPrice, CM.API.GetAuctionDeposit
+  ns.Recipes.ForOutput = function(id, known) if id == 5000 then return { 1 } end return realFor(id, known) end
+  CM.API.GetPrice = function(id, key) if id == 5000 and key == 'vendor.sell' then return 25 end return realPrice(id, key) end
+  CM.API.GetAuctionDeposit = function(id, n) if id == 5000 then return 1 end return realDep(id, n) end
+  local f1 = ns.VendorCrafts.Advice(5000, 30)  -- 30*0.95-1 = 27.5 < 25*1.3: flip
+  local f2 = ns.VendorCrafts.Advice(5000, 60)  -- 56 >= 32.5: post
+  local f3 = ns.VendorCrafts.Advice(2318, 30)  -- not a craft
+  ns.db.settings.vendorFlipMargin = 0
+  local f4 = ns.VendorCrafts.Advice(5000, 30)  -- 27.5 >= 25: post
+  ns.db.settings.vendorFlipMargin = nil
+  out[#out+1] = ('flip: %s | %s | %s | margin 0: %s'):format(f1 and f1.text or 'nil', tostring(f2), tostring(f3), tostring(f4))
+  CM.VendorSell.AddFlip(5000, 4)
+  local _, flipWhy = nil, nil
+  out[#out+1] = 'vendor list flip ' .. tostring(CueTheCashierDB.toVendor[(UnitName('player')) .. ' - ' .. CM:GetAuctionKey()].items[5000].flip)
+  CueTheCashierDB.toVendor[(UnitName('player')) .. ' - ' .. CM:GetAuctionKey()].items[5000] = nil
+  ns.Recipes.ForOutput, CM.API.GetPrice, CM.API.GetAuctionDeposit = realFor, realPrice, realDep
+  -- disenchant instead of vendor: green armor 6000, DE value 80, vendor 50, enchanter alt
+  local DE = CM.Disenchant
+  local realFacts, realValue, realIsE, realWith = DE.ItemFacts, DE.Value, DE.IsEnchanter, ns.Crafters.WithProfession
+  DE.ItemFacts = function(id) if id == 6000 then return 2, 18, 4 end return realFacts(id) end
+  DE.Value = function(id) if id == 6000 then return 80, true end return realValue(id) end
+  DE.IsEnchanter = function() return false end
+  local alt = { key = 'Enchy Lastname - ' .. CM.API.GetServerKey(), name = 'Enchy Lastname' }
+  ns.Crafters.WithProfession = function(skill) if skill == 333 then return { { c = alt, rank = 40 } } end return {} end
+  CM.API.GetPrice = function(id, key) if id == 6000 and key == 'vendor.sell' then return 50 end return realPrice(id, key) end
+  ns.db.deTasks = nil
+  local adv = CM.VendorSell.DisenchantAdvice(6000, 2) -- 80 - 15 postage each = 65 > 50
+  local tasks = ns.EnchanterAlt.Tasks()
+  local key = '6000@' .. alt.key
+  out[#out+1] = ('advice %s | task n %s'):format(adv and adv.text or 'nil', tostring(tasks[key] and tasks[key].n))
+  CM.VendorSell.DisenchantAdvice(6000, 2) -- again: no double count
+  out[#out+1] = 'again n ' .. tostring(tasks[key].n)
+  CM.ProfileSettings().deInsteadMargin = 50 -- 65 < 75: vendor it
+  out[#out+1] = 'margin 50: ' .. tostring(CM.VendorSell.DisenchantAdvice(6000, 2))
+  CM.ProfileSettings().deInsteadMargin = nil
+  DE.Value = function(id) if id == 6000 then return 80, false end return realValue(id) end
+  out[#out+1] = 'missing price: ' .. tostring(CM.VendorSell.DisenchantAdvice(6000, 2))
+  DE.Value = function(id) if id == 6000 then return 80, true end return realValue(id) end
+  -- mail row, then counted when mailed
+  ns.TaskList.Show(); ns.TaskList.Refresh()
+  local mailRow
+  for _, row in ipairs(CueTheCashierTaskListFrame.rows) do
+    local l = row:IsShown() and row.line
+    if l and l.header and tostring(l.header):find('to Enchy') then mailRow = l.header end
+  end
+  out[#out+1] = 'mail header ' .. tostring(mailRow)
+  local used = ns.EnchanterAlt.Counted('enchy', 6000, 1)
+  out[#out+1] = ('mailed 1: used %d sent %d'):format(used, tasks[key].sent)
+  -- on the enchanter: disenchant row counts down per disenchant
+  tasks[key].to = select(2, ns.Char())
+  tasks[key].sent = 2
+  ns.ListChanged()
+  local shown
+  ns.TaskList.Refresh()
+  for _, row in ipairs(CueTheCashierTaskListFrame.rows) do
+    local l = row:IsShown() and row.line
+    if l and l.left and l.itemID == 6000 and not l.header then shown = tostring(l.left) end
+  end
+  out[#out+1] = 'enchanter row ' .. tostring(shown) .. ', waiting ' .. CM.VendorSell.Waiting(6000)
+  CM.SendMessage('CM_DISENCHANTED', 6000)
+  CM.SendMessage('CM_DISENCHANTED', 6000)
+  out[#out+1] = 'after 2 disenchants task gone ' .. tostring(tasks[key] == nil)
+  CueTheCashierTaskListFrame:Hide()
+  DE.ItemFacts, DE.Value, DE.IsEnchanter, ns.Crafters.WithProfession = realFacts, realValue, realIsE, realWith
+  CM.API.GetPrice = realPrice
+  ns.db.deTasks = nil
+  _G68 = table.concat(out, ' | ')
+""")
+print("0.68 (want: countdown 5 3 3 2 9, forgotten true; craft row 3 x / 3 x / 2 x / 4 x (2+2); flip text | nil | nil | margin 0: nil; vendor list flip true; advice Disenchant on Enchy...65 vs 50, task n 2; again n 2; margin 50 nil; missing price nil; mail header Mail: .. to Enchy Lastname; mailed 1 used 1 sent 1; enchanter row 2 x, waiting 2; task gone true):", lua.eval("_G68"))
+check(lua, "0.68 countdown, disenchant, vendor flip")
 lua.execute("""
   local ns = _MOCK.addons.CueTheCashier_Crafting.ns
   local I = ns.Inventory
