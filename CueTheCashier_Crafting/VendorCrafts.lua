@@ -2,8 +2,9 @@
 --
 -- Some crafts, often made for skill points (Linen Bag is one), sell to a
 -- vendor for about what the auction house pays, and posting them only loses
--- the deposit when they expire. The Post Scan asks this file for every
--- item it would post (core VendorSell.FlipAdvice): an item one of your
+-- the deposit when they expire. The Post Scan asks the item record's
+-- "price" question for every item it would post (ItemRecord.lua; this
+-- file adds the "Vendor flip" rule, 0.69.0): an item one of your
 -- characters can craft is a "Vendor flip" when what the auction house pays
 -- at the price it would post, after the cut and the deposit, is not at
 -- least the margin over the vendor price (Settings > Crafting, "Vendor flip
@@ -43,5 +44,11 @@ function F.Advice(itemID, price)
 end
 
 function F.Register()
-  if CM.VendorSell then CM.VendorSell.FlipAdvice = F.Advice end
+  if not CM.ItemRecord then return end
+  CM.ItemRecord.AddRule({ name = "Vendor flip", at = "price", order = 10, fn = function(itemID, ctx, res)
+    local flip = F.Advice(itemID, ctx.price)
+    if not flip then return end
+    res.to_vendor, res.vendor_why, res.n = (ctx.n or 0) > 0, CM.ItemRecord.WHY_FLIP, math.max(0, ctx.n or 0)
+    res.text, res.flip = flip.text, flip
+  end })
 end

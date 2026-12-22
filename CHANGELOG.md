@@ -3,6 +3,20 @@
 All notable changes to CueTheCashier: Maximum Profit. Newest first.
 Versions below 1.0 are beta: saved data is kept between versions, but settings and commands can still change.
 
+## 0.69.0
+
+- **One record per item, starting with the vendor fields.** Each item now has one record in the item
+  tracker, and every "sell this to a vendor?" decision is made in one place. The record holds
+  `to_vendor` (does the Sell to Vendor button sell it with a plain click; false by default), how many,
+  why ("bought to vendor" or "vendor flip"), and which enchanter gets it when disenchanting pays more
+  than a vendor. "Vendor it", "disenchant instead" and "vendor flip" are rules that plug into one core
+  decider in a fixed order, and the Post Scan and the Sell to Vendor button only read its answer
+  (before, four files each made part of the decision). Everything works as in 0.68.0.
+- Your vendor list is copied onto the records once per character, the first time that character logs
+  in. The old list is kept, never wiped.
+- `/cmp holdings <item>` and `/cmp tovendor` show the item's record line.
+- For addon makers: nothing in the public API changed (minor stays 27).
+
 ## 0.68.0
 
 - **Unsold greens and blues go to your enchanter.** Only when CueTheCashier would say "Vendor it" (the

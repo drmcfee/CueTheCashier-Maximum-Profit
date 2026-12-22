@@ -1,7 +1,7 @@
 -- CueTheCashier Crafting: unsold greens and blues to an enchanter (0.68.0).
 --
 -- Only at the moment CueTheCashier would say "Vendor it" (the core's
--- repost rule, VendorSell.lua: the units that expired so often that their
+-- repost rule on the item record, ItemRecord.lua / VendorSell.lua: the units that expired so often that their
 -- lost deposits ate what the auction house earns over a vendor). For an
 -- uncommon or rare armor or weapon it then checks:
 --   1. an enchanter: you, when you know Enchanting and can disenchant it;
@@ -323,10 +323,18 @@ function E.Lines(lines, Header, NameFn)
 end
 
 function E.Register()
-  -- The core asks at "Vendor it" (VendorSell.lua, the Post tab).
-  if CM.VendorSell then
-    CM.VendorSell.DisenchantInstead = function(itemID, units) return E.Check(itemID, units) end
-    CM.VendorSell.DisenchantWaiting = E.Waiting
+  -- 0.69.0: a rule on the item record's "repost" question, right after the
+  -- core's "Vendor it" (the Post tab and the Sell to Vendor button both ask).
+  local R = CM.ItemRecord
+  if R then
+    R.AddRule({ name = "Disenchant instead", at = "repost", order = 20, fn = function(itemID, ctx, res)
+      if not (res.vendor_it and res.n > 0) then return end
+      local who = E.Check(itemID, res.n)
+      if not who then return end
+      res.to_vendor, res.vendor_why, res.text = false, "disenchant", who.text
+      res.disenchant_on, res.de = who.key, who
+    end })
+    R.Provide("disenchant_waiting", E.Waiting)
   end
   CM.RegisterMessage(E, "CM_DISENCHANTED", function(_, itemID)
     ns.Safe("Disenchant task", E.Disenchanted, itemID)

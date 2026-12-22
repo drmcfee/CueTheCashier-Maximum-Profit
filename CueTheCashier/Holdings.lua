@@ -32,7 +32,9 @@
 --     ah = { [itemID] = { row, ... } }, transit = { [name] = { [itemID] = { row, ... } } },
 --     back = { [name] = { [itemID] = { row, ... } } } (auctions on their way back),
 --     costs = { [itemID] = { { qty, each, t }, ... } } (bought, waiting for the items),
---     log = { last 300 closed: { item, qty, how, cost, t } } }
+--     log = { last 300 closed: { item, qty, how, cost, t } },
+--     items = { [itemID] = the item's record (ItemRecord.lua, 0.69.0) },
+--     copied = { [name] = true once that character's old vendor list was copied in } }
 --   row = { a, b (first and last number), src, each (copper, may be nil), est, t }
 -- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
@@ -56,7 +58,7 @@ local function Store()
     CueTheCashierDB.holdings[key] = s
   end
   s.nextId = tonumber(s.nextId) or 1
-  for _, f in ipairs({ "chars", "ah", "transit", "back", "costs", "log" }) do
+  for _, f in ipairs({ "chars", "ah", "transit", "back", "costs", "log", "items", "copied" }) do
     if type(s[f]) ~= "table" then s[f] = {} end
   end
   return s
@@ -465,6 +467,7 @@ local function Command(rest)
     if i > 8 then break end
     CM.Print(("  #%d-#%d %s%s"):format(r.a, r.b, r.src, r.each and (" at " .. CM.FormatMoney(r.each)) or ""))
   end
+  if CM.ItemRecord then CM.Print("  Record: " .. CM.ItemRecord.Describe(id)) end
 end
 CM.RegisterEvent("Holdings command", "PLAYER_LOGIN", function()
   if CM.RegisterCommand then CM.RegisterCommand("holdings", CM, Command, "/cmp holdings [item]") end

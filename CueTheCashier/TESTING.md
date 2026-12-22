@@ -4,8 +4,26 @@ One list per module. Run a module's list when it is new or changed, tick each li
 anything odd together with the debug log: `/cmp debug` first, then `/cmp log`, Pause, Select All,
 Ctrl+C. Chat can't be copied, the log can.
 
-Before every list: install all seven folders, log in, `/cmp status` shows version 0.68.0 and every
+Before every list: install all seven folders, log in, `/cmp status` shows version 0.69.0 and every
 module, and there is no Lua error box.
+
+## One item record, vendor fields (0.69.0)
+Nothing should look different from 0.68.0: the vendor decisions moved onto one record per item.
+1. Before you update: note what the Sell to Vendor button's tooltip lists at a merchant (or `/cmp
+   tovendor`, then `/cmp log`). After the update and logging in, the same items and counts are listed.
+   `/cmp log` has "Item records: copied N items from the old vendor list" once per character that had
+   a list.
+2. Buy something on the Vendor tab: it is on the button's list ("bought to vendor"). Sell it: it goes.
+3. `/cmp holdings <item>` for an item on the list: the last line says "Record: to_vendor true, vendor_n
+   N, vendor_why bought to vendor".
+4. Post Scan with a craft like Linen Bag: still "Vendor flip: sell to vendor", and the button sells it
+   with a plain click; its record line says "vendor_why vendor flip".
+5. An item that says "Vendor it": Post Scan note as before; Shift-click on the button sells it (with a
+   Vendoring operation that sells), a plain click doesn't.
+6. A green or blue that goes to your enchanter instead: Post Scan says "Disenchant on <enchanter>", the
+   Task List rows come as in 0.68.0, and `/cmp holdings <item>` says "disenchant_on <enchanter>".
+7. No Lua error box, and no "ERROR" lines in `/cmp log` about "Vendor it", "Disenchant instead" or
+   "Vendor flip".
 
 ## Disenchant instead of vendor (0.68.0)
 Needs: a green or blue armor or weapon that CueTheCashier says "Vendor it" for (expired a few times;
@@ -1009,11 +1027,14 @@ Other characters
 
 Found in game, to look at later (a tester decides when).
 
-- BUILT in 0.68.0, needs testing (wish): unsold greens and blues to the enchanter at "Vendor it".
+- BUILT in 0.69.0, needs testing (wish): one record per item; the vendor decisions are made in one
+  place (to_vendor field). Must behave exactly like 0.68.0. Test: see "One item record, vendor fields
+  (0.69.0)".
+- BUILT in 0.68.0, tested in game 20 Dec (wish): unsold greens and blues to the enchanter at "Vendor it".
   Test: see "Disenchant instead of vendor (0.68.0)".
-- BUILT in 0.68.0, needs testing (wish): every Task List row counts down (given once, one done, gone at
+- BUILT in 0.68.0, tested in game 20 Dec (wish): every Task List row counts down (given once, one done, gone at
   0). Test: see "Task List rows count down (0.68.0)".
-- BUILT in 0.68.0, needs testing (19 Dec, bug): crafted vendor flips (Linen Bag) were posted and lost
+- BUILT in 0.68.0, tested in game 20 Dec (19 Dec, bug): crafted vendor flips (Linen Bag) were posted and lost
   copper. Test: see "Vendor flip crafts (0.68.0)".
 - BUILT in 0.66.0, tested in game 18 Dec (17 Dec, bug): a list made on the bank character got mixed up when Queue
   was pressed on a crafter (rebuilt, rows twice, finished crafts sent to the crafter). Queue now updates

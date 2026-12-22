@@ -14,9 +14,12 @@
 -- used, ...). Items bought but still in the mail count as "in the mail"
 -- until the mailbox has been read.
 --
--- Saved per character: CueTheCashierDB.toVendor["Name - <server key>"] =
---   { items = { [itemID] = { n = count, pending = bought, not yet seen in the mailbox } },
---     mail = { [itemID] = count in the mailbox when last read } }
+-- Since 0.69.0 the list lives on each item's record (ItemRecord.lua:
+-- to_vendor, vendor_n, vendor_why, pending), and "Vendor it" with its
+-- "disenchant instead" rule is decided there (CM.ItemRecord.Decide).
+-- Saved per character here: only the mailbox seen last,
+--   CueTheCashierDB.toVendor["Name - <server key>"].mail = { [itemID] = count }
+-- (the old .items list there is copied to the records once and kept).
 -- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
 local _, CM = ...
 local API = CM.API
@@ -27,6 +30,9 @@ CM.VendorSell = V
 local SELL_GAP = 0.2 -- seconds between two sales
 local MAX_PER_CLICK = 12 -- the buyback tab holds 12: one click never sells more
 
+local R = CM.ItemRecord
+
+-- The mailbox seen last (until one shared mailbox reader, 0.70.0).
 local function Char()
   CueTheCashierDB.toVendor = CueTheCashierDB.toVendor or {}
   local key = (UnitName("player") or "?") .. " - " .. CM:GetAuctionKey()
@@ -52,61 +58,41 @@ end
 function V.AddBuy(itemID, n)
   itemID, n = tonumber(itemID), tonumber(n) or 1
   if not itemID or n <= 0 then return end
-  local e = Char().items[itemID] or { n = 0, pending = 0 }
-  e.n, e.pending = e.n + n, (e.pending or 0) + n
-  Char().items[itemID] = e
-  CM.Debug(("To vendor: +%d %s (now %d)."):format(n, ItemName(itemID), e.n))
+  local now = R.SetVendor(itemID, { add = n, pending = n, why = R.WHY_BOUGHT })
+  CM.Debug(("To vendor: +%d %s (now %d)."):format(n, ItemName(itemID), now or n))
   CM.SendMessage("CM_VENDOR_LIST_CHANGED")
 end
-
--- 0.68.0: crafted items that are worth more at a vendor than on the auction
--- house ("Vendor flip", decided by the Crafting module in the Post Scan) go
--- on the same list, so the button's plain click sells them. n = how many
--- you have of them now; the list never holds more than that.
-function V.AddFlip(itemID, n)
-  itemID, n = tonumber(itemID), tonumber(n) or 0
-  if not itemID or n <= 0 then return end
-  local e = Char().items[itemID] or { n = 0, pending = 0 }
-  if n > e.n then
-    e.n = n
-    CM.Debug(("To vendor: %s is a vendor flip (%d)."):format(ItemName(itemID), n))
-  end
-  e.flip = true
-  Char().items[itemID] = e
-  CM.SendMessage("CM_VENDOR_LIST_CHANGED")
-end
+-- 0.68.0 vendor flip crafts go on the same list: since 0.69.0 the Post Scan
+-- asks R.Decide(itemID, "price", ...) and the record writes it.
 
 -- How many of an item you have: bags, bank, mailbox, and bought but not
 -- seen in the mailbox yet.
 function V.Have(itemID)
-  local c = Char()
-  local e = c.items[itemID]
-  return BagsAndBank(itemID) + (c.mail[itemID] or 0) + (e and e.pending or 0)
+  local m = R.Mine(itemID)
+  return BagsAndBank(itemID) + (Char().mail[itemID] or 0) + (m and tonumber(m.pending) or 0)
 end
 
 -- Shrinks entries you no longer have that many of.
 function V.Clamp()
-  local c = Char()
-  for id, e in pairs(c.items) do
-    e.n = math.min(e.n, V.Have(id))
-    if e.n <= 0 then c.items[id] = nil end
-  end
+  local ids = {}
+  R.EachToVendor(function(id) ids[#ids + 1] = id end)
+  for _, id in ipairs(ids) do R.SetVendor(id, { most = V.Have(id) }) end
 end
 
 -- { { itemID, n, inMail }, ... } sorted by name.
 function V.List()
   V.Clamp()
-  local c, out = Char(), {}
-  for id, e in pairs(c.items) do
+  local out = {}
+  R.EachToVendor(function(id, m)
     local bags = CM.ItemCount(id, false)
-    out[#out + 1] = { itemID = id, n = e.n, inBags = math.min(e.n, bags), inMail = math.max(0, e.n - bags) }
-  end
+    out[#out + 1] = { itemID = id, n = m.vendor_n, inBags = math.min(m.vendor_n, bags), inMail = math.max(0, m.vendor_n - bags) }
+  end)
   table.sort(out, function(a, b) return ItemName(a.itemID) < ItemName(b.itemID) end)
   return out
 end
 
 function V.Clear()
-  wipe(Char().items)
+  R.ClearToVendor()
   CM.SendMessage("CM_VENDOR_LIST_CHANGED")
 end
 
@@ -167,35 +153,28 @@ function V.RepostCheck(id)
 end
 API.GetRepostAdvice = V.RepostCheck -- (itemID) -> vendorIt, why, units (API minor 14; units since 15)
 
--- 0.68.0: "Vendor it" units that an enchanter disenchants for more. The
--- Crafting module (EnchanterAlt.lua) sets V.DisenchantInstead(itemID, units)
--- -> nil or { name, me, value, vendor, text } and puts the units on the Task
--- List; V.DisenchantWaiting(itemID) -> units this character still has to
--- disenchant. Without the module both stay nil and "Vendor it" works as before.
-function V.DisenchantAdvice(id, units)
-  if not V.DisenchantInstead then return nil end
-  local ok, res = pcall(V.DisenchantInstead, id, units)
-  if not ok then CM.Log("Disenchant instead ERROR: " .. tostring(res)) return nil end
-  return res
-end
-
-function V.Waiting(id)
-  if not V.DisenchantWaiting then return 0 end
-  local ok, n = pcall(V.DisenchantWaiting, id)
-  return ok and tonumber(n) or 0
-end
+-- 0.69.0: "Vendor it" is the first rule of the item record's "repost"
+-- question. ctx.max = how many units may go. Later rules (the Crafting
+-- module's "disenchant instead", 0.68.0) can turn it around.
+R.AddRule({ name = "Vendor it", at = "repost", order = 10, fn = function(id, ctx, res)
+  local vendorIt, why, tired = V.RepostCheck(id)
+  if not vendorIt then return end
+  local n = math.max(0, math.min(tonumber(tired) or 0, tonumber(ctx.max) or math.huge))
+  res.vendor_it, res.rule, res.n = true, why, n
+  res.to_vendor = n > 0
+  res.vendor_why, res.text = "Vendor it", "Vendor it: " .. tostring(why)
+end })
 
 -- Vendoring operation: how many of an item in your bags to sell.
 local function ByOperation(id, inBags)
   if not CM.Operations then return 0 end
   local name, s = CM.Operations.ForItem(id, "vendor")
   if not (name and s.sell) then return 0 end
-  local vendorIt, _, tired = V.RepostCheck(id)
-  if vendorIt then
-    local n = math.max(0, math.min(tired, inBags - (tonumber(s.keep) or 0)))
+  local res = R.Decide(id, "repost", { max = inBags - (tonumber(s.keep) or 0) })
+  if res.vendor_it then
     -- 0.68.0: an enchanter pays more: left alone (they are on the Task List).
-    if n > 0 and V.DisenchantAdvice(id, n) then return 0 end
-    return n, "Vendor it"
+    if not res.to_vendor then return 0 end
+    return res.n, "Vendor it"
   end
   local below = CM.Operations.Price("vendor", name, "sellBelow", id)
   local value = API.GetPrice(id, "auction.market") or API.GetPrice(id, "auction.min")
@@ -209,7 +188,6 @@ end
 -- what you bought to sell to a vendor.
 function V.Plan(withOps)
   V.Clamp()
-  local c = Char()
   local bags = {}
   CM.Stacks.ForEachSlot("allbags", function(bag, slot, info)
     if info and info.itemID and not info.isLocked and not info.hasNoValue then
@@ -220,14 +198,14 @@ function V.Plan(withOps)
   for id, inBags in pairs(bags) do
     local price = SellPrice(id)
     if price then
-      local e = c.items[id]
-      local fromList = e and math.min(e.n, inBags) or 0
+      local e = R.Mine(id)
+      local fromList = e and e.to_vendor and math.min(e.vendor_n, inBags) or 0
       local fromOp, opWhy = 0, nil
       if withOps then fromOp, opWhy = ByOperation(id, inBags) end
       local n = math.max(fromList, fromOp)
       if n > 0 then
         plan[#plan + 1] = { itemID = id, count = n, money = n * price,
-          why = fromList >= fromOp and (e and e.flip and "vendor flip" or "bought to vendor") or opWhy or "Vendoring operation" }
+          why = fromList >= fromOp and (e and e.vendor_why or R.WHY_BOUGHT) or opWhy or "Vendoring operation" }
         total = total + n * price
       end
     end
@@ -308,20 +286,19 @@ local atMerchant, before = false, nil
 
 local function Snapshot()
   local t = {}
-  for id in pairs(Char().items) do t[id] = CM.ItemCount(id, false) end
+  R.EachToVendor(function(id) t[id] = CM.ItemCount(id, false) end)
   return t
 end
 
 local function BagsChanged()
   if not (atMerchant and before) then return end
-  local c, changed = Char(), false
+  local changed = false
   for id, was in pairs(before) do
     local now = CM.ItemCount(id, false)
-    local e = c.items[id]
-    if e and now < was then
-      e.n = e.n - (was - now)
+    local e = R.Mine(id)
+    if e and e.to_vendor and now < was then
+      R.SetVendor(id, { minus = was - now })
       changed = true
-      if e.n <= 0 then c.items[id] = nil end
     end
   end
   before = Snapshot()
@@ -340,7 +317,9 @@ local function ReadMail()
     end
   end
   c.mail = counts
-  for _, e in pairs(c.items) do e.pending = 0 end
+  local ids = {}
+  R.EachToVendor(function(id) ids[#ids + 1] = id end)
+  for _, id in ipairs(ids) do R.SetVendor(id, { pending0 = true }) end
 end
 
 -- ------------------------------------------------------------------
@@ -404,7 +383,7 @@ local function UpdateButton()
   button:SetText(("Sell to Vendor (%d)"):format(n))
   -- Shown whenever there is a list or something to sell; greyed out when
   -- nothing is in your bags yet (hover tells where the rest is).
-  button:SetShown(#opsPlan > 0 or next(Char().items) ~= nil)
+  button:SetShown(#opsPlan > 0 or R.AnyToVendor())
   button:SetEnabled(#opsPlan > 0)
 end
 
@@ -415,6 +394,7 @@ function V.Report()
   for _, e in ipairs(list) do
     CM.Log(("%s: %d on the list, %d in bags, %d in mail or bank. Vendor pays %s each."):format(ItemName(e.itemID),
       e.n, e.inBags, e.inMail, SellPrice(e.itemID) and API.FormatMoney(SellPrice(e.itemID)) or "nothing (can't sell)"))
+    CM.Log("  Record: " .. R.Describe(e.itemID))
   end
   if #list == 0 then CM.Log("The list is empty. Buys on the Vendor tab and Vendor Snipe are added; /cmp tovendor add <item> [count] adds by hand.") end
   local plan, total = V.Plan(true)

@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Public beta</b> · version 0.68.0 · GPL-3.0 · <code>/cmp</code>
+  <b>Public beta</b> · version 0.69.0 · GPL-3.0 · <code>/cmp</code>
 </p>
 
 ---
@@ -220,6 +220,9 @@ them yourself with a recipe any of your characters knows.
 - **Vendor flip crafts**: a craft a vendor pays about as much for as the auction house (Linen Bag, say)
   is not posted; the Post scan says "Vendor flip: sell to vendor" and the Sell to Vendor button sells
   it. Settings > Crafting: "Vendor flip crafts: AH must beat vendor by %" (default 30).
+- **One record per item**: every "sell this to a vendor?" decision (Vendor it, disenchant instead,
+  vendor flip, bought to vendor) is made in one place, from one record per item. `/cmp holdings <item>`
+  and `/cmp tovendor` show that record.
 
 ### Groups
 
@@ -355,6 +358,7 @@ to hear whether it works for you, even if the answer is just "fine". Step-by-ste
 
 | Feature | Since | What to check |
 |---|---|---|
+| [One item record, vendor fields](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#one-item-record-vendor-fields-0690) | 0.69.0 | Everything vendor-related works exactly as in 0.68.0: Vendor it, disenchant instead of vendor, vendor flip crafts and items bought to vendor; `/cmp holdings <item>` shows the record. |
 | [Disenchant instead of vendor, row countdown, vendor flip crafts](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#disenchant-instead-of-vendor-0680) | 0.68.0 | Unsold greens and blues mailed to your enchanter and disenchanted instead of vendored, Task List rows counting down by one per thing done and closing at 0, crafts like Linen Bag sold to a vendor instead of posted. |
 | [Craft from the mailbox, supply check, scan timeouts, long rows](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#craft-from-the-mailbox-0670) | 0.67.0 | "from mail" craft rows taking reagents out of the inbox, Queue asking again when the auction house lacks reagents, split craft rows ("20 to sell, 20 for other crafts") staying until all are made, Full Scan usable again after no answer, Task List rows on one line. |
 | [Queue updates in place, finished crafts, buying, craft timer](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#queue-updates-in-place-finished-crafts-buying-craft-timer-0660) | 0.66.0 | Queue on a crafter keeping the list made on another character, "Start over", "Send finished crafts to", faster Buy Reagents with progress on the button, the craft timer staying through a batch. |
@@ -393,6 +397,11 @@ to hear whether it works for you, even if the answer is just "fine". Step-by-ste
 Also very welcome: US region players, Horde players, and anyone with several characters and professions.
 
 ## Known bugs
+
+- **Task List shows the wrong count on "finished crafts" mail rows** (0.66.0). When finished crafts go to
+  another character ("Send finished crafts to", or crafts made for someone else's task), the "Mail: ... to ..."
+  row can say 1 even after you made 20. Only the number shown is wrong: clicking the row at the mailbox still
+  puts all the finished crafts in the mail. A fix is planned.
 
 - **Queue... can queue more crafts than the auction house has reagents for** (0.47.0). It should ask
   "How many to queue?" when the auction house doesn't have enough, but sometimes it doesn't. Seen with Cured

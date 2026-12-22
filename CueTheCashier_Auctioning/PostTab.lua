@@ -189,18 +189,16 @@ local function BaitNote(r)
 end
 
 -- 0.68.0: a crafted item worth more at a vendor than on the auction house
--- at this price ("Vendor flip", the Crafting module decides: VendorCrafts.lua)
+-- at this price ("Vendor flip", the Crafting module's rule: VendorCrafts.lua)
 -- is not posted; it goes on the vendor list, so the merchant window's Sell
--- to Vendor button sells it. True when the row was handled.
+-- to Vendor button sells it. Since 0.69.0 the item record decides and
+-- writes it (ItemRecord.lua). True when the row was handled.
 local function VendorFlip(r, s, price)
-  local V = CM.VendorSell
-  if not (V and V.FlipAdvice and price and price > 0) then return false end
-  local ok, flip = pcall(V.FlipAdvice, r.itemID, math.floor(price))
-  if not ok then CM.Log("Vendor flip ERROR: " .. tostring(flip)) return false end
-  if not flip then return false end
-  local n = r.count - (r.tired or 0) - (s.keep or 0)
-  if n > 0 and V.AddFlip then V.AddFlip(r.itemID, n) end
-  r.action, r.note = "skip", "Vendor flip: sell to vendor (" .. tostring(flip.text) .. ")"
+  local R = CM.ItemRecord
+  if not (R and price and price > 0) then return false end
+  local res = R.Decide(r.itemID, "price", { price = math.floor(price), n = r.count - (r.tired or 0) - (s.keep or 0) })
+  if res.vendor_why ~= R.WHY_FLIP then return false end
+  r.action, r.note = "skip", "Vendor flip: sell to vendor (" .. tostring(res.text) .. ")"
   return true
 end
 
@@ -209,7 +207,8 @@ local function DecidePost(r)
   local s = r.settings
   r.tired, r.tiredNote = nil, nil
   -- 0.68.0: on the enchanter, units on the Task List to disenchant stay.
-  local waiting = CM.VendorSell and CM.VendorSell.Waiting and CM.VendorSell.Waiting(r.itemID) or 0
+  local R = CM.ItemRecord
+  local waiting = R and tonumber(R.Ask("disenchant_waiting", r.itemID, 0)) or 0
   if waiting > 0 then
     if waiting >= r.count then
       r.action, r.note = "skip", ("%d to disenchant (Task List)"):format(waiting)
@@ -219,17 +218,18 @@ local function DecidePost(r)
   end
   -- 0.46.0: expired so often that the deposits lost have eaten what
   -- the auction house earns over a vendor: sell it to a vendor instead.
-  if API.GetRepostAdvice then
+  -- 0.69.0: asked of the item record, which runs "Vendor it" and then
+  -- "disenchant instead" (Crafting module) in one place.
+  if R then
     -- 0.46.1: only the units that failed that often; the rest still post.
-    local vendorIt, why, tired = API.GetRepostAdvice(r.itemID)
-    if vendorIt then
-      tired = math.min(tonumber(tired) or r.count, r.count - (r.tired or 0))
+    local res = R.Decide(r.itemID, "repost", { max = r.count - (r.tired or 0) })
+    if res.vendor_it then
+      local tired = res.n
       -- 0.68.0: an enchanter (you or another character) gets more for
       -- these units than a vendor: they go on the Task List instead.
-      local de = tired > 0 and CM.VendorSell and CM.VendorSell.DisenchantAdvice
-        and CM.VendorSell.DisenchantAdvice(r.itemID, tired)
+      local de = res.de
       if tired + (r.tired or 0) >= r.count then
-        r.action, r.note = "skip", de and tostring(de.text) or ("Vendor it: " .. tostring(why))
+        r.action, r.note = "skip", tostring(res.text)
         return
       end
       if tired > 0 then
