@@ -3,6 +3,30 @@
 All notable changes to CueTheCashier: Maximum Profit. Newest first.
 Versions below 1.0 are beta: saved data is kept between versions, but settings and commands can still change.
 
+## 0.70.0
+
+- **A new Ledger, built like a bank statement.** The gold numbers didn't add up: "Profit today" counted
+  auction sale mails as profit, mixed every character together and left out costs like the AH cut,
+  deposits, repairs and gold mailed between your own characters. The Ledger now has five pages:
+  - **Transactions**: every change in your gold is one line (when, which character, what it was, in,
+    out) with a running balance that always ends at the gold you really have. Lines are labelled from
+    what was going on: AH sale, AH buy, AH deposit, mail gold, postage, sold to or bought from a vendor,
+    repairs, quest rewards, looted coins (one growing line), trades, flights, training. Gold mailed
+    between your own characters is "Own gold" on both sides. Anything we can't tell is "Other gold", so
+    nothing hides. Recording starts the first time each character logs in on 0.70.0 ("Opening balance").
+  - **Reagents**: everything you bought (the old Bought page).
+  - **Crafts**: what you crafted and what its reagents cost (hover for the reagents).
+  - **Profit**: per item, how you got it (Crafted, Bought, Farmed, Mixed, Used up), how many sold,
+    Expenses (what those units cost to make or buy), Income (what came in after the cut) and Profit.
+    Items you used up with nothing to sell count as an expense.
+  - **Sold**: every sale, as before.
+  Each page shows today, 7 days or all time, for all characters or one (the new button by the summary).
+  The old Other page is gone: Transactions shows every copper. Old lines are kept.
+- Minimap tooltip: "Gold change today" for this character and for all characters, and "Earnings today"
+  (Income minus Expenses). The Overview's Profit box shows earnings and the gold change too.
+- Item tracking now remembers crafts (with the reagents used), which character did what, whether a cost
+  is partly estimated, and how you got each item you sell.
+
 ## 0.69.0
 
 - **One record per item, starting with the vendor fields.** Each item now has one record in the item

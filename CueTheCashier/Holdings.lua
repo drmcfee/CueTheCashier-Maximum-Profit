@@ -32,7 +32,8 @@
 --     ah = { [itemID] = { row, ... } }, transit = { [name] = { [itemID] = { row, ... } } },
 --     back = { [name] = { [itemID] = { row, ... } } } (auctions on their way back),
 --     costs = { [itemID] = { { qty, each, t }, ... } } (bought, waiting for the items),
---     log = { last 300 closed: { item, qty, how, cost, t } },
+--     log = { last 1000: { item, qty, how, cost, t, char, est (0.70.0: cost partly guessed),
+--             used = { { item, qty, cost }, ... } (0.70.0, on "crafted": the reagents) } },
 --     items = { [itemID] = the item's record (ItemRecord.lua, 0.69.0) },
 --     copied = { [name] = true once that character's old vendor list was copied in } }
 --   row = { a, b (first and last number), src, each (copper, may be nil), est, t }
@@ -43,7 +44,7 @@ local API = CM.API
 local H = {}
 CM.Holdings = H
 
-local LOG_MAX = 300
+local LOG_MAX = 1000
 local COST_DAYS = 31 * 86400
 
 -- ------------------------------------------------------------------
@@ -147,10 +148,26 @@ local function CostOf(itemID, list)
 end
 H.CostOf = CostOf
 
-local function Log(itemID, qty, how, cost)
+-- 0.70.0: also which character and whether the cost is partly guessed
+-- (est), for the Ledger's Crafts and Profit pages.
+local function Log(itemID, qty, how, cost, est, used)
   local log = Store().log
-  log[#log + 1] = { item = itemID, qty = qty, how = how, cost = cost and math.floor(cost + 0.5), t = time() }
+  local e = { item = itemID, qty = qty, how = how, cost = cost and math.floor(cost + 0.5), t = time(),
+    char = UnitName("player"), est = est and true or false, used = used }
+  log[#log + 1] = e
   while #log > LOG_MAX do table.remove(log, 1) end
+  return e
+end
+
+-- Where ranges came from: one source ("crafted", "bought", "looted"...)
+-- or "mixed".
+local function SourceOf(list)
+  local src
+  for _, r in ipairs(list) do
+    if src and r.src ~= src then return "mixed" end
+    src = r.src
+  end
+  return src
 end
 
 -- ------------------------------------------------------------------
@@ -232,7 +249,8 @@ local function Out(itemID, qty)
     return type(g) == "table" and g[name] ~= nil
   end
   if ctx.mail and mailTo and not MyChar(mailTo) then
-    Log(itemID, qty, "mailed to " .. mailTo, (CostOf(itemID, taken)))
+    local cost, est = CostOf(itemID, taken)
+    Log(itemID, qty, "mailed to " .. mailTo, cost, est)
     return
   end
   if ctx.mail and mailTo then
@@ -244,11 +262,14 @@ local function Out(itemID, qty)
     local cost, est = CostOf(itemID, taken)
     craftCost.cost = craftCost.cost + cost
     craftCost.est = craftCost.est or est
-    Log(itemID, qty, "used in a craft", cost)
+    Log(itemID, qty, "used in a craft", cost, est)
+    craftCost.used = craftCost.used or {}
+    craftCost.used[#craftCost.used + 1] = { item = itemID, qty = qty, cost = math.floor(cost + 0.5), est = est or nil }
     return
   end
   local how = ctx.merchant and "sold to a vendor" or ctx.trade and "traded" or "used or destroyed"
-  Log(itemID, qty, how, (CostOf(itemID, taken)))
+  local cost, est = CostOf(itemID, taken)
+  Log(itemID, qty, how, cost, est)
 end
 
 -- Finishes a craft: what was made takes the reagents' cost.
@@ -261,6 +282,8 @@ local function CraftDone()
   for itemID, n in pairs(c.made) do
     local each = total > 0 and c.cost > 0 and c.cost / total or nil
     Put(Rows(Mine(), itemID), { NewRow(n, "crafted", each and math.floor(each + 0.5), c.est) })
+    -- 0.70.0: the craft itself, for the Ledger's Crafts page.
+    Log(itemID, n, "crafted", each and each * n or 0, c.est, c.used)
   end
 end
 
@@ -365,8 +388,9 @@ function H.Sold(itemID, qty)
   if #taken == 0 then return nil end
   local cost, est = CostOf(itemID, taken)
   if missing > 0 then est = true end
-  Log(itemID, qty, "sold on the auction house", cost)
-  return cost, est
+  Log(itemID, qty, "sold on the auction house", cost, est)
+  -- 0.70.0: and how you got them (crafted, bought, looted... or mixed).
+  return cost, est, missing > 0 and "mixed" or SourceOf(taken)
 end
 
 -- An expired or cancelled auction: its numbers come back with the mail.

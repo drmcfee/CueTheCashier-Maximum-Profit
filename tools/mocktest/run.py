@@ -1980,10 +1980,9 @@ lua.execute("""
   local f4 = ns.VendorCrafts.Advice(5000, 30)  -- 27.5 >= 25: post
   ns.db.settings.vendorFlipMargin = nil
   out[#out+1] = ('flip: %s | %s | %s | margin 0: %s'):format(f1 and f1.text or 'nil', tostring(f2), tostring(f3), tostring(f4))
-  CM.VendorSell.AddFlip(5000, 4)
-  local _, flipWhy = nil, nil
-  out[#out+1] = 'vendor list flip ' .. tostring(CueTheCashierDB.toVendor[(UnitName('player')) .. ' - ' .. CM:GetAuctionKey()].items[5000].flip)
-  CueTheCashierDB.toVendor[(UnitName('player')) .. ' - ' .. CM:GetAuctionKey()].items[5000] = nil
+  CM.ItemRecord.Decide(5000, 'price', { price = 30, n = 4 })
+  out[#out+1] = 'vendor list flip ' .. tostring(CM.ItemRecord.Mine(5000).vendor_why == 'vendor flip')
+  CM.ItemRecord.SetVendor(5000, { most = 0 })
   ns.Recipes.ForOutput, CM.API.GetPrice, CM.API.GetAuctionDeposit = realFor, realPrice, realDep
   -- disenchant instead of vendor: green armor 6000, DE value 80, vendor 50, enchanter alt
   local DE = CM.Disenchant
@@ -1995,17 +1994,20 @@ lua.execute("""
   ns.Crafters.WithProfession = function(skill) if skill == 333 then return { { c = alt, rank = 40 } } end return {} end
   CM.API.GetPrice = function(id, key) if id == 6000 and key == 'vendor.sell' then return 50 end return realPrice(id, key) end
   ns.db.deTasks = nil
-  local adv = CM.VendorSell.DisenchantAdvice(6000, 2) -- 80 - 15 postage each = 65 > 50
+  local realRepost = CM.VendorSell.RepostCheck
+  CM.VendorSell.RepostCheck = function(id) if id == 6000 then return true, '2 failed', 2 end return realRepost(id) end
+  local function Adv() return CM.ItemRecord.Decide(6000, 'repost', { max = 2 }).de end
+  local adv = Adv() -- 80 - 15 postage each = 65 > 50
   local tasks = ns.EnchanterAlt.Tasks()
   local key = '6000@' .. alt.key
   out[#out+1] = ('advice %s | task n %s'):format(adv and adv.text or 'nil', tostring(tasks[key] and tasks[key].n))
-  CM.VendorSell.DisenchantAdvice(6000, 2) -- again: no double count
+  Adv() -- again: no double count
   out[#out+1] = 'again n ' .. tostring(tasks[key].n)
   CM.ProfileSettings().deInsteadMargin = 50 -- 65 < 75: vendor it
-  out[#out+1] = 'margin 50: ' .. tostring(CM.VendorSell.DisenchantAdvice(6000, 2))
+  out[#out+1] = 'margin 50: ' .. tostring(Adv())
   CM.ProfileSettings().deInsteadMargin = nil
   DE.Value = function(id) if id == 6000 then return 80, false end return realValue(id) end
-  out[#out+1] = 'missing price: ' .. tostring(CM.VendorSell.DisenchantAdvice(6000, 2))
+  out[#out+1] = 'missing price: ' .. tostring(Adv())
   DE.Value = function(id) if id == 6000 then return 80, true end return realValue(id) end
   -- mail row, then counted when mailed
   ns.TaskList.Show(); ns.TaskList.Refresh()
@@ -2027,18 +2029,80 @@ lua.execute("""
     local l = row:IsShown() and row.line
     if l and l.left and l.itemID == 6000 and not l.header then shown = tostring(l.left) end
   end
-  out[#out+1] = 'enchanter row ' .. tostring(shown) .. ', waiting ' .. CM.VendorSell.Waiting(6000)
+  out[#out+1] = 'enchanter row ' .. tostring(shown) .. ', waiting ' .. CM.ItemRecord.Ask('disenchant_waiting', 6000, 0)
   CM.SendMessage('CM_DISENCHANTED', 6000)
   CM.SendMessage('CM_DISENCHANTED', 6000)
   out[#out+1] = 'after 2 disenchants task gone ' .. tostring(tasks[key] == nil)
   CueTheCashierTaskListFrame:Hide()
   DE.ItemFacts, DE.Value, DE.IsEnchanter, ns.Crafters.WithProfession = realFacts, realValue, realIsE, realWith
   CM.API.GetPrice = realPrice
+  CM.VendorSell.RepostCheck = realRepost
   ns.db.deTasks = nil
   _G68 = table.concat(out, ' | ')
 """)
 print("0.68 (want: countdown 5 3 3 2 9, forgotten true; craft row 3 x / 3 x / 2 x / 4 x (2+2); flip text | nil | nil | margin 0: nil; vendor list flip true; advice Disenchant on Enchy...65 vs 50, task n 2; again n 2; margin 50 nil; missing price nil; mail header Mail: .. to Enchy Lastname; mailed 1 used 1 sent 1; enchanter row 2 x, waiting 2; task gone true):", lua.eval("_G68"))
 check(lua, "0.68 countdown, disenchant, vendor flip")
+# ---------- 0.69.0: one record per item, vendor fields, one decider ----------
+lua.execute("""
+  local ns = _MOCK.addons.CueTheCashier_Crafting.ns
+  local CM = CueTheCashier
+  local R = CM.ItemRecord
+  local out = {}
+  local me = UnitName('player')
+  local s = CM.Holdings.Store()
+  -- old 0.68.0 list copied in once; a newer record wins; the old list is kept
+  CueTheCashierDB.toVendor[me .. ' - ' .. CM:GetAuctionKey()] = { mail = {},
+    items = { [7001] = { n = 3, pending = 1 }, [7002] = { n = 2, pending = 0, flip = true }, [7003] = { n = 1, pending = 0 } } }
+  s.copied[me] = nil
+  s.items[7003] = { chars = { [me] = { to_vendor = true, vendor_n = 5, pending = 0, vendor_why = 'bought to vendor' } } }
+  local a, b, c = R.Mine(7001), R.Mine(7002), R.Mine(7003)
+  out[#out+1] = ('copied %s %d %s p%d | %s %d %s | 7003 %d | old kept %s | once %s'):format(tostring(a.to_vendor), a.vendor_n, a.vendor_why, a.pending,
+    tostring(b.to_vendor), b.vendor_n, b.vendor_why, c.vendor_n,
+    tostring(CueTheCashierDB.toVendor[me .. ' - ' .. CM:GetAuctionKey()].items[7001].n == 3), tostring(s.copied[me]))
+  R.SetVendor(7001, { minus = 3 })
+  out[#out+1] = 'sold all: record gone ' .. tostring(R.Peek(7001) == nil) .. ', old list untouched ' .. tostring(CueTheCashierDB.toVendor[me .. ' - ' .. CM:GetAuctionKey()].items[7001] ~= nil)
+  CM.VendorSell.AddBuy(7002, 2) -- a flip stays a flip
+  out[#out+1] = ('flip + buy %d %s p%d'):format(R.Mine(7002).vendor_n, R.Mine(7002).vendor_why, R.Mine(7002).pending)
+  R.SetVendor(7002, { most = 0 })
+  CM.VendorSell.AddBuy(7002, 1) -- new entry: bought again
+  out[#out+1] = 'readded ' .. R.Mine(7002).vendor_why
+  CM.VendorSell.Clear()
+  out[#out+1] = 'cleared ' .. tostring(R.AnyToVendor()) .. ' ' .. tostring(R.Mine(7003) == nil)
+  -- one decider: "Vendor it", then "disenchant instead" turns it around
+  local realRepost = CM.VendorSell.RepostCheck
+  CM.VendorSell.RepostCheck = function(id) if id == 6000 then return true, '3 failed 2+ times (x)', 3 end return realRepost(id) end
+  local res = R.Decide(6000, 'repost', { max = 2 })
+  out[#out+1] = ('vendor it: %s n %d %s | %s'):format(tostring(res.to_vendor), res.n, res.vendor_why, res.text)
+  local DE = CM.Disenchant
+  local realFacts, realValue, realIsE, realWith, realPrice = DE.ItemFacts, DE.Value, DE.IsEnchanter, ns.Crafters.WithProfession, CM.API.GetPrice
+  DE.ItemFacts = function(id) if id == 6000 then return 2, 18, 4 end return realFacts(id) end
+  DE.Value = function(id) if id == 6000 then return 80, true end return realValue(id) end
+  DE.IsEnchanter = function() return false end
+  local alt = { key = 'Enchy Lastname - ' .. CM.API.GetServerKey(), name = 'Enchy Lastname' }
+  ns.Crafters.WithProfession = function(skill) if skill == 333 then return { { c = alt, rank = 40 } } end return {} end
+  CM.API.GetPrice = function(id, key) if id == 6000 and key == 'vendor.sell' then return 50 end return realPrice(id, key) end
+  ns.db.deTasks = nil
+  res = R.Decide(6000, 'repost', { max = 2 })
+  out[#out+1] = ('disenchant: to_vendor %s why %s on %s | record %s'):format(tostring(res.to_vendor), tostring(res.vendor_why),
+    tostring(res.disenchant_on == alt.key), tostring(R.Peek(6000) and R.Peek(6000).disenchant_on == alt.key))
+  out[#out+1] = 'describe ' .. R.Describe(6000)
+  DE.Value = function(id) if id == 6000 then return 10, true end return realValue(id) end
+  res = R.Decide(6000, 'repost', { max = 2 })
+  out[#out+1] = ('vendor wins again: %s, record cleared %s'):format(tostring(res.to_vendor), tostring(R.Peek(6000) == nil))
+  res = R.Decide(6000, 'repost', { max = 0 })
+  out[#out+1] = ('nothing may go: vendor_it %s to_vendor %s'):format(tostring(res.vendor_it), tostring(res.to_vendor))
+  DE.ItemFacts, DE.Value, DE.IsEnchanter, ns.Crafters.WithProfession, CM.API.GetPrice = realFacts, realValue, realIsE, realWith, realPrice
+  CM.VendorSell.RepostCheck = realRepost
+  ns.db.deTasks = nil
+  -- a broken rule is logged, never thrown
+  R.AddRule({ name = 'Broken test rule', at = 'price', order = 99, fn = function() error('boom') end })
+  local ok = pcall(R.Decide, 5000, 'price', { price = 30, n = 1 })
+  for i = #R.rules, 1, -1 do if R.rules[i].name == 'Broken test rule' then table.remove(R.rules, i) end end
+  out[#out+1] = 'broken rule caught ' .. tostring(ok)
+  _G69 = table.concat(out, ' | ')
+""")
+print("0.69 (want: copied true 3 bought to vendor p1 | true 2 vendor flip | 7003 5 | old kept true | once true; sold all gone true, old untouched true; flip + buy 4 vendor flip p2; readded bought to vendor; cleared false true; vendor it true n 2 Vendor it | Vendor it: 3 failed..; disenchant false disenchant true record true; describe ..disenchant_on Enchy Lastname; vendor wins false cleared true; nothing may go true false; broken rule caught true):", lua.eval("_G69"))
+check(lua, "0.69 item record")
 lua.execute("""
   local ns = _MOCK.addons.CueTheCashier_Crafting.ns
   local I = ns.Inventory
@@ -3902,4 +3966,96 @@ lua.execute("""
 print("0.44:", lua.eval("_OUT44"))
 slash(lua, "region 2318")
 check(lua, "0.44 shared commodities")
+print("TOTAL ERRORS (all):", TOTAL_ERR)
+
+# ---------- 0.70.0: wallet (every gold change), new Ledger pages ----------
+lua, M = new_runtime()
+startup(lua, M)
+lua.execute("""
+  local CM = CueTheCashier
+  local W = CM.Wallet
+  local out = {}
+  local function P(x) out[#out + 1] = x end
+  local function Money(delta) _MOCK.money = (_MOCK.money or 100000) + delta; _MOCK.FireEvent('PLAYER_MONEY') end
+  local function Settle() _MOCK.now = _MOCK.now + 2; _MOCK.RunTimers(2) end
+  local key = CM:GetAuctionKey()
+  CueTheCashierDB.gold[key].Altchar = 5000 -- an alt the Gold tab knows
+  local s = W.Store()
+  P('opening: ' .. s.lines[1].kind .. ' ' .. s.lines[1].money)
+  -- gold from your alt in the mail
+  _INBOX = {
+    { sender = 'Altchar', subject = 'gold', money = 60000 },
+    { sender = 'Auction House', subject = 'Auction successful: Lesser Magic Wand', money = 189,
+      inv = { 'seller', 'Lesser Magic Wand', 'Bob', 199, 0, 0, 10, 0, 0, 0, 1 } },
+    { sender = 'Bob', subject = 'thanks', money = 300 },
+  }
+  function GetInboxHeaderInfo(i) local m = _INBOX[i]; return nil, nil, m.sender, m.subject, m.money, 0, 20, 0 end
+  function GetInboxInvoiceInfo(i) if _INBOX[i].inv then return unpack(_INBOX[i].inv) end end
+  _MOCK.FireEvent('MAIL_SHOW')
+  W.MailHint(1); Money(60000)
+  W.MailHint(2); Money(189)
+  W.MailHint(3); Money(300)
+  -- sending gold to the alt: postage + gold, arriving in two parts
+  GetSendMailPrice = function() return 30 end
+  GetSendMailMoney = function() return 10000 end
+  W.MailSending('Altchar'); Money(-10000); Money(-30)
+  Settle()
+  _MOCK.FireEvent('MAIL_CLOSED'); _MOCK.now = _MOCK.now + 10
+  -- a merchant: buy, repair
+  _MOCK.FireEvent('MERCHANT_SHOW')
+  Money(-7400); Settle()
+  W.Hint('Repairs', 'Smith', { sign = -1, before = 1, wait = 5 }); Money(-250)
+  Settle()
+  _MOCK.FireEvent('MERCHANT_CLOSED'); _MOCK.now = _MOCK.now + 10
+  -- quest, loot twice (one line), something unknown
+  _MOCK.FireEvent('QUEST_TURNED_IN', 77, 100, 500); Money(500); Settle()
+  _MOCK.FireEvent('CHAT_MSG_MONEY', 'You loot 12 Copper'); Money(12); Settle()
+  _MOCK.FireEvent('CHAT_MSG_MONEY', 'You loot 12 Copper'); Money(12); Settle()
+  _MOCK.now = _MOCK.now + 10
+  Money(-100); Settle()
+  local lines, start, now = W.Lines(nil)
+  local t = {}
+  for i = 2, #lines do local l = lines[i]; t[#t + 1] = l.kind .. (l.note and (' (' .. l.note:gsub('|T.-|t', '') .. ')') or '') .. ' ' .. l.money end
+  P(table.concat(t, ', '))
+  P(('balance now %d = gold %d: %s'):format(now, GetMoney(), tostring(now == GetMoney())))
+  local change, gotIn, gotOut = W.Change(nil, 'Mainchar')
+  P(('change %d (in %d, out %d) = gold - opening %d'):format(change, gotIn, gotOut, GetMoney() - 100000))
+  P('IsMine Altchar Lastname ' .. tostring(W.IsMine('Altchar Lastname')) .. ', Bob ' .. tostring(W.IsMine('Bob')))
+  -- Ledger: crafted sale, bought sale, used up
+  C_AddOns.LoadAddOn('CueTheCashier_Accounting')
+  local L = _MOCK.addons.CueTheCashier_Accounting.ns.Ledger
+  local H = CM.Holdings
+  local log = H.Store().log
+  log[#log + 1] = { item = 2318, qty = 1, how = 'crafted', cost = 226, t = time(), char = 'Mainchar', est = false,
+    used = { { item = 10940, qty = 2, cost = 226 } } }
+  log[#log + 1] = { item = 10940, qty = 1, how = 'used or destroyed', cost = 74, t = time(), char = 'Mainchar', est = false }
+  log[#log + 1] = { item = 10940, qty = 1, how = 'used or destroyed', cost = 50, t = time(), char = 'Mainchar' } -- old line: left out
+  L:AddSold(2318, 'Light Leather', 1, 189, 'AH', 226, 'crafted')
+  L:AddBought(9999, 'Sword', 1, 1000, 'AH'); L:AddSold(9999, 'Sword', 1, 1500, 'AH')
+  local list, total = L:Summary(L:Today())
+  table.sort(list, function(a, b) return (a.name or '') < (b.name or '') end)
+  local r = {}
+  for _, it in ipairs(list) do r[#r + 1] = ('%s %s sold %d exp %d inc %d profit %d'):format(it.name, it.gotBy, it.soldQty, it.expenses, it.income, it.profit) end
+  P(table.concat(r, '; '))
+  P(('total income %d expenses %d profit %d'):format(total.income, total.expenses, total.profit))
+  P('crafts ' .. #L:Crafts(L:Today()) .. ', first ' .. L:Crafts()[1].money .. ' with ' .. #L:Crafts()[1].used .. ' reagent line')
+  GameTooltip.lines = {}; CM.SendMessage('CM_MINIMAP_TOOLTIP', GameTooltip)
+  local tt = {}
+  for _, l in ipairs(GameTooltip.lines) do tt[#tt + 1] = tostring(l):gsub('|T.-|t', '') end
+  P('tooltip: ' .. table.concat(tt, ' / '))
+  -- every page builds
+  SlashCmdList.CRAFTMARKET('ledger')
+  local page = CM.MainWindow.tabs.ledger.page
+  local sums = {}
+  for i = 1, 5 do _G['CueTheCashierLedgerView' .. i]:GetScript('OnClick')(); sums[#sums + 1] = page.summary:GetText():gsub('|T.-|t', ''):gsub('|c%x%x%x%x%x%x%x%x', ''):gsub('|r', '') end
+  CueTheCashierLedgerWho:GetScript('OnClick')()
+  sums[#sums + 1] = 'who: ' .. CueTheCashierLedgerWho:GetText()
+  P(table.concat(sums, ' || '))
+  _OUT70 = table.concat(out, ' ## ')
+""")
+print("0.70 wallet + ledger:\n ", lua.eval("_OUT70"))
+check(lua, "0.70 wallet")
+print("TOTAL ERRORS (all):", TOTAL_ERR)
+
+
 print("TOTAL ERRORS (all):", TOTAL_ERR)

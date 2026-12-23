@@ -4,8 +4,36 @@ One list per module. Run a module's list when it is new or changed, tick each li
 anything odd together with the debug log: `/cmp debug` first, then `/cmp log`, Pause, Select All,
 Ctrl+C. Chat can't be copied, the log can.
 
-Before every list: install all seven folders, log in, `/cmp status` shows version 0.69.0 and every
+Before every list: install all seven folders, log in, `/cmp status` shows version 0.70.0 and every
 module, and there is no Lua error box.
+
+## New Ledger: Transactions, Reagents, Crafts, Profit (0.70.0)
+The wallet starts recording when you log in on 0.70.0; older days have no Transactions lines.
+1. Log in: Ledger > Transactions, All Time: the first line is "Opening balance: first seen" with your
+   gold. Its Balance is your gold.
+2. Take gold from an alt's mail: "Own gold: from <alt>". On the alt, the mail that sent it says "Own
+   gold: to <you>" (postage may be its own line). Take an auction sale: "AH sale: 1 x <item>". Gold
+   from someone else: "Mail gold: from <name>".
+3. At a merchant: buy something ("Bought from vendor"), sell something ("Sold to vendor"), repair
+   ("Repairs").
+4. Hand in a quest with a gold reward ("Quest reward: <quest>"), loot coins from a few mobs (one
+   "Looted" line that grows), take a flight ("Flight"), post an auction ("AH deposit"), buy on the AH
+   ("AH buy").
+5. After all that: the top line's Balance is exactly the gold in your bags. Anything without a good
+   label says "Other gold": tell us what you did then.
+6. Click "All characters" next to the summary: it goes through your characters one at a time, and back.
+   The summary says "started X, in Y, out Z, now W"; for all characters gold between your own
+   characters is left out of in and out.
+7. Minimap tooltip: "Gold change today (<you>)", "Gold change today, all characters", "Earnings today".
+   Gold change today matches what your bags really gained or lost today (from the first login on 0.70.0).
+8. Craft something: Ledger > Crafts lists it with its reagent cost; hover for the reagents (a * means
+   partly estimated: farmed reagents count at today's price).
+9. Sell a craft on the AH: Ledger > Profit shows it as "Crafted", Expenses = its reagent cost, Income =
+   what came in after the cut, Profit = Income - Expenses. A bought-and-resold item says "Bought".
+10. Use up a bought item with nothing to sell (a campfire kit, food you bought): Profit lists it as
+   "Used up" with its cost as Expenses (only for items used after the update).
+11. Reagents and Sold pages: as the old Bought and Sold pages; right-click still deletes a line.
+12. No Lua error box, and no "Wallet ERROR" lines in `/cmp log`.
 
 ## One item record, vendor fields (0.69.0)
 Nothing should look different from 0.68.0: the vendor decisions moved onto one record per item.
@@ -1026,6 +1054,11 @@ Other characters
 # Known bugs
 
 Found in game, to look at later (a tester decides when).
+
+- BUILT in 0.70.0, needs testing (bug 20 Dec): the Ledger's "Profit today" didn't match the gold you
+  lost (it mixed all characters, counted sale mails as profit, left out costs and gold between your own
+  characters). Now every gold change is a Transactions line with a running balance, and Profit is
+  Income minus Expenses per item. Test: see "New Ledger: Transactions, Reagents, Crafts, Profit (0.70.0)".
 
 - BUILT in 0.69.0, needs testing (wish): one record per item; the vendor decisions are made in one
   place (to_vendor field). Must behave exactly like 0.68.0. Test: see "One item record, vendor fields

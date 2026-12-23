@@ -130,7 +130,8 @@ function P.Sold(itemID, name, qty, bid, cut)
   end
   Close(e, "sold", bid and (bid - (cut or 0)))
   -- 0.55.0: what the sold items cost you (their own numbers).
-  if CM.Holdings then e.cost, e.costEst = CM.Holdings.Sold(e.item, e.qty) end
+  -- 0.70.0: e.got = how you got them (crafted, bought, looted, mixed).
+  if CM.Holdings then e.cost, e.costEst, e.got = CM.Holdings.Sold(e.item, e.qty) end
   return e
 end
 

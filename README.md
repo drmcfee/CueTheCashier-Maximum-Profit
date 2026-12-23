@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Public beta</b> · version 0.69.0 · GPL-3.0 · <code>/cmp</code>
+  <b>Public beta</b> · version 0.70.0 · GPL-3.0 · <code>/cmp</code>
 </p>
 
 ---
@@ -39,7 +39,8 @@ windows, and you can give it your own look with a skin.
   auctions that were undercut.
 - **Deals.** Search for items selling below vendor price or below their disenchant value, or let the
   Snipe tab watch for cheap new postings.
-- **Ledger.** Every purchase and sale, your profit per item, and gold per day across all your characters.
+- **Ledger.** A bank statement for your gold: every change on one line, what your crafts cost, profit per item,
+  and gold per day across all your characters.
 - **Your own sale numbers.** Sale rate, sold per day and average sale price, worked out from your own
   auction mails, plus region-wide prices from every server type you play on.
 - **One-key macro.** Bind one key and press it to post, cancel, buy or disenchant, one step at a time.
@@ -266,12 +267,24 @@ undercutting only costs you), and crafting wants at least 30% profit over the cr
 
 ### Ledger, gold and sale numbers
 
-The **Ledger** tab lists what you bought and sold on the auction house and at vendors, profit per item,
-and other costs (repairs, postage, cut, deposits). Deposits are written down when an auction goes
-up and again when a sale mail pays them back, and gold mailed between characters or from NPCs is
-counted too, so the minimap tooltip's "Received today" matches the gold the game says you got from
-the mailbox. It reads your auction mails, so open your mailbox
-now and then. Each mail is counted once, even when the mailbox is read several times. The **Gold** tab shows gold per day for all your characters; the **Inventory** tab shows
+The **Ledger** tab works like a bank statement. It has five pages:
+
+- **Transactions**: every change in your gold on one line (when, which character, what it was, in, out)
+  with a running balance that ends at the gold you really have. Gold mailed between your own characters
+  says "Own gold"; anything CMP can't tell says "Other gold". Recording starts the first time each
+  character logs in on 0.70.0 ("Opening balance").
+- **Reagents**: everything you bought.
+- **Crafts**: what you crafted and what its reagents cost (hover for the reagents).
+- **Profit**: per item, how you got it (crafted, bought, farmed, mixed or used up), how many sold, Expenses,
+  Income after the auction house cut, and Profit.
+- **Sold**: every sale.
+
+Each page shows today, 7 days or all time, for all characters or one (the button by the summary). The
+minimap tooltip shows **Gold change today** for this character and for all characters, and **Earnings
+today** (Income minus Expenses). Sales are read from your auction mails, so open your mailbox now and
+then; each mail is counted once, even when the mailbox is read several times.
+
+The **Gold** tab shows gold per day for all your characters; the **Inventory** tab shows
 what every character has in bags, bank, mail and on the auction house.
 
 From your ledger CMP works out each item's **sale rate** (how many of your auctions sold),
@@ -358,6 +371,7 @@ to hear whether it works for you, even if the answer is just "fine". Step-by-ste
 
 | Feature | Since | What to check |
 |---|---|---|
+| [New Ledger: Transactions, Reagents, Crafts, Profit](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#new-ledger-transactions-reagents-crafts-profit-0700) | 0.70.0 | The top Transactions line's balance is exactly the gold in your bags, lines have the right label (tell us what you did when one says "Other gold"), Profit shows what crafts cost and earned, "Gold change today" and "Earnings today" on the minimap tooltip. |
 | [One item record, vendor fields](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#one-item-record-vendor-fields-0690) | 0.69.0 | Everything vendor-related works exactly as in 0.68.0: Vendor it, disenchant instead of vendor, vendor flip crafts and items bought to vendor; `/cmp holdings <item>` shows the record. |
 | [Disenchant instead of vendor, row countdown, vendor flip crafts](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#disenchant-instead-of-vendor-0680) | 0.68.0 | Unsold greens and blues mailed to your enchanter and disenchanted instead of vendored, Task List rows counting down by one per thing done and closing at 0, crafts like Linen Bag sold to a vendor instead of posted. |
 | [Craft from the mailbox, supply check, scan timeouts, long rows](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#craft-from-the-mailbox-0670) | 0.67.0 | "from mail" craft rows taking reagents out of the inbox, Queue asking again when the auction house lacks reagents, split craft rows ("20 to sell, 20 for other crafts") staying until all are made, Full Scan usable again after no answer, Task List rows on one line. |

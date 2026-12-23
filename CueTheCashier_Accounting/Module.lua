@@ -88,16 +88,21 @@ function Module:OnEnable()
   self:RegisterEvent("TRADE_ACCEPT_UPDATE", function() Try("Ledger trade", Ledger.TradeChanged) end)
   self:RegisterEvent("UI_INFO_MESSAGE", function(_, _, _, message) Try("Ledger trade", Ledger.InfoMessage, message) end)
 
-  -- Today's numbers on the minimap button's tooltip.
+  -- Today's numbers on the minimap button's tooltip. 0.70.0: how your
+  -- gold changed today (this character and all of them, from the wallet)
+  -- and what today's sales earned (income minus what they cost you).
   self:RegisterMessage("CM_MINIMAP_TOOLTIP", function(_, _, tooltip)
-    local _, today = Ledger:Summary(Ledger:Today())
-    tooltip:AddDoubleLine("Spent today", CM.FormatMoney(today.spent), 1, 1, 1, 1, 1, 1)
-    -- 0.65.0: every copper that came in today (sales, deposits back, mail
-    -- gold, trades), so it matches the gold the game says you got.
-    tooltip:AddDoubleLine("Received today", CM.FormatMoney((Ledger:Received(Ledger:Today()))), 1, 1, 1, 1, 1, 1)
-    local p = today.profit
-    tooltip:AddDoubleLine("Profit today", (p < 0 and "-" or "") .. CM.FormatMoney(math.abs(p)),
-      1, 1, 1, p < 0 and 1 or 0, p < 0 and 0.13 or 1, p < 0 and 0.13 or 0)
+    local today = Ledger:Today()
+    local function Line(label, c)
+      tooltip:AddDoubleLine(label, (c < 0 and "-" or "") .. CM.FormatMoney(math.abs(c)),
+        1, 1, 1, c < 0 and 1 or 0, c < 0 and 0.13 or 1, c < 0 and 0.13 or 0)
+    end
+    if CM.Wallet then
+      Line(("Gold change today (%s)"):format(UnitName("player") or "?"), (CM.Wallet.Change(today, UnitName("player"))))
+      Line("Gold change today, all characters", (CM.Wallet.Change(today)))
+    end
+    local _, t = Ledger:Summary(today)
+    Line("Earnings today", t.profit)
   end)
 
   self:RegisterCommand("ledger", function(_, rest)
@@ -125,20 +130,23 @@ function ns.AddToMainWindow()
     show = function() ns.LedgerUI:Refresh() end,
   })
 
+  -- 0.70.0: earnings (income minus what the sold items cost you) and how
+  -- much gold all your characters gained or lost.
   API.RegisterOverviewSection("profit", { title = "Profit", order = 30, lines = function()
     local today = Ledger:Today()
     local _, day = Ledger:Summary(today)
     local _, week = Ledger:Summary(today - 6 * 86400)
     local _, all = Ledger:Summary(nil)
-    return {
-      { left = "Today", right = ProfitText(day.profit) },
-      { left = "Last 7 days", right = ProfitText(week.profit) },
-      { left = "All time", right = ProfitText(all.profit) },
-      { left = "|cffaaaaaaSpent, 7 days|r", right = Money(week.spent) },
-      { left = "|cffaaaaaaReceived, 7 days|r", right = Money(week.received) },
-      { left = "|cffaaaaaaOther (repairs, postage, cut...), 7 days|r",
-        right = ProfitText(select(2, Ledger:OtherTotals(today - 6 * 86400)) - select(3, Ledger:OtherTotals(today - 6 * 86400))) },
+    local lines = {
+      { left = "Earnings today", right = ProfitText(day.profit) },
+      { left = "Earnings, 7 days", right = ProfitText(week.profit) },
+      { left = "Earnings, all time", right = ProfitText(all.profit) },
     }
+    if CM.Wallet then
+      lines[#lines + 1] = { left = "|cffaaaaaaGold change today, all characters|r", right = ProfitText((CM.Wallet.Change(today))) }
+      lines[#lines + 1] = { left = "|cffaaaaaaGold change, 7 days|r", right = ProfitText((CM.Wallet.Change(today - 6 * 86400))) }
+    end
+    return lines
   end })
 
   API.RegisterOverviewSection("recentSales", { title = "Recent sales", order = 40, wide = true, lines = function()

@@ -103,6 +103,11 @@ function Ledger.FixZeroQty(d)
   end
 end
 
+local function ItemNameOf(id)
+  local name = id and C_Item.GetItemInfo(id)
+  return name
+end
+
 local listeners = {}
 function Ledger:OnChange(fn) listeners[#listeners + 1] = fn end
 
@@ -143,11 +148,12 @@ function Ledger:OtherTotals(since)
 end
 
 -- cost (0.55.0): what those very items cost you (item tracking), when known.
-function Ledger:AddSold(id, name, qty, money, source, cost)
+-- got (0.70.0): how you got them: crafted, bought, looted... or mixed.
+function Ledger:AddSold(id, name, qty, money, source, cost, got, costEst)
   CM.Debug(("Ledger: sold %d x %s for %d (%s)%s."):format(qty, tostring(name), money, source,
     cost and (", they cost " .. math.floor(cost + 0.5)) or ""))
   Add(self:Data().sold, { id = id, name = name, qty = qty, money = money, source = source,
-    cost = cost and math.floor(cost + 0.5) or nil })
+    cost = cost and math.floor(cost + 0.5) or nil, got = got, costEst = costEst and true or nil })
 end
 
 -- ------------------------------------------------------------------
@@ -216,14 +222,22 @@ function Ledger:MatchRecordedBuy(itemName, count, money)
 end
 
 -- ------------------------------------------------------------------
--- Profit: per item, money received minus the average price you paid for
--- what you sold. Items you never bought (farmed, crafted) count as free.
+-- Profit (0.70.0): per item, Income (what its sales brought in, after the
+-- cut) minus Expenses (what those very units cost you: the reagents if you
+-- crafted them, what you paid if you bought them). Items you used up with
+-- nothing to sell (a campfire kit, food) are an expense of their own.
+-- Units without a tracked cost use the average you paid for that item;
+-- items you never bought (farmed) cost nothing.
 -- since: only lines at or after this time (nil = all time).
+-- who: one character's lines (nil = all characters).
 -- ------------------------------------------------------------------
+local GOT_LABEL = { crafted = "Crafted", bought = "Bought", looted = "Farmed", mail = "Mail", trade = "Trade",
+  unaccounted = "Unknown", unknown = "Unknown", mixed = "Mixed" }
 
-function Ledger:Summary(since)
+function Ledger:Summary(since, who)
   local d = self:Data()
   local items = {}
+  local function In(l) return (not since or l.t >= since) and (not who or l.char == who) end
   -- Mail sales only know the item's name: match them to the ID other lines
   -- have for the same name.
   local idByName = {}
@@ -234,8 +248,8 @@ function Ledger:Summary(since)
     local k = line.id or idByName[line.name or ""] or line.name or "?"
     local it = items[k]
     if not it then
-      it = { id = line.id or idByName[line.name or ""], name = line.name, boughtQty = 0, spent = 0, soldQty = 0, received = 0,
-        avgQty = 0, avgSpent = 0 }
+      it = { id = line.id or idByName[line.name or ""], name = line.name, boughtQty = 0, spent = 0, soldQty = 0,
+        received = 0, avgQty = 0, avgSpent = 0, usedQty = 0, usedCost = 0, got = {} }
       items[k] = it
     end
     it.name = it.name or line.name
@@ -246,42 +260,80 @@ function Ledger:Summary(since)
   for _, l in ipairs(d.bought) do
     local it = Item(l)
     it.avgQty, it.avgSpent = it.avgQty + l.qty, it.avgSpent + l.money
-    if not since or l.t >= since then
-      it.boughtQty, it.spent = it.boughtQty + l.qty, it.spent + l.money
-    end
+    if In(l) then it.boughtQty, it.spent = it.boughtQty + l.qty, it.spent + l.money end
   end
   for _, l in ipairs(d.sold) do
-    if not since or l.t >= since then
+    if In(l) then
       local it = Item(l)
       it.soldQty, it.received = it.soldQty + l.qty, it.received + l.money
-      if l.cost then it.trackedQty, it.trackedCost = (it.trackedQty or 0) + l.qty, (it.trackedCost or 0) + l.cost end
+      if l.cost then
+        it.trackedQty, it.trackedCost = (it.trackedQty or 0) + l.qty, (it.trackedCost or 0) + l.cost
+        if l.costEst then it.costEst = true end
+      end
+      if l.got then it.got[l.got] = true end
     end
   end
-  local list, total = {}, { spent = 0, received = 0, profit = 0 }
+  -- Used up with nothing to sell (Holdings log, 0.70.0 lines with a known
+  -- cost; older lines have no est and are left out).
+  local H = CM.Holdings
+  local log = H and H.Store and H.Store().log or {}
+  for _, e in ipairs(log) do
+    if e.how == "used or destroyed" and e.est == false and (e.cost or 0) > 0 and In(e) then
+      local it = Item({ id = e.item, name = ItemNameOf(e.item) or ("item " .. tostring(e.item)) })
+      it.usedQty, it.usedCost = it.usedQty + e.qty, it.usedCost + e.cost
+    end
+  end
+  local list = {}
+  local total = { spent = 0, received = 0, income = 0, expenses = 0, profit = 0 }
   for _, it in pairs(items) do
     local avg = it.avgQty > 0 and it.avgSpent / it.avgQty or 0
     -- 0.55.0: sales whose items were tracked use what those items really
     -- cost (crafted ones: their reagents); the rest the average paid.
     local tq = math.min(it.trackedQty or 0, it.soldQty)
     it.cost = math.floor((it.trackedCost or 0) + avg * (it.soldQty - tq) + 0.5)
-    it.profit = it.received - it.cost
-    -- Per item: average price paid (all time) and received (this period);
-    -- resale = what one earns over what one cost (only items you bought).
+    it.income = it.received
+    it.expenses = it.cost + it.usedCost
+    it.profit = it.income - it.expenses
+    -- How you got what you sold.
+    local srcs = {}
+    for g in pairs(it.got) do srcs[#srcs + 1] = g end
+    if it.soldQty == 0 and it.usedQty > 0 then it.gotBy = "Used up"
+    elseif #srcs == 1 then it.gotBy = GOT_LABEL[srcs[1]] or srcs[1]
+    elseif #srcs > 1 then it.gotBy = "Mixed"
+    elseif it.avgQty > 0 then it.gotBy = "Bought"
+    else it.gotBy = "Unknown" end
+    -- Per item: average price paid (all time) and received (this period).
     it.avgBuy = it.avgQty > 0 and math.floor(avg + 0.5) or nil
     it.avgSell = it.soldQty > 0 and math.floor(it.received / it.soldQty + 0.5) or nil
     it.resale = (it.avgBuy and it.avgSell) and (it.avgSell - it.avgBuy) or nil
     total.spent = total.spent + it.spent
     total.received = total.received + it.received
-    total.profit = total.profit + it.profit
-    if it.boughtQty > 0 or it.soldQty > 0 then list[#list + 1] = it end
+    if it.soldQty > 0 or it.usedQty > 0 then
+      list[#list + 1] = it
+      total.income = total.income + it.income
+      total.expenses = total.expenses + it.expenses
+    end
   end
-  -- 0.47.0: the period's profit is what came in minus what went out
-  -- (received - spent), so the summary line adds up. The per-item numbers
-  -- above still compare a sale with the average price paid for that item;
-  -- their sum stays in total.itemProfit.
+  -- Earnings: income minus expenses of what you sold or used up, so the
+  -- page adds up row by row. (Up to 0.69.0 profit was received - spent.)
+  total.profit = total.income - total.expenses
   total.itemProfit = total.profit
-  total.profit = total.received - total.spent
   return list, total
+end
+
+-- 0.70.0: the crafts you made (Holdings log): newest first.
+function Ledger:Crafts(since, who)
+  local H = CM.Holdings
+  local log = H and H.Store and H.Store().log or {}
+  local out = {}
+  for i = #log, 1, -1 do
+    local e = log[i]
+    if e.how == "crafted" and (not since or e.t >= since) and (not who or e.char == who) then
+      out[#out + 1] = { t = e.t, id = e.item, name = ItemNameOf(e.item), qty = e.qty, money = e.cost or 0,
+        est = e.est, used = e.used, char = e.char }
+    end
+  end
+  return out
 end
 
 -- Start of today (local time) and of 7 days ago.
@@ -298,10 +350,6 @@ function Ledger:Received(since)
   return total.received + income, total.received, income
 end
 
-local function ItemNameOf(id)
-  local name = C_Item.GetItemInfo(id)
-  return name
-end
 
 -- ------------------------------------------------------------------
 -- Recording: auction house mails (purchases and sales)
@@ -479,7 +527,8 @@ function Ledger:ScanMail()
     if m.kind == "seller" then
       -- 0.55.0: which post it was, and what those very items cost you.
       local pe = API.PostedSold and select(2, CM.Try("Posted sold", API.PostedSold, id, itemName, count, bid, consignment))
-      self:AddSold(id, itemName, count, bid - (consignment or 0), "AH", type(pe) == "table" and pe.cost or nil)
+      local p = type(pe) == "table" and pe or {}
+      self:AddSold(id, itemName, count, bid - (consignment or 0), "AH", p.cost, p.got, p.costEst)
       if API.LotSold then CM.Try("Lot sold", API.LotSold, id, count) end -- 0.46.1
       if consignment and consignment > 0 then
         self:AddOther("AH cut", -consignment, ("%d x %s"):format(count, itemName))
