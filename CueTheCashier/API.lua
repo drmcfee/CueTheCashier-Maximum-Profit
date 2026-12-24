@@ -182,6 +182,9 @@ API.RegisterPriceSource("auction.min.7d", { label = "Lowest buyout, 7-day averag
 API.RegisterPriceSource("auction.market.7d", { label = "Market value, 7-day average", get = Avg("market", 7) })
 API.RegisterPriceSource("auction.min.30d", { label = "Lowest buyout, 30-day average", get = Avg("min", 30) })
 API.RegisterPriceSource("auction.market.30d", { label = "Market value, 30-day average", get = Avg("market", 30) })
+-- 0.71.0: median over days (craft cost estimates from time averages).
+API.RegisterPriceSource("auction.median.7d", { label = "Median, 7-day average", get = Avg("median", 7) })
+API.RegisterPriceSource("auction.median.30d", { label = "Median, 30-day average", get = Avg("median", 30) })
 API.RegisterPriceSource("auction.min.all", { label = "Lowest buyout, all-time average", get = AllTime("min") })
 API.RegisterPriceSource("auction.market.all", { label = "Market value, all-time average", get = AllTime("market") })
 API.RegisterPriceSource("vendor.sell", { label = "Vendor sell price",

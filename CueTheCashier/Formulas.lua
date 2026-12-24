@@ -9,7 +9,7 @@
 --   price sources   any key from the Prices tab (auction.market, vendor.sell,
 --                   craft.cost, ...) or a short name: market, min, median,
 --                   mean, max, 7d, 30d, all, vendor, vendorbuy, de,
---                   crafting, value, profit, salerate, soldperday, saleavg,
+--                   crafting, paid (0.71.0), value, profit, salerate, soldperday, saleavg,
 --                   regionmarket, regionmin, regionsalerate,
 --                   regionsoldperday, regionsaleavg
 --                   (sale rates are 0-1, so market * salerate works)
@@ -38,7 +38,7 @@ local ALIASES = {
   market = "auction.market", min = "auction.min", median = "auction.median", mean = "auction.mean",
   max = "auction.max", ["7d"] = "auction.market.7d", ["30d"] = "auction.market.30d",
   all = "auction.market.all", vendor = "vendor.sell", vendorbuy = "vendor.buy", de = "disenchant", cut = "auction.cut", deposit = "auction.deposit",
-  crafting = "craft.cost", value = "craft.value", profit = "craft.profit",
+  crafting = "craft.cost", value = "craft.value", profit = "craft.profit", paid = "craft.paid",
   salerate = "sale.rate", soldperday = "sale.perday", saleavg = "sale.avg",
   regionmarket = "region.market", regionmin = "region.min", regionsalerate = "region.salerate",
   regionsoldperday = "region.perday", regionsaleavg = "region.saleavg",

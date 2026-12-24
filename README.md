@@ -10,7 +10,7 @@
 </p>
 
 <p align="center">
-  <b>Public beta</b> · version 0.70.0 · GPL-3.0 · <code>/cmp</code>
+  <b>Public beta</b> · version 0.71.0 · GPL-3.0 · <code>/cmp</code>
 </p>
 
 ---
@@ -116,7 +116,10 @@ button switches back. Its tabs:
   **Cancel Scan** lists your auctions that someone undercut. The button at the bottom right posts or
   cancels the top line, one click each. **Anti-bait**: when the cheapest auction is one stack or less and
   far under the next price (50% by default), the Posting operation decides: post against the next price
-  (default) or don't post.
+  (default) or don't post. **Never at a loss**: for items you crafted in the last 30 days, the lowest price
+  is raised to what one cost you plus the auction house cut and the deposit. When the cheapest auction is
+  under that, the row says so and follows the operation's "When others are under lowest" choice (by default
+  it isn't posted).
 - **Vendor**: items on the auction house priced below what a vendor pays for them.
 - **Snipe**: watches for new postings priced well under market value (60% by default) or under vendor price.
 - **Disenchant**: gear selling below what it disenchants into. Gear your Enchanting skill is too low
@@ -134,7 +137,12 @@ confirm box. This isn't something an addon can change. Posting doesn't need a co
 CMP keeps the game's profession window and adds to it. Under the selected recipe you get **Craft cost**,
 **Sells for** (after the auction house cut) and **Profit**; hover them to see each reagent's price and
 where it comes from. Reagents are priced at the cheapest of the auction house, a vendor, or crafting
-them yourself with a recipe any of your characters knows.
+them yourself with a recipe any of your characters knows. The auction house price is the scan's median
+when there are 3 or more auctions, since buying a batch costs more than the cheapest few.
+
+**Only craft what would post.** The Craft List, Task List and restock check each craft with the same rules
+as the Post Scan, against the last scan. A craft that wouldn't go up is skipped ("wouldn't post: ..."), and
+the others must still reach the Crafting operation's Lowest profit at the real posting price.
 
 - **Craft List** button (next to Create All): queues all profitable recipes, only this profession's, your
   restock rules, or everything from chosen groups. The Task List's **Queue...** button does the same
@@ -240,7 +248,7 @@ Operations are rule sets you make on the **Operations** tab and pick per group: 
 a **Base** operation on the Base Group as a starting point.
 
 Price fields take formulas. Use price sources (`market`, `min`, `7d`, `30d`, `vendor`, `vendorbuy`,
-`de`, `crafting`, `salerate`, `regionmarket` ...), money (`1g 50s`), percent (`90%`), maths and `min()`,
+`de`, `crafting`, `paid`, `salerate`, `regionmarket` ...), money (`1g 50s`), percent (`90%`), maths and `min()`,
 `max()`, `avg()`, `first()`. For example:
 
 ```
@@ -248,7 +256,9 @@ max(min(market, 7d) * 90%, vendor * 2)
 ```
 
 Save a formula on the **Prices** tab as a custom price and use it by name. `/cmp sources [item]` shows
-every source with that item's values.
+every source with that item's values. `paid` is what one really cost you to craft, on average over the last
+30 days. `craft.cost.7d` and `craft.cost.30d` are the craft cost with reagents at their 7-day or 30-day
+average median, so `max(paid, crafting) * 120%` asks at least 20% over your cost.
 
 Forever defaults: posting undercuts by 0 copper (Forever sells same-price auctions newest first, so
 undercutting only costs you), and crafting wants at least 30% profit over the craft cost.
@@ -371,6 +381,7 @@ to hear whether it works for you, even if the answer is just "fine". Step-by-ste
 
 | Feature | Since | What to check |
 |---|---|---|
+| [Craft cost floor and "only craft what posts"](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#craft-cost-floor-and-only-craft-what-posts-0710) | 0.71.0 | Crafted items aren't posted under what they cost you, crafts that wouldn't post are left out of the Craft List and Task List with the reason, craft costs use the reagents' median price, and the `paid` price source matches the Ledger's Crafts page. |
 | [New Ledger: Transactions, Reagents, Crafts, Profit](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#new-ledger-transactions-reagents-crafts-profit-0700) | 0.70.0 | The top Transactions line's balance is exactly the gold in your bags, lines have the right label (tell us what you did when one says "Other gold"), Profit shows what crafts cost and earned, "Gold change today" and "Earnings today" on the minimap tooltip. |
 | [One item record, vendor fields](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#one-item-record-vendor-fields-0690) | 0.69.0 | Everything vendor-related works exactly as in 0.68.0: Vendor it, disenchant instead of vendor, vendor flip crafts and items bought to vendor; `/cmp holdings <item>` shows the record. |
 | [Disenchant instead of vendor, row countdown, vendor flip crafts](https://github.com/drmcfee/CueTheCashier-Maximum-Profit/blob/HEAD/CueTheCashier/TESTING.md#disenchant-instead-of-vendor-0680) | 0.68.0 | Unsold greens and blues mailed to your enchanter and disenchanted instead of vendored, Task List rows counting down by one per thing done and closing at 0, crafts like Linen Bag sold to a vendor instead of posted. |

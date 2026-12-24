@@ -104,7 +104,7 @@ profession window and only adds to it. In the recipe list, each recipe it can pr
 (green) or loss (red) for one craft. Under the reagents of the selected recipe are three lines:
 **Craft cost**, **Sells for** (auction value after the 5% auction house cut) and **Profit**; hover them
 for each reagent's price and where it comes from. Each reagent is priced at the cheapest of the
-auction house (market value, else lowest buyout), a vendor (reagents vendors sell) or crafting it
+auction house (the scan's median with 3 or more auctions, else market value, else lowest buyout; since 0.71.0), a vendor (reagents vendors sell) or crafting it
 yourself with a recipe one of your characters knows. Professions are found at login; each window's
 recipes are read when you open it, so open every profession window once (on Forever, Skinning,
 Herbalism, Mining and Fishing have recipe windows too: Tanning, Gardening, Smelting, Bait and Tackle).
@@ -220,8 +220,8 @@ end
 
 Price sources: `auction.min`, `auction.market`, `auction.median`, `auction.mean`, `auction.max`,
 `auction.min.7d`, `auction.market.7d`, `auction.min.30d`, `auction.market.30d`, `auction.min.all`,
-`auction.market.all`, `auction.cut`, `auction.deposit`, `vendor.sell`, `vendor.buy`, `disenchant`, and from CueTheCashier_Crafting
-`craft.cost`, `craft.value`, `craft.profit` (items one of your characters can craft). Modules can add more with
+`auction.market.all`, `auction.median.7d`, `auction.median.30d`, `auction.cut`, `auction.deposit`, `vendor.sell`, `vendor.buy`, `disenchant`, and from CueTheCashier_Crafting
+`craft.cost`, `craft.cost.7d`, `craft.cost.30d`, `craft.value`, `craft.profit` (items one of your characters can craft) and `craft.paid` (short `paid`: what one cost you to craft, average of the last 30 days). Modules can add more with
 `API.RegisterPriceSource`. Also: `GetItemSummary`, `GetAverage`, `GetAllTimeAverage`, `GetHistory`,
 `Get/SetSaleRate`, `GetVendorSellPrice`, `GetVendorBuyPrice`, `GetDisenchantValue`,
 `GetDisenchantInfo`, `GetDisenchantOutcomes`, `FindItemID`, `GetServerKey`, `GetLastScanTime`,

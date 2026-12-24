@@ -63,6 +63,21 @@ function R.FromOperation(itemID, res, opName, s)
   if tonumber(s and s.maxCraft) == 0 then return 0, ("never craft (Most to craft at once is 0 in \"%s\")"):format(opName) end
   local made = (res and res.made) or 1
   local each = res and res.profit and res.profit / made
+  -- 0.71.0: only craft what would really go up. The item's Posting
+  -- operation decides as the Post Scan would (core PostPrice.lua) against
+  -- the last scan's cheapest price; profit is then that price after the
+  -- cut and deposit minus what one costs (the higher of today's estimate
+  -- and what your last crafts really cost).
+  local PP = CM.PostPrice
+  if PP and res and res.perItem then
+    local price, note = PP.FromScan(itemID)
+    if not price and note then return 0, "wouldn't post: " .. note end
+    if price then
+      local cost = math.max(res.perItem, CM.API.GetPrice(itemID, "craft.paid") or 0)
+      local deposit = CM.Fees.Deposit(itemID, 1) or 0
+      each = price * (1 - CM.Fees.CutRate()) - deposit - cost
+    end
+  end
   if not each then return 0, "no auction price for it" end
   local minP = CM.API.GetOperationPrice("craft", opName, "minProfit", itemID)
   if not minP then return 0, ("Lowest profit in \"%s\" has no value for it"):format(opName) end

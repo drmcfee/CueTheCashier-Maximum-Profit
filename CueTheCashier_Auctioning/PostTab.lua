@@ -172,16 +172,12 @@ end
 -- ------------------------------------------------------------------
 -- Rules
 -- ------------------------------------------------------------------
-local function OpPrice(r, key) return API.GetOperationPrice("post", r.op, key, r.itemID) end
 
 -- Is the cheapest other auction bait? (0.50.0) true when it is at
 -- most one stack (1 for gear) and baitGap % or more under the next price.
+-- 0.71.0: one check for everyone, in the core (PostPrice.lua).
 function PostTab.IsBait(r, s)
-  local gap = tonumber(s and s.baitGap) or 50
-  if gap <= 0 or not (r.lowest and r.second and r.lowestQty) then return false end
-  local stack = select(8, C_Item.GetItemInfo(r.itemID)) or 1
-  stack = math.max(1, tonumber(stack) or 1)
-  return r.lowestQty <= stack and r.lowest <= r.second * (100 - gap) / 100
+  return CM.PostPrice.IsBait(r.itemID, s, r.lowest, r.second, r.lowestQty)
 end
 
 local function BaitNote(r)
@@ -240,42 +236,16 @@ local function DecidePost(r)
       end
     end
   end
-  local minP, normal, maxP = OpPrice(r, "minPrice"), OpPrice(r, "normalPrice"), OpPrice(r, "maxPrice")
-  local undercut = OpPrice(r, "undercut") or 0
-  if not (minP and normal and maxP) then
-    r.action, r.note = "skip", "a price in \"" .. r.op .. "\" has no value for this item"
+  -- 0.71.0: the price itself is the core's decision (PostPrice.lua), the
+  -- same one the Crafting module asks before suggesting a craft. Items you
+  -- craft never go under what they cost you (after the cut and deposit).
+  local res = CM.PostPrice.Decide(r.itemID, r.op, s, r.lowest, r.second, r.lowestQty)
+  if res.skip then
+    if res.under and VendorFlip(r, s, res.under) then return end
+    r.action, r.note = "skip", res.skip
     return
   end
-  if maxP < minP then maxP = minP end
-  local price, why
-  local lowest, bait = r.lowest, false
-  if PostTab.IsBait(r, s) then
-    if s.baitAction == "skip" then
-      r.action, r.note = "skip", BaitNote(r)
-      return
-    end
-    lowest, bait = r.second, true
-  end
-  if not lowest then
-    if s.alone == "max" then price, why = maxP, "nobody else: highest" else price, why = normal, "nobody else: normal" end
-  else
-    local target = lowest - undercut
-    if target > maxP then
-      price, why = maxP, "cheapest is above highest"
-    elseif target < minP then
-      local rule = s.belowMin
-      if rule == "min" then price, why = minP, "under lowest: at lowest"
-      elseif rule == "normal" then price, why = normal, "under lowest: at normal"
-      elseif rule == "max" then price, why = maxP, "under lowest: at highest"
-      else
-        if VendorFlip(r, s, target) then return end
-        r.action, r.note = "skip", "cheapest is under your lowest price"
-        return
-      end
-    else
-      price, why = target, "undercut"
-    end
-  end
+  local price, why, bait = res.price, res.why, res.bait
   if VendorFlip(r, s, price) then return end
   local room = (s.postCap or 0) - (state.owned[r.itemID] or 0)
   local spare = r.count - (r.tired or 0) - (s.keep or 0)
@@ -305,8 +275,8 @@ local function DecideCancel(r)
     r.action, r.note = "skip", "still the cheapest"
     return
   end
-  local minP = OpPrice(r, "minPrice")
-  local undercut = OpPrice(r, "undercut") or 0
+  -- 0.71.0: the same lowest price as posting (with the craft cost floor).
+  local minP, _, _, undercut = CM.PostPrice.Prices(r.itemID, r.op, r.settings)
   if minP and lowest - undercut < minP then
     r.action, r.note = "skip", "undercut, but under your lowest price"
     return

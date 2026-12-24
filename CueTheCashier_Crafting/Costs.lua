@@ -1,7 +1,9 @@
 -- CueTheCashier Crafting: what a craft costs and what it earns.
 --
 -- Craft cost = every required reagent, each at its cheapest way to get it:
---   * the auction house (market value, else lowest buyout),
+--   * the auction house: 0.71.0 the MEDIAN of the last scan (what buying a
+--     batch really costs; the market value is only the cheapest few), when
+--     at least 3 auctions were seen; else market value, else lowest buyout,
 --   * a vendor (base vendor price, only for reagents vendors sell), or
 --   * crafting it yourself, when one of your characters knows a recipe
 --     for it (up to two steps down, e.g. bars for a bolt for a shirt).
@@ -12,6 +14,8 @@
 -- Price sources (CueTheCashier.API, per single item, for items one of your
 -- characters can craft):
 --   craft.cost    cheapest craft cost of one
+--   craft.cost.7d, craft.cost.30d (0.71.0) the same with reagents at their
+--                 7-day / 30-day average median
 --   craft.value   auction house value of one
 --   craft.profit  value after the cut minus craft cost
 -- Copyright (C) 2026 drmcfee. Licensed under the GNU GPL v3 or later; see LICENSE.
@@ -27,10 +31,16 @@ ns.Costs = C
 function C.Cut() return API.GetAuctionCutRate and API.GetAuctionCutRate() or 0.05 end
 local MAX_DEPTH = 2
 
-local recipeCache, itemCache = {}, {}
+-- Caches per price mode (nil = today's scan, "7d", "30d").
+local recipeCaches, itemCaches = {}, {}
+local function Cache(t, mode)
+  local k = mode or "now"
+  t[k] = t[k] or {}
+  return t[k]
+end
 
 function C.Changed()
-  recipeCache, itemCache = {}, {}
+  recipeCaches, itemCaches = {}, {}
   ns.Debounce("Profession window refresh", 0.2, ns.UI.Refresh)
 end
 
@@ -44,13 +54,29 @@ C.AuctionValue = AuctionValue
 
 local ItemCraftCost
 
+-- 0.71.0: what buying a reagent at the auction house costs: the median of
+-- the last scan (3 or more auctions), or of the last 7 / 30 days by mode.
+local MEDIAN_MIN_AUCTIONS = 3
+local function ReagentAuction(itemID, mode)
+  if mode then
+    local v = API.GetPrice(itemID, "auction.median." .. mode) or API.GetPrice(itemID, "auction.market." .. mode)
+    if v then return v, "auction (" .. mode .. " median)" end
+  end
+  local e = CM.GetItemEntry and CM:GetItemEntry(itemID)
+  if e and e.median and e.median > 0 and (e.auctions or 0) >= MEDIAN_MIN_AUCTIONS then
+    return e.median, "auction (median)"
+  end
+  return AuctionValue(itemID)
+end
+C.ReagentAuction = ReagentAuction
+
 -- Cheapest price of one reagent: copper, how ("auction", "vendor", "craft").
-function C.ReagentPrice(itemID, depth, visiting)
-  local best, how = AuctionValue(itemID)
+function C.ReagentPrice(itemID, depth, visiting, mode)
+  local best, how = ReagentAuction(itemID, mode)
   local vendor = API.GetPrice(itemID, "vendor.buy")
   if vendor and (not best or vendor < best) then best, how = vendor, "vendor" end
   if (depth or 0) < MAX_DEPTH and not (visiting and visiting[itemID]) then
-    local craft = ItemCraftCost(itemID, (depth or 0) + 1, visiting)
+    local craft = ItemCraftCost(itemID, (depth or 0) + 1, visiting, mode)
     if craft and (not best or craft < best) then best, how = craft, "craft" end
   end
   return best, how
@@ -59,8 +85,9 @@ end
 -- Everything about one craft of a recipe, or nil when its facts are unknown:
 -- { recipe, cost, complete, parts = { { id, qty, each, how }, ... },
 --   made, value (each), net (all made, after the cut), profit, perItem }
-function C.Recipe(recipeID, depth, visiting)
+function C.Recipe(recipeID, depth, visiting, mode)
   depth = depth or 0
+  local recipeCache = Cache(recipeCaches, mode)
   if depth == 0 and recipeCache[recipeID] ~= nil then return recipeCache[recipeID] or nil end
   local r = ns.Recipes.Get(recipeID)
   if not r then
@@ -71,10 +98,10 @@ function C.Recipe(recipeID, depth, visiting)
   if r.out then visiting[r.out] = true end
   local total, complete, parts = 0, true, {}
   for _, e in ipairs(r.reagents) do
-    local each, how, id = C.ReagentPrice(e.id, depth, visiting)
+    local each, how, id = C.ReagentPrice(e.id, depth, visiting, mode)
     id = e.id
     for _, alt in ipairs(e.alt or {}) do
-      local p, h = C.ReagentPrice(alt, depth, visiting)
+      local p, h = C.ReagentPrice(alt, depth, visiting, mode)
       if p and (not each or p < each) then each, how, id = p, h, alt end
     end
     if each then total = total + each * e.qty else complete = false end
@@ -94,12 +121,13 @@ function C.Recipe(recipeID, depth, visiting)
 end
 
 -- Cheapest complete craft cost of one item from recipes you know.
-ItemCraftCost = function(itemID, depth, visiting)
+ItemCraftCost = function(itemID, depth, visiting, mode)
   depth = depth or 0
+  local itemCache = Cache(itemCaches, mode)
   if depth == 0 and itemCache[itemID] ~= nil then return itemCache[itemID] or nil end
   local best
   for _, id in ipairs(ns.Recipes.ForOutput(itemID, true)) do
-    local res = C.Recipe(id, depth, visiting)
+    local res = C.Recipe(id, depth, visiting, mode)
     if res and res.perItem and (not best or res.perItem < best) then best = res.perItem end
   end
   if depth == 0 then itemCache[itemID] = best or false end
@@ -122,6 +150,11 @@ local function CanCraft(itemID) return #ns.Recipes.ForOutput(itemID, true) > 0 e
 API.RegisterPriceSource("craft.cost", { label = "Craft cost",
   get = function(id) local v = ItemCraftCost(id); return v and math.floor(v + 0.5) end,
   description = "Cheapest cost to craft one with a recipe one of your characters knows (reagents at auction, vendor or own craft price)." })
+for _, mode in ipairs({ "7d", "30d" }) do
+  API.RegisterPriceSource("craft.cost." .. mode, { label = "Craft cost, " .. mode .. " prices",
+    get = function(id) local v = ItemCraftCost(id, 0, nil, mode); return v and math.floor(v + 0.5) end,
+    description = "Craft cost with reagents at their " .. mode .. " average median price (0.71.0)." })
+end
 API.RegisterPriceSource("craft.value", { label = "Craft value",
   get = function(id) if CanCraft(id) then return (AuctionValue(id)) end end,
   description = "Auction house value of one item you can craft." })

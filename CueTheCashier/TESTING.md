@@ -4,8 +4,23 @@ One list per module. Run a module's list when it is new or changed, tick each li
 anything odd together with the debug log: `/cmp debug` first, then `/cmp log`, Pause, Select All,
 Ctrl+C. Chat can't be copied, the log can.
 
-Before every list: install all seven folders, log in, `/cmp status` shows version 0.70.0 and every
+Before every list: install all seven folders, log in, `/cmp status` shows version 0.71.0 and every
 module, and there is no Lua error box.
+
+## Craft cost floor and "only craft what posts" (0.71.0)
+Needs: a craft you made in the last 30 days (e.g. Viridian Dye) with a Posting operation, and a scan.
+1. `/cmp price <item>` (or the Prices tab): "Craft cost you paid (craft.paid)" shows about what the
+   Ledger's Crafts page says one cost; "Craft cost" is now a bit higher than before (reagents at the
+   median).
+2. Post Scan with the cheapest auction under your crafts' cost: the row says "cheapest X is under what
+   your crafts cost (Y each; Z after cut and deposit)" and isn't posted (with "Don't post").
+3. Cheapest above that: it posts as before.
+4. Craft List / Task List: the same craft is left out with "wouldn't post: ..." while the cheapest is
+   too low, and comes back when the cheapest is above your cost plus the Lowest profit.
+5. A formula like `max(paid, crafting) * 120%` in an operation works (Operations tab shows a value).
+6. Shopping list for a craft with a small profit room: the reagent's top price is no longer 120% of its
+   price.
+7. Ledger > Profit: old sales say "Not tracked" (hover explains).
 
 ## New Ledger: Transactions, Reagents, Crafts, Profit (0.70.0)
 The wallet starts recording when you log in on 0.70.0; older days have no Transactions lines.
@@ -1054,6 +1069,10 @@ Other characters
 # Known bugs
 
 Found in game, to look at later (a tester decides when).
+
+- BUILT in 0.71.0, needs testing (bug 20 Dec): Viridian Dye was crafted and posted at a loss every
+  time (posting floor didn't know the craft cost; reagents priced at the cheapest few). Test: see
+  "Craft cost floor and "only craft what posts" (0.71.0)".
 
 - BUILT in 0.70.0, needs testing (bug 20 Dec): the Ledger's "Profit today" didn't match the gold you
   lost (it mixed all characters, counted sale mails as profit, left out costs and gold between your own

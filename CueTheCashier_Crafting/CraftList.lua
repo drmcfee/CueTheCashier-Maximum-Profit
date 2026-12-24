@@ -780,6 +780,9 @@ function L.MaxPercent() return tonumber(ns.db.settings.shopMaxPercent) or 120 en
 -- shared over its auction reagents by what they cost, so even if all of
 -- them cost their top price, the craft still makes its minimum profit.
 -- Crafts without an operation or a minimum profit only get the ceiling.
+-- 0.71.0: a reagent used by a craft with a minimum profit is never bought
+-- over what that craft can afford (before, the 120% ceiling always
+-- applied, so a craft with 10% room could be bought into a loss).
 local function MinProfit(c)
   if not (c.out and API.GetItemOperation and API.GetOperationPrice) then return nil end
   local op = API.GetItemOperation(c.out, "craft")
@@ -790,6 +793,7 @@ end
 
 function L.SetTopPrices(crafts, need)
   local extra = {} -- [itemID] = most extra per item, the lowest of all crafts using it
+  local bounded = {} -- [itemID] = true when a craft with a minimum profit uses it
   for _, c in ipairs(crafts) do
     local minP = not c.forReagent and c.each and MinProfit(c)
     local room = minP and (c.each - minP) or 0
@@ -804,13 +808,18 @@ function L.SetTopPrices(crafts, need)
         local x = 0
         if room > 0 and spend > 0 and p.qty > 0 then x = room * (p.each * p.qty / spend) / p.qty end
         extra[p.id] = math.min(extra[p.id] or x, x)
+        if minP then bounded[p.id] = true end
       end
     end
   end
   for id, e in pairs(need) do
     if e.each then
       local ceiling = e.each * L.MaxPercent() / 100
-      e.top = math.floor(math.max(ceiling, e.each + (extra[id] or 0)) + 0.5)
+      if bounded[id] then
+        e.top = math.floor(e.each + (extra[id] or 0) + 0.5)
+      else
+        e.top = math.floor(math.max(ceiling, e.each + (extra[id] or 0)) + 0.5)
+      end
       e.overCeiling = e.top > math.floor(ceiling + 0.5) or nil
     end
   end

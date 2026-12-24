@@ -301,7 +301,8 @@ function Ledger:Summary(since, who)
     elseif #srcs == 1 then it.gotBy = GOT_LABEL[srcs[1]] or srcs[1]
     elseif #srcs > 1 then it.gotBy = "Mixed"
     elseif it.avgQty > 0 then it.gotBy = "Bought"
-    else it.gotBy = "Unknown" end
+    -- 0.71.0: sales from before 0.70.0 (or never tracked) don't know.
+    else it.gotBy = "Not tracked" end
     -- Per item: average price paid (all time) and received (this period).
     it.avgBuy = it.avgQty > 0 and math.floor(avg + 0.5) or nil
     it.avgSell = it.soldQty > 0 and math.floor(it.received / it.soldQty + 0.5) or nil

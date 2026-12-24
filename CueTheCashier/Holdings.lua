@@ -414,6 +414,22 @@ function H.Get(itemID, name)
   return { count = n, known = known, cost = known > 0 and math.floor(sum / known + 0.5) or nil, rows = rows }
 end
 
+-- 0.71.0: what one item really cost you to craft, on average over your
+-- crafts of the last 30 days (all characters on this server; reagents at
+-- what you paid, farmed ones at their value). nil when you haven't made it.
+local PAID_DAYS = 30 * 86400
+function H.CraftPaid(itemID)
+  local qty, cost, cutoff = 0, 0, time() - PAID_DAYS
+  for _, e in ipairs(Store().log) do
+    if e.how == "crafted" and e.item == itemID and (e.t or 0) >= cutoff and (e.cost or 0) > 0 then
+      qty, cost = qty + (e.qty or 0), cost + e.cost
+    end
+  end
+  if qty > 0 then return math.floor(cost / qty + 0.5) end
+end
+API.RegisterPriceSource("craft.paid", { label = "Craft cost you paid", get = H.CraftPaid,
+  description = "What one really cost you to craft, on average over your crafts of the last 30 days (reagents at what you paid for them)." })
+
 API.GetHoldings = H.Get           -- (itemID [, character]) (API minor 23)
 API.HoldingsBought = H.Bought     -- (itemID, qty, money) (API minor 23)
 API.HoldingsSold = H.Sold         -- (itemID, qty) -> cost, estimate (API minor 23)

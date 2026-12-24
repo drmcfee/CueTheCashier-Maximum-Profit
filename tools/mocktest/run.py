@@ -4058,4 +4058,66 @@ check(lua, "0.70 wallet")
 print("TOTAL ERRORS (all):", TOTAL_ERR)
 
 
+# ---------- 0.71.0: craft cost floor, "only craft what posts", median reagents ----------
+lua, M = new_runtime()
+startup(lua, M)
+lua.execute("""
+  local CM, API = CueTheCashier, CueTheCashier.API
+  local out = {}
+  local function P(x) out[#out + 1] = x end
+  local real = API.GetPrice
+  local fake = { [2318] = { ['craft.paid'] = 1849, ['craft.cost'] = 1680, ['auction.min'] = 1750 } }
+  API.GetPrice = function(id, src) local f = fake[id]; if f and f[src] ~= nil then return f[src] end return real(id, src) end
+  local PP = CM.PostPrice
+  local s = { belowMin = 'skip', baitGap = 50 }
+  CM.Operations.Price = CM.Operations.Price -- untouched
+  local realOp = API.GetOperationPrice
+  API.GetOperationPrice = function(kind, op, key, id)
+    if op == 'T' then return ({ minPrice = 1000, normalPrice = 2500, maxPrice = 5000, undercut = 0 })[key] end
+    return realOp(kind, op, key, id)
+  end
+  local floor = PP.CostFloor(2318)
+  P('floor ' .. tostring(floor) .. ' (want ceil((1849 + deposit 1) / 0.95) = 1948)')
+  local r = PP.Decide(2318, 'T', s, 1750)
+  P('cheapest 1750: ' .. tostring(r.price) .. ' / ' .. tostring(r.skip and r.skip:gsub('|T.-|t', '')))
+  r = PP.Decide(2318, 'T', s, 2100)
+  P('cheapest 2100: ' .. tostring(r.price) .. ' ' .. tostring(r.why))
+  fake[2318]['craft.paid'] = nil
+  r = PP.Decide(2318, 'T', s, 1750)
+  P('never crafted, cheapest 1750: ' .. tostring(r.price) .. ' ' .. tostring(r.why))
+  fake[2318]['craft.paid'] = 1849
+  -- the craft decision
+  API.GetItemOperation = function(id, kind) if kind == 'post' then return 'T', s end if kind == 'craft' then return 'C', {} end end
+  local ns = _MOCK.addons.CueTheCashier_Crafting.ns
+  ns.Inventory.Where = function() return { total = 0 } end
+  CM.API.GetOperationPrice = function(kind, op, key, id)
+    if kind == 'craft' then return 168 end -- crafting * 10%
+    if op == 'T' then return ({ minPrice = 1000, normalPrice = 2500, maxPrice = 5000, undercut = 0 })[key] end
+  end
+  local res = { made = 1, perItem = 1680, profit = 2100 - 1680 }
+  local n, why = ns.Restock.FromOperation(2318, res, 'C', { maxCraft = 5 })
+  P('craft at cheapest 1750: ' .. n .. ' (' .. tostring(why):gsub('|T.-|t', '') .. ')')
+  fake[2318]['auction.min'] = 2300
+  n, why = ns.Restock.FromOperation(2318, res, 'C', { maxCraft = 5 })
+  P('craft at cheapest 2300: ' .. n .. ' (' .. tostring(why):gsub('|T.-|t', '') .. ')')
+  fake[2318]['auction.min'] = 2000
+  n, why = ns.Restock.FromOperation(2318, res, 'C', { maxCraft = 5 })
+  P('craft at cheapest 2000 (posts, profit 2000*0.95-1849 = 51 < 168): ' .. n .. ' (' .. tostring(why):gsub('|T.-|t', '') .. ')')
+  -- reagents at the median (3+ auctions), else market
+  local C = ns.Costs
+  local realEntry = CM.GetItemEntry
+  CM.GetItemEntry = function() return { median = 2200, marketValue = 1900, auctions = 7 } end
+  P('reagent price, 7 auctions: ' .. tostring(C.ReagentAuction(2318)) .. ' (want median 2200)')
+  CM.GetItemEntry = function() return { median = 9000, marketValue = 1900, auctions = 2 } end
+  P('reagent price, 2 auctions: ' .. tostring(C.ReagentAuction(2318)) .. ' (want market 1900)')
+  CM.GetItemEntry = realEntry
+  -- shopping ceiling: a craft with a minimum profit bounds its reagent
+  local L = ns.CraftList
+  local need = { [10940] = { each = 100, how = 'auction' } }
+  L.SetTopPrices({ { out = 2318, each = 50, made = 1, parts = { { id = 10940, qty = 1, each = 100 } } } }, need)
+  P('reagent top with min profit 168 > profit 50: ' .. tostring(need[10940].top) .. ' (want 100, was 120)')
+  _OUT71 = table.concat(out, ' ## ')
+""")
+print("0.71 craft floor + post check:\n ", lua.eval("_OUT71").replace(" ## ", "\n  "))
+check(lua, "0.71 craft floor")
 print("TOTAL ERRORS (all):", TOTAL_ERR)

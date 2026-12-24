@@ -3,6 +3,28 @@
 All notable changes to CueTheCashier: Maximum Profit. Newest first.
 Versions below 1.0 are beta: saved data is kept between versions, but settings and commands can still change.
 
+## 0.71.0
+
+- **Crafts are never posted at a loss.** For items you crafted in the last 30 days, the Posting
+  operation's lowest price is raised to what one cost you plus the AH cut and the deposit. When the
+  cheapest auction is under that, the Post Scan says "cheapest X is under what your crafts cost" and
+  follows your "When others are under lowest" choice (by default it doesn't post).
+- **Only craft what would post.** The Craft List, Task List and restock ask the same posting decision
+  the Post Scan uses, against the last scan's cheapest price. A craft that wouldn't go up is skipped
+  ("wouldn't post: ..."); otherwise its profit is that real posting price after the cut and deposit
+  minus what one costs, and it must still reach the Crafting operation's Lowest profit.
+- **Reagents are priced at the scan's median** (with 3 or more auctions; else market value). The
+  market value is only the average of the cheapest few, so buying a batch cost more than the estimate.
+- **New price sources** for operations (with min(), max() and avg()): `craft.paid` (short `paid`):
+  what one really cost you to craft, on average over your crafts of the last 30 days; `craft.cost.7d`
+  and `craft.cost.30d`: craft cost with reagents at their 7-day / 30-day average median; and
+  `auction.median.7d`, `auction.median.30d`. Example: `max(paid, crafting) * 120%`.
+- The shopping list no longer pays more for a reagent than the crafts using it can afford (before,
+  up to 120% of its price was always allowed, even when a craft had only 10% room).
+- One posting decision for everyone (core PostPrice.lua): the Post Scan, the cancel check and the
+  craft check can't disagree.
+- Ledger > Profit: sales from before 0.70.0 say "Not tracked" instead of "Unknown".
+
 ## 0.70.0
 
 - **A new Ledger, built like a bank statement.** The gold numbers didn't add up: "Profit today" counted

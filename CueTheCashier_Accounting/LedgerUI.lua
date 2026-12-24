@@ -101,6 +101,9 @@ local PAGES = {
     end
     if it.usedQty > 0 then MoneyHover(("Used up %d, cost"):format(it.usedQty), it.usedCost) end
     if it.avgBuy then MoneyHover("Average price you paid (all time)", it.avgBuy) end
+    if it.gotBy == "Not tracked" then
+      GameTooltip:AddLine("Not tracked: sold before 0.70.0, or how you got it wasn't seen.", 0.6, 0.6, 0.6, true)
+    end
     if it.costEst then GameTooltip:AddLine("* partly estimated: reagents you farmed count at today's price.", 0.6, 0.6, 0.6, true) end
   end },
   { name = "Sold", list = "sold", columns = LINE_COLUMNS("Received") },
